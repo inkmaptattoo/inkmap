@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>InkMap · La mappa del tesoro dei tatuatori italiani</title>
+  <meta name="description" content="InkMap: la mappa dell'Italia in stile pirata con gli studi di tatuaggio approvati, i loro artisti e i tour dei guest artist.">
+  <meta name="theme-color" content="#f6e7c1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="InkMap">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23ff7a1a' stroke='%232b1a10' stroke-width='3'/%3E%3Cpath d='M20 7 L24 20 L20 33 L16 20Z' fill='%23f6ecd2' stroke='%232b1a10' stroke-width='2'/%3E%3Cpath d='M20 7 L24 20 H16Z' fill='%23d23b2b'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=IM+Fell+English:ital@0;1&family=Pirata+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <div id="map" aria-label="Mappa dell'Italia con gli studi di tatuaggio approvati"></div>
+    <div class="paper-over" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <header id="topbar">
+      <button class="logo" data-a="home" aria-label="InkMap: torna alla mappa dell'Italia"><span id="logo-ico"></span><span class="txt">Ink<b>Map</b></span></button>
+      <div class="search">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
+        <input id="q" type="search" placeholder="Cerca studio, artista, città o #stile" autocomplete="off" aria-label="Cerca studi, artisti, città o stili">
+        <div id="suggest" role="listbox"></div>
+      </div>
+      <button id="coin-counter" data-a="nav" data-v="log" aria-label="I tuoi dobloni: apri il diario di bordo"><b>0</b></button>
+      <button id="role-btn" data-a="role" aria-label="Cambia ruolo demo"></button>
+    </header>
+
+    <div id="chips"></div>
+    <div id="map-ctrls">
+      <button class="icon-btn" data-a="zoomIn" data-ico="plus" aria-label="Avvicina"></button>
+      <button class="icon-btn" data-a="zoomOut" data-ico="minus" aria-label="Allontana"></button>
+      <button class="icon-btn" data-a="homeMap" data-ico="compass" aria-label="Tutta Italia"></button>
+      <button class="icon-btn" data-a="locate" data-ico="locate" aria-label="Vicino a me"></button>
+      <button class="icon-btn" data-a="nearbyHere" data-ico="radar" aria-label="Studi nei dintorni" title="Studi nei dintorni"></button>
+      <button class="icon-btn" id="sound-btn" data-a="sound" aria-label="Effetti sonori"></button>
+    </div>
+    <div id="compass" aria-hidden="true"></div>
+    <button id="chest-fab" data-a="chest" aria-label="Apri il forziere del giorno"></button>
+
+    <aside id="sheet" class="half" aria-label="Pannello">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div id="panel"></div>
+    </aside>
+    <section id="nearby" aria-label="Studi nei dintorni"></section>
+    <div id="conv"></div>
+    <div id="rotta"></div>
+    <div id="peek" role="dialog" aria-label="Anteprima dello studio"></div>
+    <nav id="nav" aria-label="Navigazione principale"></nav>
+  </div>
+
+  <div id="modal-root"></div>
+
+  <div id="splash" role="dialog" aria-label="Benvenuto in InkMap">
+    <div class="sp-card">
+      <div class="sp-ship"></div>
+      <div class="sp-sea" aria-hidden="true"></div>
+      <h1 class="sp-logo">Ink<span>Map</span></h1>
+      <p class="sp-tag">La mappa del tesoro dei tatuatori italiani</p>
+      <ul class="sp-list">
+        <li><b>🗺️</b> Esplora l'Italia, regione per regione, fino alla via dello studio</li>
+        <li><b>⛵</b> Segui i guest artist nelle loro rotte</li>
+        <li><b>💰</b> Raccogli dobloni, timbri, bottiglie e tesori</li>
+      </ul>
+      <button class="btn primary big" data-go>⚓ Salpa!</button>
+      <p class="sp-note">Demo: tutti gli studi e le persone sono di fantasia.</p>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/art.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/views.js"></script>
+  <script src="js/dash.js"></script>
+  <script src="js/agenda.js"></script>
+  <script src="js/popups.js"></script>
+  <script src="js/conventions.js"></script>
+  <script src="js/rotta.js"></script>
+  <script src="js/cloud.js"></script>
+</body>
+</html>
