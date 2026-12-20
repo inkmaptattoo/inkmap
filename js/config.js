@@ -1,12 +1,17 @@
-/* InkMap — collegamento al database online.
-   Lascia tutto vuoto per usare la demo che salva nel browser (con il selettore di ruolo).
-   Per la versione online incolla qui i dati del tuo progetto Supabase
-   (Supabase → Project Settings → API): la «Project URL» e la chiave pubblica
-   («anon public» oppure «publishable»). Sono fatte per stare in una pagina web:
-   i dati restano protetti dalle regole del database.
-   NON incollare MAI la chiave «service_role» o «secret». */
+/* InkMap — collegamento al database online (Supabase).
+   - Sul sito pubblico (inkmaptattoo.github.io) l'app usa il database vero:
+     registrazione, accesso, dati condivisi tra tutti i tester.
+   - Aperta dal Mac (doppio clic su index.html o dal Wi-Fi di casa) resta la demo
+     che salva nel browser, con il selettore di ruolo.
+     Per provare il database vero anche dal Mac aggiungi ?online all'indirizzo.
+   Qui va solo la chiave PUBBLICA («publishable» o «anon public»): è fatta per
+   stare in una pagina web, i dati restano protetti dalle regole del database.
+   NON incollare MAI la chiave «secret» o «service_role». */
 window.IM = window.IM || {};
-window.IM.CLOUD = {
-  url: '',
-  key: ''
-};
+(function () {
+  var online = /\.github\.io$/.test(location.hostname) || /[?&]online\b/.test(location.search);
+  window.IM.CLOUD = online ? {
+    url: 'https://ffhhkregehhyqfvfotgj.supabase.co',
+    key: 'sb_publishable_gAqrI7k53zHNDn1gNmzaEw_VLUvUhFh'
+  } : { url: '', key: '' };
+})();
