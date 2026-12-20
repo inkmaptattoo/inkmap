@@ -1,0 +1,617 @@
+/* InkMap — mappa pergamena interattiva in SVG
+   Pan/zoom (mouse, rotella, pinch), cluster dei puntini, nave pirata che naviga, rotte tratteggiate dei guest.
+   Gli elementi "pin" restano della stessa dimensione a ogni zoom grazie a --inv = 1/k. */
+'use strict';
+(function (IM) {
+  const G = IM.geo;
+  const M = IM.map = {};
+  const O = '#2b1a10';
+  const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let host, svg, world, L = {}, W = 800, H = 600;
+  const cam = { x: G.W / 2, y: G.H / 2, k: 1 };
+  let k0 = 1;
+  let insets = { l: 0, t: 0, r: 0, b: 0 };
+  let animId = 0, inertiaId = 0;
+  let lastClusterK = 0, lastCX = 0, lastCY = 0;
+  const BUB_REL = 3.6; // da questo zoom in su i puntini mostrano la bolla con la foto del tatuatore
+  let shownBub = new Set(), lastSel = null;
+  let studios = [], selectedId = null, flashId = null;
+  const proj = new Map();
+  let ship = null, shipPos = G.project(39.6, 11.2), shipFacing = 1;
+  let tourState = null;
+  let H_ = {};
+  const PIN = (x, y, inner, attrs = '') => `<g class="pin" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" ${attrs}><g class="inv">${inner}</g></g>`;
+
+  M.cam = cam;
+  M.rel = () => cam.k / k0;
+
+  /* ---------- costruzione ---------- */
+  M.init = (el, handlers) => {
+    host = el; H_ = handlers || {};
+    const landPaths = [G.ITALY, G.SICILY, G.SARDINIA, G.ELBA].map((p) => G.smoothPath(p));
+    const foreignPaths = [G.EUROPE, G.CORSICA, G.AFRICA].map((p) => G.smoothPath(p, true, 0.35));
+    const islands = G.SMALL_ISLANDS.map(([la, lo, rr]) => { const p = G.project(la, lo); return `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${(rr * 100).toFixed(1)}"/>`; }).join('');
+    M.paths = { land: landPaths, foreign: foreignPaths, islands };
+
+    const all = landPaths.concat(foreignPaths);
+    const glow = (w, o) => all.map((d) => `<path d="${d}" fill="none" stroke="#eaf7ee" stroke-opacity="${o}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`).join('');
+
+    const r = IM.rng('waves');
+    const polys = [G.ITALY, G.SICILY, G.SARDINIA, G.CORSICA, G.EUROPE, G.AFRICA].map((p) => p.map(([la, lo]) => G.project(la, lo)));
+    const inLand = (x, y) => polys.some((P) => {
+      let c = false;
+      for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+        if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) c = !c;
+      }
+      return c;
+    });
+    M.inLand = inLand;
+    let waves = '';
+    for (let gy = 70; gy < 1230; gy += 64) {
+      for (let gx = 60; gx < 1090; gx += 74) {
+        const x = gx + (r() - 0.5) * 40, y = gy + (r() - 0.5) * 30;
+        if (r() < 0.5 || inLand(x, y) || inLand(x - 18, y) || inLand(x + 18, y)) continue;
+        waves += PIN(x, y, `<path class="wv" style="animation-delay:${(-r() * 4).toFixed(2)}s" d="M-10 0 q5 -5.5 10 0 q5 -5.5 10 0"/>`);
+      }
+    }
+
+    const deco = G.MOUNTAINS.map(([la, lo]) => { const p = G.project(la, lo); return PIN(p.x, p.y, IM.art.mountain(), 'class-x="m"'); }).join('') +
+      G.FORESTS.map(([la, lo]) => { const p = G.project(la, lo); return PIN(p.x, p.y, IM.art.forest()); }).join('') +
+      G.VOLCANOES.map((v) => { const p = G.project(v.lat, v.lon); return PIN(p.x, p.y, IM.art.volcano()); }).join('');
+
+    const creatures = G.CREATURES.map((c) => { const p = G.project(c.lat, c.lon); return PIN(p.x, p.y, IM.art[c.kind](), `data-act="creature" data-id="${c.kind}"`); }).join('');
+    const seaLabels = G.SEA_LABELS.map((s) => { const p = G.project(s.lat, s.lon); return PIN(p.x, p.y, `<text class="sea-lbl${s.ghost ? ' ghost' : ''}" transform="rotate(${s.rot})" font-size="${s.size}">${s.text}</text>`); }).join('');
+    const foreignLabels = G.FOREIGN_LABELS.map((s) => { const p = G.project(s.lat, s.lon); return PIN(p.x, p.y, `<text class="fr-lbl">${s.text}</text>`); }).join('');
+    const regions = G.REGIONS.map((rg) => { const p = G.project(rg.lab[0], rg.lab[1]); return `<g class="pin rg" data-act="region" data-id="${rg.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><text class="rg-lbl">${IM.esc(rg.name)}</text><text class="rg-count" y="13"></text></g></g>`; }).join('');
+    const cities = G.CITIES.map((c) => { const p = G.project(c.lat, c.lon); return `<g class="pin city t${c.tier}" data-c="${IM.esc(c.name)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${IM.art.castle(c.tier === 1)}<text class="city-lbl" y="17">${IM.esc(c.name)}</text></g></g>`; }).join('');
+
+    const rivers = G.RIVERS.map((rv) => `<path d="${G.smoothPath(rv, false)}" class="river" vector-effect="non-scaling-stroke"/>`).join('');
+    const lakes = G.LAKES.map((lk) => `<path d="${G.smoothPath(lk)}" class="lake" vector-effect="non-scaling-stroke"/>`).join('');
+
+    host.innerHTML = `
+      <svg id="mapsvg" class="mapsvg z1" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <clipPath id="imLandClip">${landPaths.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
+          <clipPath id="imForeignClip">${foreignPaths.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
+          <pattern id="imHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0 V7" stroke="#b89a66" stroke-width="1.1" opacity=".55"/></pattern>
+          <clipPath id="imAv15"><circle r="15"/></clipPath>
+        </defs>
+        <g id="world">
+          <g id="L-waves">${waves}</g>
+          <g id="L-glow">${glow(34, 0.16)}${glow(20, 0.22)}${glow(9, 0.35)}</g>
+          <g id="L-foreign">
+            ${foreignPaths.map((d) => `<path d="${d}" class="foreign"/>`).join('')}
+            <g clip-path="url(#imForeignClip)">${foreignPaths.map((d) => `<path d="${d}" fill="url(#imHatch)"/>`).join('')}</g>
+            ${foreignPaths.map((d) => `<path d="${d}" class="foreign-line" vector-effect="non-scaling-stroke"/>`).join('')}
+          </g>
+          <g id="L-land">
+            ${landPaths.map((d) => `<path d="${d}" class="land"/>`).join('')}
+            <g class="islands">${islands}</g>
+            <g clip-path="url(#imLandClip)">${landPaths.map((d) => `<path d="${d}" class="land-edge" vector-effect="non-scaling-stroke"/>`).join('')}</g>
+            ${landPaths.map((d) => `<path d="${d}" class="land-line" vector-effect="non-scaling-stroke"/>`).join('')}
+            ${lakes}${rivers}
+          </g>
+          <g id="L-deco">${deco}</g>
+          <g id="L-creatures">${creatures}</g>
+          <g id="L-labels">${seaLabels}${foreignLabels}</g>
+          <g id="L-cities">${cities}</g>
+          <g id="L-regions">${regions}</g>
+          <g id="L-tour"></g>
+          <g id="L-wake"></g>
+          <g id="L-extras"></g>
+          <g id="L-conv"></g>
+          <g id="L-user"></g>
+          <g id="L-markers"></g>
+          <g id="L-convtop"></g>
+          <g id="L-tourstops"></g>
+          <g id="L-fx"></g>
+          <g id="L-ship"></g>
+        </g>
+      </svg>`;
+    svg = host.querySelector('svg');
+    world = svg.querySelector('#world');
+    ['tour', 'wake', 'extras', 'conv', 'user', 'markers', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
+
+    L.ship.innerHTML = `<g id="ship" data-act="ship" transform="translate(${shipPos.x} ${shipPos.y})"><g class="inv"><g transform="translate(34 12)"><g class="ship-flip">${IM.art.ship()}</g></g></g></g>`;
+    ship = L.ship.firstChild;
+
+    bindInput();
+    M.resize();
+    window.addEventListener('resize', () => M.resize());
+  };
+
+  /* ---------- camera ---------- */
+  const vc = () => ({ x: insets.l + (W - insets.l - insets.r) / 2, y: insets.t + (H - insets.t - insets.b) / 2 });
+  const homeFit = () => {
+    const a = G.project(47.15, 6.6), b = G.project(36.55, 18.6);
+    const vw = Math.max(120, W - insets.l - insets.r), vh = Math.max(120, H - insets.t - insets.b);
+    const k = Math.min(vw / (b.x - a.x), vh / (b.y - a.y)) * 0.96;
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, k };
+  };
+  const kLimits = () => [k0 * 0.75, k0 * 34];
+
+  let applyQueued = false;
+  const apply = () => {
+    if (!world) return;
+    const c = vc();
+    const tx = c.x - cam.x * cam.k, ty = c.y - cam.y * cam.k;
+    world.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${cam.k.toFixed(5)})`);
+    svg.style.setProperty('--inv', (1 / cam.k).toFixed(5));
+    const rel = cam.k / k0;
+    svg.classList.toggle('z1', rel < 1.7);
+    svg.classList.toggle('z2', rel >= 1.7 && rel < 3.6);
+    svg.classList.toggle('z3', rel >= 3.6);
+    svg.classList.toggle('z4', rel >= 5.2);
+    // ridisegna i puntini quando lo zoom cambia, o dopo uno spostamento ampio (le bolle con le foto seguono la vista)
+    if (!lastClusterK || Math.abs(Math.log(cam.k / lastClusterK)) > 0.09 || (rel >= BUB_REL && Math.hypot(cam.x - lastCX, cam.y - lastCY) * cam.k > 140)) renderMarkers();
+    H_.camera && H_.camera(cam, rel);
+  };
+  const queue = () => { if (applyQueued) return; applyQueued = true; requestAnimationFrame(() => { applyQueued = false; apply(); }); };
+  const clampCam = () => {
+    const [a, b] = kLimits();
+    cam.k = IM.clamp(cam.k, a, b);
+    cam.x = IM.clamp(cam.x, G.bounds.x0, G.bounds.x1);
+    cam.y = IM.clamp(cam.y, G.bounds.y0, G.bounds.y1);
+  };
+
+  M.resize = () => {
+    if (!host) return;
+    const rel = k0 ? cam.k / k0 : 1;
+    const first = !W || W === 800;
+    W = host.clientWidth || innerWidth; H = host.clientHeight || innerHeight;
+    const h = homeFit();
+    k0 = h.k;
+    if (first && !M._started) { cam.x = h.x; cam.y = h.y; cam.k = h.k; }
+    else cam.k = k0 * rel;
+    clampCam(); apply();
+  };
+  M.setInsets = (ins) => {
+    insets = Object.assign({ l: 0, t: 0, r: 0, b: 0 }, ins);
+    const rel = cam.k / k0;
+    k0 = homeFit().k;
+    cam.k = k0 * rel;
+    clampCam(); apply();
+  };
+
+  const stopAnim = () => { if (animId) cancelAnimationFrame(animId); animId = 0; if (inertiaId) cancelAnimationFrame(inertiaId); inertiaId = 0; };
+  const animateCam = (to, dur, hop, onFrame) => new Promise((res) => {
+    stopAnim();
+    const from = { x: cam.x, y: cam.y, k: cam.k };
+    if (RM.matches || dur <= 0) { Object.assign(cam, to); clampCam(); apply(); onFrame && onFrame(1); return res(); }
+    const lk0 = Math.log(from.k), lk1 = Math.log(to.k);
+    const distPx = Math.hypot(to.x - from.x, to.y - from.y) * Math.min(from.k, to.k);
+    const hopAmt = hop ? Math.min(1.1, distPx / 1100) : 0;
+    const t0 = performance.now();
+    const frame = (now) => {
+      const t = IM.clamp((now - t0) / dur, 0, 1), e = IM.ease(t);
+      cam.x = IM.lerp(from.x, to.x, e); cam.y = IM.lerp(from.y, to.y, e);
+      cam.k = Math.exp(IM.lerp(lk0, lk1, e) - hopAmt * Math.sin(Math.PI * e));
+      onFrame && onFrame(e, t);
+      apply();
+      if (t < 1) animId = requestAnimationFrame(frame); else { animId = 0; res(); }
+    };
+    animId = requestAnimationFrame(frame);
+  });
+
+  const toXY = (p) => (p.x != null ? p : G.project(p.lat, p.lon));
+  M.flyTo = (p, rel, opts = {}) => {
+    const q = toXY(p);
+    const k = rel ? k0 * rel : cam.k;
+    const dist = Math.hypot(q.x - cam.x, q.y - cam.y) * cam.k;
+    return animateCam({ x: q.x, y: q.y, k: IM.clamp(k, ...kLimits()) }, opts.dur || IM.clamp(500 + dist * 0.5, 600, 1500), opts.hop !== false);
+  };
+  const fitBox = (x0, y0, x1, y1, padPx = 50, maxRel = 9) => {
+    const vw = Math.max(100, W - insets.l - insets.r - padPx * 2), vh = Math.max(100, H - insets.t - insets.b - padPx * 2);
+    const k = Math.min(vw / Math.max(10, x1 - x0), vh / Math.max(10, y1 - y0), k0 * maxRel);
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: IM.clamp(k, ...kLimits()) };
+  };
+  M.fitPoints = (pts, opts = {}) => {
+    const P = pts.map(toXY);
+    const xs = P.map((p) => p.x), ys = P.map((p) => p.y);
+    const to = fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), opts.pad || 60, opts.maxRel || 6);
+    return animateCam(to, opts.dur || 1000, opts.hop !== false);
+  };
+  M.focusRegion = (id) => {
+    const rg = G.regionById(id); if (!rg) return Promise.resolve();
+    const a = G.project(rg.bb[2], rg.bb[1]), b = G.project(rg.bb[0], rg.bb[3]);
+    return animateCam(fitBox(a.x, a.y, b.x, b.y, 30, 7), 1100, true);
+  };
+  M.home = () => animateCam(homeFit(), 1000, false);
+  M.zoomBy = (f) => {
+    const [a, b] = kLimits();
+    return animateCam({ x: cam.x, y: cam.y, k: IM.clamp(cam.k * f, a, b) }, 350, false);
+  };
+  M.screenOf = (lat, lon) => {
+    const p = G.project(lat, lon), c = vc(), rect = svg.getBoundingClientRect();
+    return { x: rect.left + c.x + (p.x - cam.x) * cam.k, y: rect.top + c.y + (p.y - cam.y) * cam.k };
+  };
+  M.centerLatLon = () => G.unproject(cam.x, cam.y);
+
+  /* ---------- input ---------- */
+  function bindInput() {
+    const ptrs = new Map();
+    let pan = null, pinch = null, moved = 0, samples = [];
+    const toWorld = (sx, sy) => { const c = vc(); return { x: cam.x + (sx - c.x) / cam.k, y: cam.y + (sy - c.y) / cam.k }; };
+    const local = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const zoomAt = (sx, sy, newK) => {
+      const [a, b] = kLimits(); newK = IM.clamp(newK, a, b);
+      const w = toWorld(sx, sy), c = vc();
+      cam.k = newK; cam.x = w.x - (sx - c.x) / newK; cam.y = w.y - (sy - c.y) / newK;
+      clampCam(); queue();
+    };
+    M._zoomAt = zoomAt;
+
+    // passaggio del mouse su un puntino o sulla sua bolla: anteprima dello studio (solo mouse)
+    let hovId = null;
+    svg.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || ptrs.size) return;
+      const el = e.target.closest('[data-act="studio"]'); const id = el ? el.dataset.id : null;
+      if (id === hovId) return;
+      hovId = id;
+      if (id) H_.hover && H_.hover(id, el); else H_.unhover && H_.unhover();
+    });
+    svg.addEventListener('pointerleave', () => { if (hovId) { hovId = null; H_.unhover && H_.unhover(); } });
+
+    svg.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (hovId) { hovId = null; H_.unhover && H_.unhover(true); }
+      stopAnim();
+      const p = local(e);
+      ptrs.set(e.pointerId, p);
+      if (ptrs.size === 1) { pan = { sx: p.x, sy: p.y, cx: cam.x, cy: cam.y }; moved = 0; samples = [{ x: p.x, y: p.y, t: performance.now() }]; }
+      if (ptrs.size === 2) {
+        const [a, b] = [...ptrs.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), k: cam.k, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+        pinch.w = toWorld(pinch.mid.x, pinch.mid.y);
+        pan = null;
+      }
+      host.classList.add('grabbing');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      const p = local(e);
+      ptrs.set(e.pointerId, p);
+      if (pinch && ptrs.size >= 2) {
+        const [a, b] = [...ptrs.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y), mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        const [lo, hi] = kLimits();
+        cam.k = IM.clamp(pinch.k * d / pinch.d, lo, hi);
+        const c = vc();
+        cam.x = pinch.w.x - (mid.x - c.x) / cam.k; cam.y = pinch.w.y - (mid.y - c.y) / cam.k;
+        moved = 99; clampCam(); queue();
+      } else if (pan) {
+        const dx = p.x - pan.sx, dy = p.y - pan.sy;
+        moved = Math.max(moved, Math.hypot(dx, dy));
+        if (moved > 4) {
+          cam.x = pan.cx - dx / cam.k; cam.y = pan.cy - dy / cam.k;
+          clampCam(); queue();
+          samples.push({ x: p.x, y: p.y, t: performance.now() });
+          if (samples.length > 6) samples.shift();
+        }
+      }
+    });
+    const up = (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.delete(e.pointerId);
+      if (ptrs.size === 1 && pinch) {
+        pinch = null; const p = [...ptrs.values()][0];
+        pan = { sx: p.x, sy: p.y, cx: cam.x, cy: cam.y }; samples = [];
+      }
+      if (ptrs.size === 0) {
+        host.classList.remove('grabbing');
+        if (pan && moved > 4 && samples.length > 1 && !RM.matches) {
+          const a = samples[0], b = samples[samples.length - 1], dt = Math.max(16, b.t - a.t);
+          let vx = (b.x - a.x) / dt * 16, vy = (b.y - a.y) / dt * 16;
+          if (performance.now() - b.t < 80 && Math.hypot(vx, vy) > 2) {
+            const step = () => {
+              vx *= 0.92; vy *= 0.92;
+              cam.x -= vx / cam.k; cam.y -= vy / cam.k; clampCam(); apply();
+              if (Math.hypot(vx, vy) > 0.4) inertiaId = requestAnimationFrame(step); else inertiaId = 0;
+            };
+            inertiaId = requestAnimationFrame(step);
+          }
+        }
+        pan = null; pinch = null;
+        if (moved > 6) { svg.dataset.drag = '1'; setTimeout(() => { delete svg.dataset.drag; }, 60); }
+      }
+    };
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+
+    svg.addEventListener('wheel', (e) => {
+      e.preventDefault(); stopAnim();
+      const p = local(e);
+      let dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+      const f = Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0022));
+      zoomAt(p.x, p.y, cam.k * f);
+    }, { passive: false });
+
+    svg.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      const p = local(e); const w = toWorld(p.x, p.y);
+      const c = vc(); const nk = IM.clamp(cam.k * 2.2, ...kLimits());
+      animateCam({ x: w.x - (p.x - c.x) / nk, y: w.y - (p.y - c.y) / nk, k: nk }, 380, false);
+    });
+
+    svg.addEventListener('click', (e) => {
+      if (svg.dataset.drag) return;
+      const el = e.target.closest('[data-act]');
+      if (!el) { H_.background && H_.background(e); return; }
+      const act = el.dataset.act, id = el.dataset.id;
+      if (act === 'cluster') {
+        const ids = id.split(',');
+        const pts = ids.map((i) => proj.get(i)).filter(Boolean);
+        const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+        const to = fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 80, 30);
+        to.k = Math.max(to.k, cam.k * 2);
+        IM.sfx('pop');
+        animateCam(to, 600, false);
+        return;
+      }
+      const fn = H_[act];
+      if (fn) fn(id, e, el);
+    });
+  }
+
+  /* ---------- bolle con la foto del tatuatore e il nome dello studio ---------- */
+  const avCache = new Map();
+  const avatarAt = (seed, cx, cy) => {
+    let inner = avCache.get(seed);
+    if (!inner) { inner = IM.art.avatar(seed).replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, ''); avCache.set(seed, inner); }
+    return `<g transform="translate(${cx} ${cy})"><g clip-path="url(#imAv15)"><g transform="translate(-15 -15) scale(.46875)">${inner}</g></g><circle r="15" fill="none" stroke="${O}" stroke-width="2.6"/></g>`;
+  };
+  const measure = (() => {
+    const ctx = document.createElement('canvas').getContext('2d'); const cache = new Map();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { cache.clear(); lastClusterK = 0; if (svg) apply(); });
+    return (txt, font) => { const k = font + '|' + txt; if (!cache.has(k)) { ctx.font = font; cache.set(k, ctx.measureText(txt).width); } return cache.get(k); };
+  })();
+  const bubbleGeom = (s) => {
+    const info = (H_.bubble && H_.bubble(s)) || { seeds: [], sub: s.city };
+    const name = s.name.length > 24 ? s.name.slice(0, 23) + '…' : s.name;
+    const tw = Math.max(measure(name, "700 13px Fredoka, 'Trebuchet MS', sans-serif"), measure(info.sub, "500 11px Fredoka, 'Trebuchet MS', sans-serif"));
+    return { info, name, w: Math.round(54 + tw + 14) };
+  };
+  // la bolla si appoggia sopra al puntino: coda in (0,0), corpo da y=-46 a y=-6
+  const bubbleHTML = (g, fresh) => {
+    const w = g.w, x0 = -w / 2, i = g.info, ax = x0 + 23;
+    const d = `M${x0 + 20} -46 H${-x0 - 20} A20 20 0 0 1 ${-x0 - 20} -6 H7 L0 1 L-7 -6 H${x0 + 20} A20 20 0 0 1 ${x0 + 20} -46Z`;
+    const face = i.seeds.length ? avatarAt(i.seeds[0], ax, -26) : `<circle cx="${ax}" cy="-26" r="15" fill="#f0dcae" stroke="${O}" stroke-width="2.6"/>`;
+    const more = i.seeds.length > 1 ? `<g transform="translate(${ax + 12} -14)"><circle r="8.5" class="bub-more"/><text y="3.6" class="bub-more-t">+${i.seeds.length - 1}</text></g>` : '';
+    const guest = i.guest ? `<g transform="translate(${ax - 13} -40)"><circle r="8.5" class="bub-guest"/><text y="4" class="bub-guest-t">⛵</text></g>` : '';
+    return `<g class="bub${fresh ? ' fresh' : ''}"><path d="${d}" class="bub-sh" transform="translate(0 3)"/><path d="${d}" class="bub-bg"/>${face}${more}${guest}<text x="${x0 + 46}" y="-29" class="bub-name">${IM.esc(g.name)}</text><text x="${x0 + 46}" y="-14.5" class="bub-sub">${IM.esc(i.sub)}</text></g>`;
+  };
+
+  /* ---------- puntini e cluster ---------- */
+  const markerHTML = (s, sel, bub, fresh) => {
+    const p = proj.get(s.id);
+    const cls = 'pin mk' + (sel ? ' sel' : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '');
+    const inner = sel
+      ? `<g class="mk-b"><ellipse cx="0" cy="1" rx="8" ry="3" fill="#000" opacity=".25"/><path class="pin-shape" d="M0 0 C-4 -10 -14 -15 -14 -26 A14 14 0 1 1 14 -26 C14 -15 4 -10 0 0Z"/><path d="M-5.5 -31.5 L5.5 -20.5 M5.5 -31.5 L-5.5 -20.5" stroke="${O}" stroke-width="3.4" stroke-linecap="round"/></g>${bub ? `<g transform="translate(0 -44)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl sel-lbl" y="-48">${IM.esc(s.name)}</text>`}`
+      : `<g class="mk-b"><circle class="mk-halo" r="14"/><circle class="mk-dot" r="8.5"/><circle cx="-2.8" cy="-2.8" r="2.4" fill="#fff" opacity=".85"/></g>${bub ? `<g transform="translate(0 -13)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl" y="-17">${IM.esc(s.name)}</text>`}`;
+    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${inner}</g></g>`;
+  };
+  const clusterHTML = (list) => {
+    const x = list.reduce((a, s) => a + proj.get(s.id).x, 0) / list.length;
+    const y = list.reduce((a, s) => a + proj.get(s.id).y, 0) / list.length;
+    const r = 11 + Math.min(8, Math.log2(list.length) * 2.6);
+    return `<g class="pin cl" data-act="cluster" data-id="${list.map((s) => s.id).join(',')}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="inv"><g class="cl-b"><circle r="${r + 5}" class="cl-ring"/><circle r="${r}" class="cl-dot"/><text class="cl-n" y="5">${list.length}</text></g></g></g>`;
+  };
+  function renderMarkers() {
+    if (!L.markers) return;
+    lastClusterK = cam.k; lastCX = cam.x; lastCY = cam.y;
+    const R = 30 / cam.k, k = cam.k;
+    const list = studios.filter((s) => s.id !== selectedId);
+    const used = new Uint8Array(list.length);
+    const singles = [], clusters = [];
+    for (let i = 0; i < list.length; i++) {
+      if (used[i]) continue;
+      used[i] = 1;
+      const grp = [list[i]]; const pi = proj.get(list[i].id);
+      for (let j = i + 1; j < list.length; j++) {
+        if (used[j]) continue;
+        const pj = proj.get(list[j].id);
+        if (Math.abs(pi.x - pj.x) < R && Math.abs(pi.y - pj.y) < R) { grp.push(list[j]); used[j] = 1; }
+      }
+      if (grp.length === 1) singles.push(grp[0]); else clusters.push(grp);
+    }
+    const sel = studios.find((s) => s.id === selectedId);
+    const selFresh = selectedId !== lastSel; lastSel = selectedId;
+
+    // Bolle: solo per i puntini visibili, senza sovrapposizioni (prima lo studio scelto, poi i più vicini al centro)
+    const bubs = new Map(), placed = [], nowShown = new Set();
+    const tryBubble = (s, isSel) => {
+      const p = proj.get(s.id), g = bubbleGeom(s);
+      const sx = p.x * k, sy = p.y * k, top = isSel ? 44 + 46 : 13 + 46;
+      const r = { x0: sx - g.w / 2 - 3, x1: sx + g.w / 2 + 3, y0: sy - top - 3, y1: sy - (isSel ? 40 : 9) };
+      if (placed.some((q) => r.x0 < q.x1 && r.x1 > q.x0 && r.y0 < q.y1 && r.y1 > q.y0)) return;
+      placed.push(r); bubs.set(s.id, g); nowShown.add(s.id);
+    };
+    if (sel) tryBubble(sel, true);
+    if (cam.k / k0 >= BUB_REL) {
+      const c = vc();
+      const vx0 = cam.x - (c.x + 160) / k, vx1 = cam.x + (W - c.x + 160) / k, vy0 = cam.y - (c.y + 60) / k, vy1 = cam.y + (H - c.y + 120) / k;
+      singles.filter((s) => { const p = proj.get(s.id); return p.x > vx0 && p.x < vx1 && p.y > vy0 && p.y < vy1; })
+        .sort((a, b) => { const pa = proj.get(a.id), pb = proj.get(b.id); return Math.hypot(pa.x - cam.x, pa.y - cam.y) - Math.hypot(pb.x - cam.x, pb.y - cam.y); })
+        .forEach((s) => tryBubble(s, false));
+    }
+    let html = clusters.map(clusterHTML).join('');
+    // i puntini con la bolla vanno disegnati per ultimi, così stanno sopra gli altri
+    singles.sort((a, b) => (bubs.has(a.id) - bubs.has(b.id)) || (b.lat - a.lat))
+      .forEach((s) => { html += markerHTML(s, false, bubs.get(s.id), !shownBub.has(s.id)); });
+    if (sel) html += markerHTML(sel, true, bubs.get(sel.id), selFresh || !shownBub.has(sel.id));
+    shownBub = nowShown;
+    L.markers.innerHTML = html;
+  }
+  M.setStudios = (list, sel) => {
+    studios = list.slice().sort((a, b) => a.lat - b.lat);
+    studios.forEach((s) => { if (!proj.has(s.id) || proj.get(s.id)._k !== s.lat + ',' + s.lon) { const p = G.project(s.lat, s.lon); p._k = s.lat + ',' + s.lon; proj.set(s.id, p); } });
+    if (sel !== undefined) selectedId = sel;
+    renderMarkers();
+  };
+  M.select = (id) => { selectedId = id; renderMarkers(); };
+  M.flash = (id) => { flashId = id; renderMarkers(); setTimeout(() => { if (flashId === id) { flashId = null; renderMarkers(); } }, 4200); };
+  M.setRegionCounts = (counts) => {
+    IM.$$('.rg', L.regions).forEach((g) => { const n = counts[g.dataset.id] || 0; g.querySelector('.rg-count').textContent = n ? n + (n === 1 ? ' studio' : ' studi') : ''; g.classList.toggle('empty', !n); });
+  };
+
+  /* ---------- nave ---------- */
+  const placeShip = (x, y) => { shipPos = { x, y }; ship.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`); };
+  const face = (dir) => { if (dir === shipFacing) return; shipFacing = dir; ship.querySelector('.ship-flip').style.transform = dir > 0 ? 'scaleX(-1)' : ''; };
+  const splash = (x, y) => {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'pin'); g.setAttribute('transform', `translate(${x} ${y})`);
+    g.innerHTML = '<g class="inv"><g transform="translate(34 22)"><ellipse class="splash s1" rx="30" ry="8"/><ellipse class="splash s2" rx="30" ry="8"/></g></g>';
+    L.fx.appendChild(g); setTimeout(() => g.remove(), 1100);
+  };
+  M.shipAt = (lat, lon) => { const p = G.project(lat, lon); placeShip(p.x, p.y); };
+  // cerchio che pulsa su uno studio (quando passi sopra alla sua scheda nel carosello)
+  M.ping = (lat, lon) => {
+    if (!L.fx) return;
+    const p = G.project(lat, lon);
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'pin'); g.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+    g.innerHTML = '<g class="inv"><circle class="ping" r="16"/><circle class="ping p2" r="16"/></g>';
+    L.fx.appendChild(g); setTimeout(() => g.remove(), 1300);
+  };
+  M.sailTo = (p, rel, opts = {}) => {
+    const T = toXY(p), S = { x: shipPos.x, y: shipPos.y };
+    const k1 = IM.clamp(rel ? k0 * rel : cam.k, ...kLimits());
+    const dx = T.x - S.x, dy = T.y - S.y, dist = Math.hypot(dx, dy);
+    if (dist < 1) { placeShip(T.x, T.y); return animateCam({ x: T.x, y: T.y, k: k1 }, 600, false); }
+    const side = dx > 0 ? -1 : 1;
+    const C = { x: (S.x + T.x) / 2 + (-dy / dist) * dist * 0.22 * side, y: (S.y + T.y) / 2 + (dx / dist) * dist * 0.22 * side };
+    const distPx = dist * Math.min(cam.k, k1);
+    const dur = opts.dur || IM.clamp(900 + distPx * 0.55, 1100, 2600);
+    const wake = [];
+    L.wake.innerHTML = '<path class="wake" vector-effect="non-scaling-stroke"/>';
+    const wp = L.wake.firstChild;
+    IM.sfx('whoosh');
+    ship.classList.add('sailing');
+    let lastX = S.x;
+    const step = (e) => {
+      const u = 1 - e;
+      const x = u * u * S.x + 2 * u * e * C.x + e * e * T.x;
+      const y = u * u * S.y + 2 * u * e * C.y + e * e * T.y;
+      if (Math.abs(x - lastX) > 0.4) face(x > lastX ? 1 : -1);
+      lastX = x;
+      placeShip(x, y);
+      wake.push(x.toFixed(1) + ' ' + y.toFixed(1));
+      if (wake.length > 1) wp.setAttribute('d', 'M' + wake.join('L'));
+    };
+    // noCam: solo la nave si muove, la vista resta ferma (intro)
+    const run = opts.noCam
+      ? new Promise((res) => {
+        if (RM.matches) { step(1); return res(); }
+        const t0 = performance.now();
+        const fr = (now) => { const t = IM.clamp((now - t0) / dur, 0, 1); step(IM.ease(t)); if (t < 1) requestAnimationFrame(fr); else res(); };
+        requestAnimationFrame(fr);
+      })
+      : animateCam({ x: T.x, y: T.y, k: k1 }, dur, opts.hop !== false, step);
+    return run.then(() => {
+      ship.classList.remove('sailing');
+      placeShip(T.x, T.y);
+      splash(T.x, T.y); IM.sfx('splash');
+      wp.classList.add('fade'); setTimeout(() => { if (wp.parentNode) wp.remove(); }, 1200);
+    });
+  };
+  M.isSailing = () => ship && ship.classList.contains('sailing');
+
+  /* ---------- rotte dei guest artist ---------- */
+  M.setTour = (stops, statuses) => {
+    svg.classList.add('touring');
+    const pts = stops.map((s) => [s.lat, s.lon]);
+    const d = pts.length > 2 ? G.smoothPath(pts, false, 0.6) : (pts.length === 2 ? G.polyPath(pts).replace('Z', '') : '');
+    L.tour.innerHTML = d ? `<path class="tour-bg" d="${d}" vector-effect="non-scaling-stroke"/><path class="tour-line" d="${d}" vector-effect="non-scaling-stroke"/>` : '';
+    L.tourstops.innerHTML = stops.map((s, i) => {
+      const p = G.project(s.lat, s.lon);
+      const st = statuses ? statuses[i] : '';
+      return `<g class="pin ts ${st}" data-act="tourstop" data-id="${i}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g class="ts-b"><path d="M0 0 L0 -30" stroke="${O}" stroke-width="2.6"/><path class="ts-flag" d="M0 -30 L22 -25 L0 -19Z"/><circle r="11" class="ts-dot"/><text class="ts-n" y="4.5">${i + 1}</text></g><text class="ts-lbl" y="25">${IM.esc(s.city)} · ${IM.fmtRange(s.start, s.end)}</text></g></g>`;
+    }).join('');
+    tourState = { stops, cancelled: false };
+  };
+  M.clearTour = () => {
+    if (tourState) tourState.cancelled = true;
+    tourState = null;
+    if (!svg) return;
+    svg.classList.remove('touring');
+    L.tour.innerHTML = ''; L.tourstops.innerHTML = '';
+  };
+  M.setTourActive = (i) => { IM.$$('.ts', L.tourstops).forEach((g) => g.classList.toggle('active', +g.dataset.id === i)); };
+  M.playTour = async (onStop) => {
+    const T = tourState; if (!T || !T.stops.length) return;
+    const pts = T.stops.map((s) => G.project(s.lat, s.lon));
+    const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+    const box = fitBox(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys), 70, 6);
+    await animateCam(box, 900, false);
+    if (T.cancelled) return;
+    const rel = box.k / k0;
+    placeShip(pts[0].x, pts[0].y); splash(pts[0].x, pts[0].y);
+    M.setTourActive(0); onStop && onStop(0);
+    for (let i = 1; i < pts.length; i++) {
+      await new Promise((r) => setTimeout(r, RM.matches ? 200 : 750));
+      if (T.cancelled) return;
+      await M.sailTo(pts[i], rel, { hop: false, dur: 1400 });
+      if (T.cancelled) return;
+      M.setTourActive(i); onStop && onStop(i);
+    }
+  };
+
+  /* ---------- extra: utente, bottiglie, tesoro ---------- */
+  M.setUser = (lat, lon) => {
+    if (lat == null) { L.user.innerHTML = ''; return; }
+    const p = G.project(lat, lon);
+    L.user.innerHTML = PIN(p.x, p.y, `<circle class="you-pulse" r="20"/><circle r="8" fill="#3d8bfd" stroke="#fff" stroke-width="3"/><circle r="11" fill="none" stroke="${O}" stroke-width="2"/><g class="you-tag" transform="translate(0 -24)"><rect x="-27" y="-11" width="54" height="18" rx="9" fill="#3d8bfd" stroke="${O}" stroke-width="2"/><text y="2.5" text-anchor="middle">Sei qui</text></g>`);
+  };
+  M.setExtras = (bottles, treasure) => {
+    let h = '';
+    bottles.forEach((b) => { const p = G.project(b.lat, b.lon); h += `<g class="pin bottle" data-act="bottle" data-id="${b.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g class="bob">${IM.art.bottle()}</g></g></g>`; });
+    if (treasure) { const p = G.project(treasure.lat, treasure.lon); h += `<g class="pin tx" data-act="treasure" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${IM.art.treasureX()}</g></g>`; }
+    L.extras.innerHTML = h;
+  };
+
+  /* ---------- tattoo convention: tendone sulla città, che lampeggia nei giorni della fiera ---------- */
+  M.setConventions = (list, selId) => {
+    if (!L.conv) return;
+    // una sola convention per città: quella in corso vince sulle altre
+    const byCity = new Map();
+    list.forEach((c) => { const o = byCity.get(c.city); if (!o || (c.state === 'now' && o.state !== 'now')) byCity.set(c.city, c); });
+    // sotto gli studi: i cerchi che pulsano sulla città; sopra: tendone e cartellino, in basso a sinistra
+    // della città, così non coprono le bolle degli studi (che salgono verso l'alto)
+    let rings = '', top = '';
+    byCity.forEach((c) => {
+      const p = G.project(c.lat, c.lon), now = c.state === 'now', sel = c.id === selId;
+      const lbl = IM.esc(c.label), w = Math.max(64, c.label.length * 6.3 + 20);
+      const at = `transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"`;
+      if (now) rings += `<g class="pin conv-rings" ${at}><g class="inv"><circle class="cv-ring" r="20"/><circle class="cv-ring r2" r="20"/><circle class="cv-ring r3" r="20"/></g></g>`;
+      top += `<g class="pin conv ${c.state}${sel ? ' sel' : ''}" data-act="conv" data-id="${c.id}" ${at}><g class="inv">` +
+        `<g class="cv-mk" transform="translate(-42 ${now ? 26 : 22})">` +
+        (now ? `<g class="cv-burst">${IM.art.burst()}</g>` : '') +
+        `<g class="cv-tent">${IM.art.tent()}</g>` +
+        `<g class="cv-tag" transform="translate(0 ${now ? 29 : 23})"><rect x="${(-w / 2).toFixed(1)}" y="-9" width="${w.toFixed(1)}" height="17" rx="8.5"/><text y="3.6">${lbl}</text></g>` +
+        '</g></g></g>';
+    });
+    L.conv.innerHTML = rings;
+    L.convtop.innerHTML = top;
+    // anche il nome della città lampeggia mentre c'è la convention
+    svg.querySelectorAll('#L-cities .conv-city').forEach((el) => el.classList.remove('conv-city'));
+    list.filter((c) => c.state === 'now').forEach((c) => { const el = svg.querySelector(`#L-cities [data-c="${CSS.escape(c.city)}"]`); if (el) el.classList.add('conv-city'); });
+  };
+
+  /* ---------- mini mappa statica (form di registrazione, admin) ---------- */
+  M.miniSVG = (regionId, lat, lon) => {
+    const rg = G.regionById(regionId);
+    let a, b;
+    if (rg) { a = G.project(rg.bb[2] + 0.15, rg.bb[1] - 0.2); b = G.project(rg.bb[0] - 0.15, rg.bb[3] + 0.2); } else { a = G.project(47.2, 6.5); b = G.project(36.5, 18.7); }
+    const w = b.x - a.x, h = b.y - a.y, s = Math.max(w, h);
+    const vx = a.x - (s - w) / 2, vy = a.y - (s - h) / 2;
+    const pin = lat != null ? G.project(lat, lon) : null;
+    const ps = s / 14;
+    return `<svg class="mini-svg" viewBox="${vx.toFixed(1)} ${vy.toFixed(1)} ${s.toFixed(1)} ${s.toFixed(1)}" aria-hidden="true">
+      <rect x="${vx}" y="${vy}" width="${s}" height="${s}" fill="#a9d3c9"/>
+      ${M.paths.foreign.map((d) => `<path d="${d}" fill="#e6d2a3" stroke="#a08560" stroke-width="${(s / 260).toFixed(2)}"/>`).join('')}
+      ${M.paths.land.map((d) => `<path d="${d}" fill="#f3dfa9" stroke="#5a3d22" stroke-width="${(s / 170).toFixed(2)}"/>`).join('')}
+      ${pin ? `<g transform="translate(${pin.x.toFixed(1)} ${pin.y.toFixed(1)}) scale(${(ps / 26).toFixed(3)})"><path d="M0 0 C-4 -10 -14 -15 -14 -26 A14 14 0 1 1 14 -26 C14 -15 4 -10 0 0Z" fill="#ff7a1a" stroke="${O}" stroke-width="3.4"/><circle cy="-26" r="5" fill="${O}"/></g>` : ''}
+    </svg>`;
+  };
+})(window.IM);

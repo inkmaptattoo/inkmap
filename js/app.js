@@ -1,0 +1,604 @@
+/* InkMap — cuore dell'app: stato, ruoli, gioco, navigazione, eventi */
+'use strict';
+(function (IM) {
+  const S = IM.S = {};
+  const G = IM.geo;
+  IM.V = {};   // viste del pannello
+  IM.A = {};   // azioni (click su [data-a])
+  IM.IN = {};  // input (data-in)
+  IM.F = {};   // form (data-form)
+
+  /* ---------- gioco ---------- */
+  IM.RANKS = [
+    { n: 'Mozzo', at: 0, emo: '🧽' }, { n: 'Marinaio', at: 60, emo: '⚓' }, { n: 'Nostromo', at: 160, emo: '🪢' },
+    { n: 'Quartiermastro', at: 350, emo: '🗡️' }, { n: 'Capitano', at: 650, emo: '🏴‍☠️' }, { n: 'Leggenda dei Sette Mari', at: 1100, emo: '👑' }
+  ];
+  IM.ACH = [
+    { id: 'primo', n: 'Primo approdo', d: 'Apri il tuo primo studio', emo: '🏝️', v: (g) => g.studios.length, max: 1 },
+    { id: 'forziere', n: 'Mani bucate', d: 'Apri il forziere del giorno', emo: '💰', v: (g) => g.chests, max: 1 },
+    { id: 'esploratore', n: 'Esploratore', d: 'Visita 5 regioni', emo: '🧭', v: (g) => g.regions.length, max: 5 },
+    { id: 'stili', n: 'Cacciatore di stili', d: 'Prova 5 filtri hashtag diversi', emo: '🎯', v: (g) => g.tags.length, max: 5 },
+    { id: 'naufrago', n: 'Posta del naufrago', d: 'Raccogli 3 messaggi in bottiglia', emo: '🍾', v: (g) => g.bottles, max: 3 },
+    { id: 'tesoro', n: 'Cercatore di tesori', d: 'Trova la X nascosta sulla mappa', emo: '❌', v: (g) => g.treasures, max: 1 },
+    { id: 'rotte', n: 'Segugio delle rotte', d: 'Segui 3 tour di guest artist', emo: '⛵', v: (g) => g.tours.length, max: 3 },
+    { id: 'cuori', n: 'Collezionista', d: 'Salva 10 tatuaggi nel Bottino', emo: '💖', v: (g) => g.likes.length, max: 10 },
+    { id: 'pappagallo', n: 'Pappagallo', d: 'Manda il primo messaggio in chat', emo: '🦜', v: (g) => g.chats, max: 1 },
+    { id: 'bug', n: 'Cacciatore di bug', d: 'Apri un ticket di segnalazione', emo: '🐛', v: (g) => g.tickets, max: 1 },
+    { id: 'lupo', n: 'Lupo di mare', d: 'Apri 15 studi diversi', emo: '🐺', v: (g) => g.studios.length, max: 15 },
+    { id: 'agenda', n: 'Appuntamento col destino', d: 'Prenota il tuo primo appuntamento', emo: '📅', v: (g) => g.bookings || 0, max: 1 },
+    { id: 'fiera', n: 'Fiera dell\'inchiostro', d: 'Segna una tattoo convention a cui andrai', emo: '🎪', v: (g) => (g.convs || []).length, max: 1 },
+    { id: 'giro', n: "Giro d'Italia", d: 'Visita tutte le 20 regioni', emo: '🇮🇹', v: (g) => g.regions.length, max: 20 }
+  ];
+  IM.FACTS = [
+    'Ötzi, la mummia del Similaun trovata nel 1991 sulle Alpi tra Alto Adige e Austria, ha 61 tatuaggi: tra i più antichi mai scoperti.',
+    'La parola inglese "tattoo" viene dal tahitiano "tatau", arrivata in Europa con i viaggi del capitano James Cook nel Settecento.',
+    'Nel tradizionale americano la rondine era il tatuaggio dei marinai: si diceva che ne guadagnassi una ogni 5.000 miglia di navigazione.',
+    'Il "flash" è il foglio di disegni pronti che i tatuatori appendono alle pareti: scegli, paghi un prezzo fisso, tatui.',
+    'Il dotwork crea ombre e sfumature solo con puntini, uno accanto all\'altro. Pazienza da santi.',
+    'Prima di tatuarti: dormi bene, mangia, bevi acqua e niente alcol la sera prima. La tua pelle ringrazia.',
+    'Dopo il tatuaggio: crema, niente sole e niente mare finché non è guarito. Sì, anche ad agosto.',
+    'Un tatuatore serio ti fa firmare un consenso informato e usa aghi monouso aperti davanti a te.'
+  ];
+
+  const defaultGame = IM.defaultGame = () => ({
+    coins: 0, xp: 0, regions: [], studios: [], artists: [], likes: [], saved: [], tours: [], tags: [],
+    bottles: 0, bottleIds: [], treasures: 0, treasureDay: null, ach: [], chestDay: null, chests: 0,
+    chats: 0, tickets: 0, reqs: 0, bookings: 0, convs: [], convSeen: [], onboarded: false, sound: true
+  });
+
+  /* ---------- persistenza ---------- */
+  IM.load = () => {
+    const sv = IM.store.load();
+    if (sv && sv.v === 1 && sv.data && sv.data.studios) {
+      S.data = sv.data; S.session = sv.session || { role: 'visitor' }; S.game = Object.assign(defaultGame(), sv.game); S.loc = sv.loc || null;
+    } else {
+      S.data = IM.dataDefs.build(); S.session = { role: 'visitor', userId: null, name: '' }; S.game = defaultGame(); S.loc = null;
+    }
+    // agenda e prenotazioni (aggiunte dopo: le creo anche per chi aveva già dati salvati)
+    if (!S.data.bookings || !S.data.closures) IM.dataDefs.seedCalendar(S.data);
+    // convention di prova: se nessuna è in corso oggi (e l'admin non ne ha aggiunte), le date ripartono da oggi
+    const cvs = S.data.conventions, t0 = IM.today();
+    if (!cvs || (!cvs.some((c) => c.custom) && !cvs.some((c) => c.start <= t0 && c.end >= t0))) IM.dataDefs.seedConventions(S.data);
+    // il guest demo partecipa a due convention (aggiunto dopo: lo collego anche ai dati già salvati)
+    if (!S.data.rtLinked) IM.dataDefs.linkGuestConvs(S.data);
+    IM.initUI();
+  };
+  IM.initUI = () => {
+    S.ui = { stack: [{ v: 'explore', p: {} }], filters: { tags: [], near: false, radius: 60, chat: false, q: '' }, sel: null, sheet: 'half', stab: 'artisti', wf: 'all', mtab: null, cal: {}, calArt: 'all', nbOff: false, cvMin: null, cvHint: false, cvSel: null, rtMin: null, rt: null };
+    IM.soundOn = S.game.sound !== false;
+  };
+  const saveNow = () => {
+    if (IM.cloud && IM.cloud.on) { IM.cloud.sync(); return; } // versione online: salva nel database
+    if (!IM.store.save({ v: 1, data: S.data, session: S.session, game: S.game, loc: S.loc })) {
+      if (!IM._warnedQuota) { IM._warnedQuota = true; IM.toast('Memoria del browser piena: le ultime foto non verranno ricordate.', 'info'); }
+    }
+  };
+  IM.save = IM.debounce(saveNow, 300);
+  window.addEventListener('beforeunload', saveNow);
+  IM.resetDemo = () => { if (IM.cloud && IM.cloud.on) return; IM.store.clear(); window.removeEventListener('beforeunload', saveNow); location.reload(); };
+
+  /* ---------- ricerca dati ---------- */
+  IM.studio = (id) => S.data.studios.find((s) => s.id === id);
+  IM.artist = (id) => S.data.artists.find((a) => a.id === id);
+  IM.work = (id) => S.data.works.find((w) => w.id === id);
+  IM.artistsOf = (sid) => S.data.artists.filter((a) => a.studioId === sid && a.status === 'approved');
+  IM.worksOf = (sid) => S.data.works.filter((w) => w.studioId === sid).sort((a, b) => b.t - a.t);
+  IM.worksOfArtist = (aid) => S.data.works.filter((w) => w.artistId === aid).sort((a, b) => b.t - a.t);
+  IM.postsOf = (sid) => S.data.posts.filter((p) => p.studioId === sid).sort((a, b) => b.t - a.t);
+  IM.guests = () => S.data.artists.filter((a) => a.guest && a.status === 'approved');
+  IM.visibleStudios = () => S.data.studios.filter((s) => s.status === 'approved' && !s.suspended);
+  IM.studioTags = (s) => {
+    const set = new Set(s.tags);
+    IM.artistsOf(s.id).forEach((a) => a.tags.forEach((t) => set.add(t)));
+    return Array.from(set);
+  };
+  IM.dist = (s) => (S.loc ? IM.haversine(S.loc.lat, S.loc.lon, s.lat, s.lon) : null);
+  IM.isOpen = (s) => {
+    const d = new Date(); const wd = d.getDay() === 0 ? 7 : d.getDay();
+    if (!s.hours.days.includes(wd)) return false;
+    const m = d.getHours() * 60 + d.getMinutes();
+    const [h1, m1] = s.hours.from.split(':').map(Number), [h2, m2] = s.hours.to.split(':').map(Number);
+    return m >= h1 * 60 + m1 && m < h2 * 60 + m2;
+  };
+  IM.stopStatus = (st) => { const t = IM.today(); return st.end < t ? 'past' : st.start <= t ? 'now' : 'next'; };
+  IM.nextStop = (a) => (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1)).find((s) => s.end >= IM.today());
+  IM.guestsAt = (sid) => {
+    const out = [];
+    IM.guests().forEach((a) => (a.tour || []).forEach((st) => { if (st.studioId === sid && st.end >= IM.today()) out.push({ a, st }); }));
+    return out.sort((x, y) => (x.st.start < y.st.start ? -1 : 1));
+  };
+  IM.allTags = () => {
+    const c = {};
+    IM.visibleStudios().forEach((s) => IM.studioTags(s).forEach((t) => { c[t] = (c[t] || 0) + 1; }));
+    return Object.entries(c).sort((a, b) => b[1] - a[1]);
+  };
+
+  /* ---------- ruoli e sessione ---------- */
+  IM.role = () => S.session.role;
+  IM.userId = () => S.session.userId;
+  IM.me = () => S.data.users[S.session.userId] || null;
+  IM.myStudio = () => { const u = IM.me(); return IM.role() === 'studio' && u && u.studioId ? IM.studio(u.studioId) || null : null; };
+  IM.myArtist = () => { const u = IM.me(); return IM.role() === 'guest' && u && u.artistId ? IM.artist(u.artistId) || null : null; };
+  // chi riceve gli avvisi di uno studio o di un guest artist
+  IM.artistUser = (aid) => { const a = IM.artist(aid); if (a && a.userId) return a.userId; const u = Object.values(S.data.users || {}).find((x) => x.artistId === aid); return u ? u.id : null; };
+  IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', admin: 'Admin' };
+  IM.setRole = (role, opts = {}) => {
+    if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
+    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', admin: 'u-admin' };
+    if (role === 'visitor') S.session = { role: 'visitor', userId: null };
+    else if (opts.userId) S.session = { role, userId: opts.userId };
+    else S.session = { role, userId: map[role] };
+    S.ui.mtab = null;
+    IM.save();
+    IM.renderChrome();
+    const top = S.ui.stack[S.ui.stack.length - 1];
+    if (top.v === 'me' || top.v === 'chat' || top.v === 'loot') IM.root(top.v === 'chat' ? 'me' : top.v);
+    else IM.renderPanel();
+  };
+  IM.requireAccount = (reason) => {
+    if (IM.role() !== 'visitor') return true;
+    IM.openAuth(reason);
+    return false;
+  };
+
+  /* ---------- gradi e dobloni ---------- */
+  IM.rankOf = (xp) => {
+    let i = 0;
+    IM.RANKS.forEach((r, j) => { if (xp >= r.at) i = j; });
+    const r = IM.RANKS[i], nx = IM.RANKS[i + 1];
+    return { i, n: r.n, emo: r.emo, at: r.at, next: nx ? nx.at : null, nextN: nx ? nx.n : null, pct: nx ? (xp - r.at) / (nx.at - r.at) : 1 };
+  };
+  const evPoint = (ev) => {
+    if (!ev) return null;
+    if (ev.clientX != null && (ev.clientX || ev.clientY)) return { x: ev.clientX, y: ev.clientY };
+    if (ev.getBoundingClientRect) { const r = ev.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+    if (ev.x != null) return ev;
+    return null;
+  };
+  IM.earn = (n, ev) => {
+    const g = S.game; const before = IM.rankOf(g.xp);
+    g.coins += n; g.xp += n;
+    IM.coinFly(n, evPoint(ev));
+    IM.sfx('coin');
+    setTimeout(IM.renderCoins, 700);
+    const after = IM.rankOf(g.xp);
+    if (after.i > before.i) setTimeout(() => IM.levelUp(after), 900);
+    IM.save();
+    setTimeout(checkAch, 300);
+  };
+  function checkAch() {
+    const g = S.game;
+    IM.ACH.forEach((a) => {
+      if (g.ach.includes(a.id) || a.v(g) < a.max) return;
+      g.ach.push(a.id);
+      setTimeout(() => {
+        IM.sfx('level');
+        IM.toast(`<b>Impresa sbloccata!</b> ${a.emo} ${a.n} <small>+25</small>`, 'trophy', 'gold');
+        IM.confetti({ n: 90, y: 80 });
+        IM.earn(25, { x: innerWidth / 2, y: 70 });
+      }, 400);
+    });
+  }
+  IM.track = (kind, id, ev) => {
+    const g = S.game;
+    if (kind === 'studio' && !g.studios.includes(id)) { g.studios.push(id); IM.earn(5, ev); }
+    if (kind === 'artist' && !g.artists.includes(id)) { g.artists.push(id); IM.earn(2, ev); }
+    if (kind === 'tag' && !g.tags.includes(id)) { g.tags.push(id); IM.earn(3, ev); }
+    if (kind === 'tour' && !g.tours.includes(id)) { g.tours.push(id); IM.earn(10, ev); }
+    if (kind === 'region' && !g.regions.includes(id)) {
+      g.regions.push(id);
+      const rg = G.regionById(id);
+      setTimeout(() => { IM.sfx('stamp'); IM.toast(`Timbro sul diario: <b>${IM.esc(rg.name)}</b> (${g.regions.length}/20)`, 'scroll', 'stamp'); IM.earn(15, ev); }, 650);
+    }
+    IM.save();
+  };
+
+  /* ---------- tesori del giorno ---------- */
+  IM.daily = () => {
+    const t = IM.today(); const h = IM.hash(t);
+    const spots = G.SEA_SPOTS;
+    const bottles = [0, 1, 2].map((i) => { const sp = spots[(h + i * 5) % spots.length]; return { id: t + '-' + i, lat: sp[0], lon: sp[1] }; })
+      .filter((b) => !S.game.bottleIds.includes(b.id));
+    const ts = G.TREASURE_SPOTS[h % G.TREASURE_SPOTS.length];
+    const treasure = S.game.treasureDay === t ? null : { lat: ts[0], lon: ts[1] };
+    return { bottles, treasure, chest: S.game.chestDay !== t };
+  };
+  IM.refreshExtras = () => { const d = IM.daily(); IM.map.setExtras(d.bottles, d.treasure); IM.$('#chest-fab').classList.toggle('show', d.chest); };
+
+  /* ---------- filtri ---------- */
+  IM.filtered = () => {
+    const f = S.ui.filters, q = IM.norm(f.q);
+    return IM.visibleStudios().filter((s) => {
+      if (f.tags.length) { const tg = IM.studioTags(s); if (!f.tags.some((t) => tg.includes(t))) return false; }
+      if (f.chat && !s.chatEnabled) return false;
+      if (f.near && S.loc && f.radius < 9999 && IM.dist(s) > f.radius) return false;
+      if (q) {
+        const hay = IM.norm([s.name, s.city, G.regionById(s.region).name, s.tags.join(' '), IM.artistsOf(s.id).map((a) => a.name + ' ' + a.alias).join(' ')].join(' '));
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  };
+  IM.sorted = (list) => {
+    if (S.loc) return list.slice().sort((a, b) => IM.dist(a) - IM.dist(b));
+    return list.slice().sort((a, b) => b.likes - a.likes);
+  };
+  IM.applyFilters = () => {
+    const list = IM.filtered();
+    IM.map.setStudios(list, S.ui.sel);
+    const counts = {};
+    list.forEach((s) => { counts[s.region] = (counts[s.region] || 0) + 1; });
+    IM.map.setRegionCounts(counts);
+    IM.renderChips();
+    return list;
+  };
+  IM.toggleTag = (t, ev) => {
+    const f = S.ui.filters;
+    const i = f.tags.indexOf(t);
+    if (i >= 0) f.tags.splice(i, 1); else { f.tags.push(t); IM.track('tag', t, ev); }
+    IM.sfx('pop');
+    const list = IM.applyFilters();
+    const top = S.ui.stack[S.ui.stack.length - 1].v;
+    if (top !== 'explore' && top !== 'region') IM.root('explore'); else IM.renderPanel();
+    if (f.tags.length && list.length && list.length < 25) IM.map.fitPoints(list, { maxRel: 4 });
+  };
+
+  /* ---------- navigazione del pannello ---------- */
+  const top = () => S.ui.stack[S.ui.stack.length - 1];
+  IM.top = top;
+  const leave = (entry) => { const V = IM.V[entry.v]; V && V.leave && V.leave(entry.p || {}); };
+  IM.go = (v, p = {}, opts = {}) => {
+    const cur = top();
+    if (cur && cur.v === v && JSON.stringify(cur.p) === JSON.stringify(p)) { IM.renderPanel(); return; }
+    if (cur) { cur.scroll = IM.$('#panel-body') ? IM.$('#panel-body').scrollTop : 0; leave(cur); }
+    if (opts.replace) S.ui.stack.pop();
+    S.ui.stack.push({ v, p });
+    if (S.ui.stack.length > 14) S.ui.stack.splice(1, 1);
+    IM.renderPanel(true);
+    const V = IM.V[v]; V && V.enter && V.enter(p);
+    if (IM.isMobile() && S.ui.sheet === 'peek') IM.setSheet('half');
+  };
+  IM.back = () => {
+    if (S.ui.stack.length <= 1) return;
+    leave(S.ui.stack.pop());
+    const cur = top();
+    if (cur.v === 'explore' || cur.v === 'region') { S.ui.sel = null; IM.map.select(null); }
+    IM.renderPanel(false, cur.scroll || 0);
+    const V = IM.V[cur.v]; V && V.enter && V.enter(cur.p, true);
+    IM.sfx('click');
+  };
+  IM.root = (v, p = {}) => {
+    S.ui.stack.forEach(leave);
+    S.ui.stack = [{ v, p }];
+    if (v === 'explore') { S.ui.sel = null; IM.map.select(null); }
+    IM.renderPanel(true);
+    const V = IM.V[v]; V && V.enter && V.enter(p);
+  };
+  IM.renderPanel = (resetScroll, scrollTo) => {
+    const cur = top(); const V = IM.V[cur.v];
+    if (!V) return;
+    const body = IM.$('#panel-body');
+    const keep = resetScroll ? 0 : (scrollTo != null ? scrollTo : body ? body.scrollTop : 0);
+    const out = V.render(cur.p || {});
+    const canBack = S.ui.stack.length > 1;
+    IM.$('#panel').innerHTML = `
+      <div class="panel-head">
+        ${canBack ? `<button class="icon-btn back" data-a="back" aria-label="Indietro">${IM.ico('back')}</button>` : `<span class="panel-ico">${IM.ico(out.icon || 'compass')}</span>`}
+        <h2 class="panel-title">${out.title || ''}</h2>
+        ${out.actions || ''}
+      </div>
+      <div id="panel-body" class="panel-body">${out.html}</div>`;
+    IM.$('#sheet').classList.toggle('wide', !!out.wide);
+    IM.$('#panel-body').scrollTop = keep;
+    V.after && V.after(cur.p || {});
+    IM.renderNav();
+    IM.layout();
+  };
+  IM.refresh = () => IM.renderPanel(false);
+
+  /* ---------- aperture con animazione della nave ---------- */
+  IM.openStudio = (id, ev, opts = {}) => {
+    const s = IM.studio(id); if (!s) return;
+    S.ui.sel = id; S.ui.stab = opts.tab || 'artisti'; S.ui.wf = 'all'; S.ui.calArt = 'all';
+    IM.map.select(id);
+    IM.sfx('pop');
+    const rel = Math.max(IM.map.rel(), 4.4);
+    IM.map.sailTo({ lat: s.lat, lon: s.lon }, Math.min(rel, 6.5));
+    const cur = top();
+    IM.go('studio', { id }, { replace: cur.v === 'studio' || cur.v === 'artist' && opts.replace });
+    IM.track('studio', id, ev);
+    IM.track('region', s.region, ev);
+    // pop-up: via l'anteprima; su desktop compare il carosello con gli studi qui vicino
+    IM.pop.hidePeek();
+    if (!IM.isMobile() && !S.ui.nbOff) setTimeout(() => { if (S.ui.sel === id) IM.pop.nearby({ mode: 'studio', id }); }, 900);
+    else IM.pop.hideNearby();
+  };
+  IM.openRegion = (id, ev) => {
+    IM.map.focusRegion(id);
+    IM.go('region', { id }, { replace: top().v === 'region' });
+    IM.track('region', id, ev);
+  };
+  IM.openArtist = (id, ev) => { IM.go('artist', { id }); IM.track('artist', id, ev); };
+  IM.openTour = (id, ev) => { IM.go('tour', { id }); IM.track('tour', id, ev); };
+
+  /* ---------- modali ---------- */
+  let modalOnClose = null;
+  IM.modal = (html, opts = {}) => {
+    const root = IM.$('#modal-root');
+    root.classList.toggle('again', root.classList.contains('open'));
+    root.innerHTML = `<div class="modal-back" data-a="closeModal"></div><div class="modal ${opts.cls || ''}" role="dialog" aria-modal="true">${opts.noClose ? '' : `<button class="icon-btn modal-x" data-a="closeModal" aria-label="Chiudi">${IM.ico('x')}</button>`}${html}</div>`;
+    root.classList.add('open');
+    modalOnClose = opts.onClose || null;
+    const f = root.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
+    return root.querySelector('.modal');
+  };
+  IM.closeModal = () => {
+    const root = IM.$('#modal-root');
+    if (!root.classList.contains('open')) return;
+    root.classList.remove('open'); root.innerHTML = '';
+    const cb = modalOnClose; modalOnClose = null; cb && cb();
+  };
+  IM.A.closeModal = () => IM.closeModal();
+
+  /* ---------- layout: pannello laterale (desktop) / bottom sheet (mobile) ---------- */
+  IM.isMobile = () => innerWidth < 900;
+  IM.setSheet = (st) => { S.ui.sheet = st; const sh = IM.$('#sheet'); sh.classList.remove('peek', 'half', 'full'); sh.classList.add(st); IM.layout(); };
+  IM.layout = () => {
+    const tb = IM.$('#topbar'), ch = IM.$('#chips'), sh = IM.$('#sheet'), nav = IM.$('#nav');
+    if (!tb || !sh) return;
+    const topH = tb.offsetHeight + ch.offsetHeight + 16;
+    if (IM.isMobile()) {
+      const navH = nav.offsetHeight;
+      const full = innerHeight - topH - navH;
+      const vis = S.ui.sheet === 'peek' ? 132 : S.ui.sheet === 'half' ? Math.round(full * 0.5) : full;
+      sh.style.setProperty('--vis', vis + 'px');
+      document.documentElement.style.setProperty('--sheet-vis', vis + 'px');
+      document.documentElement.dataset.sheet = S.ui.sheet;
+      IM.map.setInsets({ l: 0, t: topH, r: 0, b: navH + Math.min(vis, full * 0.55) });
+    } else {
+      sh.style.removeProperty('--vis');
+      IM.map.setInsets({ l: sh.offsetWidth + 28, t: topH, r: 64, b: 24 });
+    }
+  };
+  function bindSheetDrag() {
+    const sh = IM.$('#sheet'); let st = null;
+    sh.addEventListener('pointerdown', (e) => {
+      if (!IM.isMobile()) return;
+      if (!e.target.closest('.sheet-handle, .panel-head')) return;
+      if (e.target.closest('button')) return;
+      st = { y: e.clientY, t: performance.now(), vis: parseFloat(getComputedStyle(sh).getPropertyValue('--vis')) || 300 };
+      sh.classList.add('dragging');
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!st) return;
+      const v = IM.clamp(st.vis - (e.clientY - st.y), 90, innerHeight);
+      sh.style.setProperty('--vis', v + 'px');
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (!st) return;
+      sh.classList.remove('dragging');
+      const dy = e.clientY - st.y, dt = performance.now() - st.t, v = dy / Math.max(1, dt);
+      const order = ['peek', 'half', 'full']; let i = order.indexOf(S.ui.sheet);
+      if (Math.abs(dy) < 6) i = (i + 1) % 3;
+      else if (v < -0.4 || dy < -80) i = Math.min(2, i + (dy < -260 ? 2 : 1));
+      else if (v > 0.4 || dy > 80) i = Math.max(0, i - (dy > 260 ? 2 : 1));
+      st = null; IM.setSheet(order[i]);
+    });
+  }
+
+  /* ---------- barra superiore, filtri, navigazione ---------- */
+  IM.renderCoins = () => { const c = IM.$('#coin-counter b'); if (c) c.textContent = S.game.coins; IM.$$('.coin-big span').forEach((s) => { s.textContent = S.game.coins; }); };
+  IM.renderChrome = () => {
+    const role = IM.role(); const me = IM.me();
+    const seed = me ? me.seed : 5;
+    const online = IM.cloud && IM.cloud.on;
+    const top = online ? (role === 'visitor' ? 'Ospite' : IM.ROLE_LABEL[role]) : 'Navighi come';
+    const label = online ? (role === 'visitor' ? 'Accedi' : IM.esc((me && me.name || '').split(' ')[0])) : IM.ROLE_LABEL[role];
+    IM.$('#role-btn').innerHTML = `<span class="role-av">${role === 'visitor' ? IM.ico(online ? 'user' : 'flag') : IM.art.avatar(seed)}</span><span class="role-txt"><small>${top}</small>${label}</span>${IM.ico('down', 'tiny')}`;
+    IM.$('#role-btn').setAttribute('aria-label', online ? (role === 'visitor' ? 'Accedi o registrati' : 'Il mio account') : 'Cambia ruolo demo');
+    IM.renderCoins();
+    IM.renderNav();
+    IM.$('#sound-btn').innerHTML = IM.ico(IM.soundOn ? 'sound' : 'mute');
+  };
+  IM.badges = () => {
+    const role = IM.role(), d = S.data;
+    if (role === 'studio') {
+      const sid = (IM.me() || {}).studioId;
+      return d.threads.filter((t) => t.studioId === sid && t.unreadStudio).length + d.clientReqs.filter((r) => r.studioId === sid && r.status === 'nuova').length + d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+    }
+    if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length;
+    if (role === 'client' || false) return d.threads.filter((t) => t.clientId === IM.userId() && t.unreadClient).length + d.tickets.filter((t) => t.userId === IM.userId() && t.replies.length && t.unread).length + (IM.cloud && IM.cloud.on ? d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length : 0);
+    if (role === 'guest') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+    return 0;
+  };
+  IM.renderNav = () => {
+    const role = IM.role();
+    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', admin: 'Plancia' }[role];
+    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', admin: 'crown' }[role];
+    const v = S.ui.stack[0].v;
+    const b = IM.badges();
+    const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
+    IM.$('#nav').innerHTML = item('explore', 'map', 'Mappa') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : 0) + item('me', meIco, meLabel, b);
+  };
+  IM.renderChips = () => {
+    const f = S.ui.filters;
+    const tags = IM.allTags().slice(0, 16).map(([t]) => t);
+    f.tags.forEach((t) => { if (!tags.includes(t)) tags.unshift(t); });
+    IM.$('#chips').innerHTML = `<div class="chips-row">
+      <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
+      <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
+      ${tags.map((t) => `<button class="chip ${f.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}
+    </div>`;
+  };
+
+  /* ---------- posizione ---------- */
+  IM.setLoc = (lat, lon, label, ev) => {
+    S.loc = { lat, lon, label };
+    S.ui.filters.near = true;
+    IM.map.setUser(lat, lon);
+    const list = IM.applyFilters();
+    IM.save();
+    IM.root('explore');
+    const near = IM.sorted(list).slice(0, 6);
+    IM.map.fitPoints([{ lat, lon }].concat(near), { maxRel: 7 });
+    IM.toast(`Posizione impostata: <b>${IM.esc(label)}</b>`, 'locate');
+    S.ui.nbOff = false;
+    setTimeout(() => IM.pop.nearby({ mode: 'loc' }), 700);
+  };
+  IM.locate = () => {
+    if (!navigator.geolocation) return IM.chooseLoc();
+    IM.toast('Cerco la tua posizione…', 'locate');
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const { latitude: lat, longitude: lon } = pos.coords;
+      if (!G.inItaly(lat, lon)) { IM.toast('Sembri fuori dall\'Italia: scegli una città.', 'info'); IM.chooseLoc(); return; }
+      IM.setLoc(lat, lon, 'La tua posizione');
+    }, () => IM.chooseLoc('Non riesco a leggere la posizione del dispositivo.'), { timeout: 7000, maximumAge: 600000 });
+  };
+  IM.chooseLoc = (why) => {
+    const opts = G.REGIONS.map((rg) => `<optgroup label="${IM.esc(rg.name)}">${G.citiesOf(rg.id).map((c) => `<option value="${IM.esc(c.name)}" ${c.name === 'Firenze' ? 'selected' : ''}>${IM.esc(c.name)}</option>`).join('')}</optgroup>`).join('');
+    IM.modal(`<div class="modal-hero">${IM.ico('locate', 'big')}</div><h3>Dove sei, marinaio?</h3>
+      <p class="muted">${why ? IM.esc(why) + ' ' : ''}Scegli la città più vicina: la useremo per mostrarti gli studi intorno a te. Resta solo su questo dispositivo.</p>
+      <form data-form="loc" class="form"><label class="fld"><span>Città</span><select name="city">${opts}</select></label>
+      <button class="btn primary big" type="submit">${IM.ico('check')} Usa questa città</button></form>`, { cls: 'narrow' });
+  };
+  IM.F.loc = (f) => { const c = G.cityByName(f.city.value); IM.closeModal(); if (c) IM.setLoc(c.lat, c.lon, c.name); };
+
+  /* ---------- azioni globali ---------- */
+  Object.assign(IM.A, {
+    back: () => IM.back(),
+    nav: (el) => {
+      const v = el.dataset.v; IM.sfx('click');
+      IM.root(v);
+      if (v === 'explore') { IM.applyFilters(); }
+      if (IM.isMobile() && S.ui.sheet === 'peek') IM.setSheet('half');
+    },
+    home: () => { IM.root('explore'); IM.map.home(); IM.pop.hideNearby(); IM.pop.hidePeek(); },
+    tag: (el, ev) => IM.toggleTag(el.dataset.t, ev),
+    near: () => {
+      const f = S.ui.filters;
+      if (f.near) { f.near = false; IM.applyFilters(); IM.renderPanel(); return; }
+      if (S.loc) { f.near = true; IM.setLoc(S.loc.lat, S.loc.lon, S.loc.label); } else IM.locate();
+    },
+    chatFilter: () => { S.ui.filters.chat = !S.ui.filters.chat; IM.sfx('pop'); IM.applyFilters(); if (top().v !== 'explore') IM.root('explore'); else IM.renderPanel(); },
+    clearFilters: () => { S.ui.filters = { tags: [], near: false, radius: S.ui.filters.radius, chat: false, q: '' }; IM.$('#q').value = ''; IM.applyFilters(); IM.renderPanel(); },
+    radius: (el) => { S.ui.filters.radius = +el.dataset.r; IM.applyFilters(); IM.renderPanel(); if (S.loc) { const near = IM.sorted(IM.filtered()).slice(0, 8); IM.map.fitPoints([S.loc].concat(near), { maxRel: 7 }); } },
+    locate: () => IM.locate(),
+    chooseLoc: () => IM.chooseLoc(),
+    zoomIn: () => IM.map.zoomBy(1.8),
+    zoomOut: () => IM.map.zoomBy(1 / 1.8),
+    homeMap: () => IM.map.home(),
+    sound: () => { IM.soundOn = !IM.soundOn; S.game.sound = IM.soundOn; IM.save(); IM.renderChrome(); IM.sfx('pop'); },
+    studio: (el, ev) => IM.openStudio(el.dataset.id, ev),
+    region: (el, ev) => IM.openRegion(el.dataset.id, ev),
+    artist: (el, ev) => IM.openArtist(el.dataset.id, ev),
+    tour: (el, ev) => IM.openTour(el.dataset.id, ev),
+    sheet: () => IM.setSheet(S.ui.sheet === 'full' ? 'half' : 'full')
+  });
+
+  /* ---------- ricerca con suggerimenti ---------- */
+  function suggest(q) {
+    const box = IM.$('#suggest');
+    const n = IM.norm(q.trim());
+    if (n.length < 2) { box.innerHTML = ''; box.classList.remove('open'); return; }
+    const res = [];
+    IM.visibleStudios().forEach((s) => { if (IM.norm(s.name).includes(n)) res.push({ k: 'studio', id: s.id, t: s.name, s: s.city, ico: 'door' }); });
+    S.data.artists.filter((a) => a.status === 'approved').forEach((a) => { if (IM.norm(a.name + ' ' + a.alias).includes(n)) res.push({ k: 'artist', id: a.id, t: a.name + (a.alias ? ` "${a.alias}"` : ''), s: a.guest ? 'Guest artist' : (IM.studio(a.studioId) || {}).name, ico: a.guest ? 'ship' : 'user' }); });
+    G.REGIONS.forEach((rg) => { if (IM.norm(rg.name).includes(n)) res.push({ k: 'region', id: rg.id, t: rg.name, s: 'Regione', ico: 'map' }); });
+    G.CITIES.forEach((c) => { if (IM.norm(c.name).includes(n)) res.push({ k: 'city', id: c.name, t: c.name, s: G.regionById(c.region).name, ico: 'pin' }); });
+    IM.allTags().forEach(([t, c]) => { if (IM.norm(t).includes(n.replace('#', ''))) res.push({ k: 'tag', id: t, t, s: c + ' studi', ico: 'hash' }); });
+    box.innerHTML = res.slice(0, 9).map((r) => `<button class="sug" data-a="sug" data-k="${r.k}" data-id="${IM.esc(r.id)}">${IM.ico(r.ico)}<span><b>${IM.esc(r.t)}</b><small>${IM.esc(r.s || '')}</small></span></button>`).join('') ||
+      `<div class="sug none">Nessun risultato per «${IM.esc(q)}»</div>`;
+    box.classList.add('open');
+  }
+  IM.A.sug = (el, ev) => {
+    const k = el.dataset.k, id = el.dataset.id;
+    IM.$('#suggest').classList.remove('open');
+    IM.$('#q').blur();
+    if (k === 'studio') IM.openStudio(id, ev);
+    else if (k === 'artist') IM.openArtist(id, ev);
+    else if (k === 'region') IM.openRegion(id, ev);
+    else if (k === 'tag') { IM.$('#q').value = ''; IM.toggleTag(id, ev); }
+    else if (k === 'city') {
+      const c = G.cityByName(id); S.ui.filters.q = id; IM.$('#q').value = id;
+      IM.applyFilters(); IM.root('explore'); IM.map.flyTo({ lat: c.lat, lon: c.lon }, 5);
+    }
+  };
+
+  /* ---------- delega degli eventi ---------- */
+  function bindEvents() {
+    document.addEventListener('click', (e) => {
+      const el = e.target.closest('[data-a]');
+      if (!el || el.closest('#mapsvg')) return;
+      if (el.tagName === 'A' && !el.dataset.keep) e.preventDefault();
+      const fn = IM.A[el.dataset.a];
+      if (fn) fn(el, e);
+    });
+    document.addEventListener('input', (e) => { const el = e.target.closest('[data-in]'); if (el && IM.IN[el.dataset.in]) IM.IN[el.dataset.in](el, e); });
+    document.addEventListener('change', (e) => { const el = e.target.closest('[data-ch]'); if (el && IM.IN[el.dataset.ch]) IM.IN[el.dataset.ch](el, e); });
+    document.addEventListener('submit', (e) => {
+      const f = e.target.closest('form[data-form]'); if (!f) return;
+      e.preventDefault();
+      const fn = IM.F[f.dataset.form]; if (fn) fn(f.elements, e, f);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { if (IM.$('#modal-root').classList.contains('open')) IM.closeModal(); else IM.$('#suggest').classList.remove('open'); }
+    });
+    const q = IM.$('#q');
+    q.addEventListener('input', () => suggest(q.value));
+    q.addEventListener('focus', () => suggest(q.value));
+    q.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { S.ui.filters.q = q.value.trim(); IM.$('#suggest').classList.remove('open'); q.blur(); const list = IM.applyFilters(); IM.root('explore'); if (list.length) IM.map.fitPoints(list, { maxRel: 6 }); }
+    });
+    document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search')) IM.$('#suggest').classList.remove('open'); });
+    let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { IM.setSheet(S.ui.sheet); }, 120); });
+  }
+
+  /* ---------- avvio ---------- */
+  IM.start = async () => {
+    if (IM.cloud && IM.cloud.on) { try { await IM.cloud.boot(); } catch (e) { return; } } // versione online
+    else IM.load();
+    document.documentElement.style.setProperty('--paper', `url(${IM.paperTexture()})`);
+    document.body.insertAdjacentHTML('afterbegin', IM.art.defs());
+    IM.$('#compass').innerHTML = IM.art.compass();
+    IM.$$('[data-ico]').forEach((el) => { el.innerHTML = IM.ico(el.dataset.ico); });
+    IM.$('#chest-fab').innerHTML = IM.art.chest() + '<i class="badge">!</i>';
+    IM.$('#logo-ico').innerHTML = IM.art.logo();
+    IM.map.init(IM.$('#map'), {
+      studio: (id, ev) => IM.openStudio(id, ev),
+      region: (id, ev) => IM.openRegion(id, ev),
+      bottle: (id, ev) => IM.openBottle(id, ev),
+      treasure: (id, ev) => IM.findTreasure(ev),
+      ship: (id, ev) => { IM.sfx('arr'); IM.toast(IM.pick(Math.random, ['Arrr! Dove si salpa, capitano?', 'Yo-ho-ho! Tocca un puntino arancione e ti ci porto.', 'La ciurma è pronta. Scegli uno studio!']), 'ship'); },
+      creature: (id, ev) => { IM.sfx('splash'); IM.toast({ kraken: 'Il Kraken saluta con 8 braccia (e 0 tatuaggi… per ora).', serpent: 'Il serpente di mare cerca un tatuatore #japanese.', whale: 'Lo sapevi? Nel Mar Ligure c\'è il Santuario Pelagos, rifugio di balene e delfini.' }[id], 'sparkle'); },
+      tourstop: (i) => IM.V.tour && IM.V.tour.goStop && IM.V.tour.goStop(+i),
+      conv: (id) => IM.conv.open(id),
+      background: () => { IM.$('#suggest').classList.remove('open'); },
+      // bolla sopra al puntino: foto del primo tatuatore, quanti altri, distanza o artisti
+      bubble: (s) => {
+        const arts = IM.artistsOf(s.id), d = IM.dist(s);
+        const first = arts[0] ? arts[0].name.split(' ')[0] : s.city;
+        const guest = IM.guestsAt(s.id).some((x) => IM.stopStatus(x.st) === 'now');
+        return { seeds: arts.map((a) => a.seed), guest, sub: first + (d != null ? ' · ' + IM.fmtKm(d) : arts.length > 1 ? ` · ${arts.length} tatuatori` : '') };
+      },
+      hover: (id) => IM.pop.hover(id),
+      unhover: (now) => IM.pop.unhover(now),
+      camera: () => IM.pop.onCam()
+    });
+    IM.pop.init();
+    bindEvents();
+    bindSheetDrag();
+    IM.renderChrome();
+    IM.applyFilters();
+    if (S.loc) IM.map.setUser(S.loc.lat, S.loc.lon);
+    IM.refreshExtras();
+    IM.conv.init();
+    IM.rotta.init();
+    IM.setSheet(IM.isMobile() ? 'peek' : 'half');
+    IM.root('explore');
+    IM.map.home();
+    IM.splash();
+    if (IM.cloud && IM.cloud.on) IM.cloud.afterStart();
+  };
+  document.addEventListener('DOMContentLoaded', IM.start);
+})(window.IM);
