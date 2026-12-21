@@ -28,6 +28,13 @@
   const readLocal = (k) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
   const writeLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* niente */ } };
   const here = () => location.origin + location.pathname;
+  // link arrivato per email (password dimenticata): lo riconosco prima che supabase-js lo consumi
+  const urlAuth = (() => {
+    const hp = new URLSearchParams((location.hash || '').replace(/^#/, '')), qp = new URLSearchParams(location.search);
+    const get = (k) => hp.get(k) || qp.get(k);
+    return { recovery: get('type') === 'recovery', error: get('error_code') || get('error') || '' };
+  })();
+  let recovering = urlAuth.recovery, uiReady = false;
   // nell'app il moderatore usa la Plancia come il Capitano; i poteri in più del proprietario li decide il database
   const ROLE_OF = (P) => (P.role === 'tattoo' ? 'client' : P.role === 'mod' ? 'admin' : P.role);
   const ROLE_NAME = { client: 'Cliente', tattoo: 'Tatuatore (senza studio)', studio: 'Titolare di studio', guest: 'Guest artist', mod: 'Moderatore', admin: 'Capitano (proprietario)' };
@@ -44,7 +51,9 @@
     [/email not confirmed/i, 'Devi prima confermare l\'email: cerca il messaggio di Supabase nella posta (anche nello spam).'],
     [/invalid.*email|unable to validate email|email address .* is invalid/i, 'L\'email non sembra valida.'],
     [/signups? not allowed|signup is disabled/i, 'Le registrazioni sono chiuse in questo momento.'],
-    [/failed to fetch|network|load failed/i, 'Connessione assente: controlla internet e riprova.']
+    [/failed to fetch|network|load failed/i, 'Connessione assente: controlla internet e riprova.'],
+    [/auth session missing|link is invalid or has expired|token has expired or is invalid|otp_expired/i, 'Il link è scaduto o è già stato usato: chiedine uno nuovo da «Ho dimenticato la password».'],
+    [/different from the old|same password/i, 'La nuova password deve essere diversa da quella vecchia.']
   ];
   const errText = (e) => { const m = (e && (e.message || e.error_description || e.msg)) || String(e); const hit = ERRS.find(([re]) => re.test(m)); return hit ? hit[1] : 'Qualcosa è andato storto: ' + m; };
 
@@ -174,8 +183,15 @@
     bootWait('Issiamo le vele…');
     try {
       await loadLib();
-      sb = C.sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+      sb = C.sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' } });
+      // in ascolto subito: il segnale «nuova password» parte mentre supabase-js legge il link
+      sb.auth.onAuthStateChange((ev) => {
+        if (ev === 'PASSWORD_RECOVERY') { recovering = true; if (uiReady) setTimeout(() => newPwModal(true), 300); }
+        else if (ev === 'SIGNED_OUT' && me) setTimeout(() => location.reload(), 50);
+      });
       const { data: { session } } = await sb.auth.getSession();
+      // tolgo dall'indirizzo i codici del link, così un ricaricamento non li riusa
+      if (/access_token|error_code|error=|type=/.test(location.hash)) { try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) { /* niente: resta l'indirizzo com'è */ } }
       C.user = session ? session.user : null; me = C.user ? C.user.id : null;
       if (me) await loadProfile();
       S.data = await loadAll();
@@ -205,10 +221,6 @@
     S.loc = readLocal('inkmap.loc');
     IM.initUI();
     loadedAt = Date.now();
-    sb.auth.onAuthStateChange((ev) => {
-      if (ev === 'PASSWORD_RECOVERY') setTimeout(newPwModal, 300);
-      else if (ev === 'SIGNED_OUT' && me) setTimeout(() => location.reload(), 50);
-    });
     live();
   };
   C.afterStart = () => {
@@ -217,6 +229,10 @@
     let after = null; try { after = sessionStorage.getItem('inkmap.after'); sessionStorage.removeItem('inkmap.after'); } catch (e) { /* niente */ }
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
+    uiReady = true;
+    if (recovering || urlAuth.error) { const sp3 = IM.$('#splash'); if (sp3) sp3.remove(); }
+    if (recovering) setTimeout(() => newPwModal(true), 500);
+    else if (urlAuth.error) setTimeout(linkBad, 500);
     if (me && isStaff()) C.loadCrew().catch(() => {});
   };
 
@@ -495,15 +511,30 @@
     const { error } = await sb.auth.resetPasswordForEmail(f.email.value.trim().toLowerCase(), { redirectTo: here() });
     authBusy(form, false);
     if (error) return authErr(errText(error));
-    IM.modal(`<div class="modal-hero emoji bounce">📬</div><h3 class="center">Link in arrivo</h3><p class="center">Se l'email ha un account, tra poco ricevi il link per la nuova password. Aprilo da questo telefono.</p><button class="btn primary big block" data-a="closeModal">Ok</button>`, { cls: 'narrow' });
+    IM.modal(`<div class="modal-hero emoji bounce">📬</div><h3 class="center">Link in arrivo</h3><p class="center">Se l'email ha un account, tra poco ricevi il link per la nuova password. Toccalo <b>una volta sola</b>: si apre InkMap e ti chiede la password nuova.</p><p class="tiny muted center">Non arriva? Guarda nello spam. Il link vale un'ora.</p><button class="btn primary big block" data-a="closeModal">Ok</button>`, { cls: 'narrow' });
   };
-  const newPwModal = () => IM.modal(`<h3>Scegli la nuova password</h3><form data-form="cloudNewPw" class="form"><label class="fld"><span>Nuova password</span><input name="pw" type="password" required minlength="6" autocomplete="new-password" autofocus></label><p class="form-err" id="auth-err" role="alert"></p><button class="btn primary big" type="submit">${IM.ico('check')} Salva</button></form>`, { cls: 'narrow', noClose: true });
+  // nuova password: dopo il link dell'email (fromLink) oppure dal menu dell'account
+  const newPwModal = (fromLink) => IM.modal(`<div class="modal-hero emoji bounce">🗝️</div><h3 class="center">${fromLink ? 'Scegli la nuova password' : 'Cambia password'}</h3>
+    ${fromLink ? '<p class="muted center">Il link funziona: scrivi la password nuova due volte e salva.</p>' : ''}
+    <form data-form="cloudNewPw" class="form"><label class="fld"><span>Nuova password</span><input name="pw" type="password" required minlength="6" autocomplete="new-password" placeholder="Almeno 6 caratteri"></label>
+    <label class="fld"><span>Ripeti la password</span><input name="pw2" type="password" required minlength="6" autocomplete="new-password"></label>
+    <label class="check"><input type="checkbox" data-ch="pwShow"><span>Mostra la password</span></label>
+    <p class="form-err" id="auth-err" role="alert"></p><button class="btn primary big" type="submit">${IM.ico('check')} Salva la nuova password</button>
+    ${fromLink ? `<button class="link center auth-forgot" type="button" data-a="authForgot">Il link non funziona? Chiedine uno nuovo</button>` : ''}</form>`, { cls: 'narrow', noClose: !!fromLink });
+  IM.IN.pwShow = (el) => { el.form.querySelectorAll('input[name^=pw]').forEach((i) => { i.type = el.checked ? 'text' : 'password'; }); };
+  const linkBad = () => IM.modal(`<div class="modal-hero emoji bounce">⌛</div><h3 class="center">Link non più valido</h3><p class="center">Il link per la password è scaduto o è già stato usato. Chiedine uno nuovo: arriva in un minuto. Quando arriva, toccalo una volta sola.</p><button class="btn primary big block" data-a="authForgot">${IM.ico('mail')} Mandami un nuovo link</button>`, { cls: 'narrow' });
+  IM.A.pwChange = () => newPwModal(false);
   IM.F.cloudNewPw = async (f, ev, form) => {
+    authErr('');
+    if (f.pw.value.length < 6) return authErr('La password deve avere almeno 6 caratteri.');
+    if (f.pw.value !== f.pw2.value) return authErr('Le due password non sono uguali.');
     authBusy(form, true, 'Salvo…');
     const { error } = await sb.auth.updateUser({ password: f.pw.value });
     authBusy(form, false);
     if (error) return authErr(errText(error));
-    IM.closeModal(); IM.toast('Password cambiata. Sei dentro!', 'check');
+    recovering = false;
+    IM.sfx('level');
+    IM.modal(`<div class="modal-hero emoji bounce">✅</div><h3 class="center">Password cambiata!</h3><p class="center">Da adesso entri con la password nuova.</p><button class="btn primary big block" data-a="cloudReload">${IM.ico('anchor')} Continua</button>`, { cls: 'narrow', noClose: true });
   };
   IM.A.logout = async () => {
     IM.toast('Esco…', 'logout');
@@ -529,6 +560,7 @@
     const extra = u.role === 'studio' && IM.myStudio() ? `Titolare di <b>${IM.esc(IM.myStudio().name)}</b>` : u.role === 'guest' && IM.myArtist() ? `Guest artist <b>${IM.esc(IM.myArtist().name)}</b>` : ROLE_NAME[P.role];
     IM.modal(`<div class="acct">${IM.h.av(u.seed, 'xl')}<div><h3>${IM.esc(u.name)}</h3><p class="muted">${IM.esc(P.email || '')}</p><p>${extra}</p></div></div>
       <div class="roles"><button class="role-card" data-a="acctMe"><span class="role-ico">${IM.ico(u.role === 'admin' ? 'crown' : u.role === 'studio' ? 'door' : u.role === 'guest' ? 'route' : 'user')}</span><span><b>${u.role === 'admin' ? (C.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano') : u.role === 'studio' ? 'La mia Bottega' : u.role === 'guest' ? 'Il mio tour' : 'Il mio profilo'}</b><small>${u.role === 'admin' ? 'Approva studi, assegna titolari, gestisci tutto' : 'Agenda, chat, richieste e impostazioni'}</small></span>${IM.ico('chevron')}</button>
+      <button class="role-card" data-a="pwChange"><span class="role-ico">${IM.ico('shield')}</span><span><b>Cambia password</b><small>Scegline una nuova per questo account</small></span></button>
       <button class="role-card" data-a="logout"><span class="role-ico">${IM.ico('logout')}</span><span><b>Esci</b><small>Puoi rientrare quando vuoi con email e password</small></span></button></div>`, { cls: 'narrow' });
   };
   IM.A.acctMe = () => { IM.closeModal(); IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); };
