@@ -8,11 +8,24 @@
   const O = '#2b1a10';
   const RM = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let host, svg, world, L = {}, W = 800, H = 600;
+  let host, stage, svg, world, L = {}, W = 800, H = 600;
+  // Lo "stage" contiene la mappa ed è più grande della vista di PAD pixel per lato: durante trascinamento e pinch
+  // si sposta con una trasformazione CSS (la esegue la GPU, senza ridisegnare l'SVG) e si ridisegna davvero
+  // solo a gesto finito o quando il margine già disegnato sta per finire.
+  let PAD = 0, PADV = 0, padOn = true, stageMoved = false, lastInv = '';
+  // Il margine serve ai gesti; durante i voli la mappa si ridisegna comunque a ogni fotogramma e il margine
+  // raddoppierebbe il lavoro (misurato: 31 ms invece di 13 a fotogramma), quindi lì si toglie.
+  const setStage = () => {
+    PAD = padOn ? PADV : 0;
+    stage.style.cssText = `left:${-PAD}px;top:${-PAD}px;width:${W + 2 * PAD}px;height:${H + 2 * PAD}px;transform-origin:${PAD}px ${PAD}px`;
+    stageMoved = false;
+  };
+  const setPad = (on) => { if (on !== padOn) { padOn = on; setStage(); } };
+  const rend = { x: 0, y: 0, k: 1 }; // la vista che l'SVG mostra davvero in questo momento
   const cam = { x: G.W / 2, y: G.H / 2, k: 1 };
   let k0 = 1;
   let insets = { l: 0, t: 0, r: 0, b: 0 };
-  let animId = 0, inertiaId = 0;
+  let animId = 0, inertiaId = 0, voyage = 0;
   let lastClusterK = 0, lastCX = 0, lastCY = 0;
   const BUB_REL = 3.6; // da questo zoom in su i puntini mostrano la bolla con la foto del tatuatore
   let shownBub = new Set(), lastSel = null;
@@ -52,7 +65,8 @@
       for (let gx = 60; gx < 1090; gx += 74) {
         const x = gx + (r() - 0.5) * 40, y = gy + (r() - 0.5) * 30;
         if (r() < 0.5 || inLand(x, y) || inLand(x - 18, y) || inLand(x + 18, y)) continue;
-        waves += PIN(x, y, `<path class="wv" style="animation-delay:${(-r() * 4).toFixed(2)}s" d="M-10 0 q5 -5.5 10 0 q5 -5.5 10 0"/>`);
+        r(); // (stesso numero di estrazioni di prima: le onde restano negli stessi punti)
+        waves += PIN(x, y, '<path class="wv" d="M-10 0 q5 -5.5 10 0 q5 -5.5 10 0"/>');
       }
     }
 
@@ -69,7 +83,7 @@
     const rivers = G.RIVERS.map((rv) => `<path d="${G.smoothPath(rv, false)}" class="river" vector-effect="non-scaling-stroke"/>`).join('');
     const lakes = G.LAKES.map((lk) => `<path d="${G.smoothPath(lk)}" class="lake" vector-effect="non-scaling-stroke"/>`).join('');
 
-    host.innerHTML = `
+    host.innerHTML = `<div id="map-stage">
       <svg id="mapsvg" class="mapsvg z1" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <clipPath id="imLandClip">${landPaths.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
@@ -108,8 +122,9 @@
           <g id="L-fx"></g>
           <g id="L-ship"></g>
         </g>
-      </svg>`;
-    svg = host.querySelector('svg');
+      </svg></div>`;
+    stage = host.firstElementChild;
+    svg = stage.querySelector('svg');
     world = svg.querySelector('#world');
     ['tour', 'wake', 'extras', 'conv', 'user', 'markers', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
 
@@ -135,19 +150,43 @@
   const apply = () => {
     if (!world) return;
     const c = vc();
-    const tx = c.x - cam.x * cam.k, ty = c.y - cam.y * cam.k;
+    if (stageMoved) { stage.style.transform = ''; stageMoved = false; }
+    rend.x = cam.x; rend.y = cam.y; rend.k = cam.k;
+    const tx = c.x - cam.x * cam.k + PAD, ty = c.y - cam.y * cam.k + PAD;
     world.setAttribute('transform', `translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${cam.k.toFixed(5)})`);
-    svg.style.setProperty('--inv', (1 / cam.k).toFixed(5));
+    // --inv tiene costanti le dimensioni dei segnaposto: cambiarlo ricalcola lo stile di tutta la mappa, quindi solo se serve
+    const inv = (1 / cam.k).toFixed(5);
+    if (inv !== lastInv) { svg.style.setProperty('--inv', inv); lastInv = inv; }
     const rel = cam.k / k0;
     svg.classList.toggle('z1', rel < 1.7);
     svg.classList.toggle('z2', rel >= 1.7 && rel < 3.6);
     svg.classList.toggle('z3', rel >= 3.6);
     svg.classList.toggle('z4', rel >= 5.2);
     // ridisegna i puntini quando lo zoom cambia, o dopo uno spostamento ampio (le bolle con le foto seguono la vista)
-    if (!lastClusterK || Math.abs(Math.log(cam.k / lastClusterK)) > 0.09 || (rel >= BUB_REL && Math.hypot(cam.x - lastCX, cam.y - lastCY) * cam.k > 140)) renderMarkers();
+    // durante un volo della camera si ridisegnano meno spesso (l'ultimo fotogramma li rimette a posto)
+    const flying = animId !== 0;
+    if (!lastClusterK || Math.abs(Math.log(cam.k / lastClusterK)) > (flying ? 0.3 : 0.09) || (rel >= BUB_REL && Math.hypot(cam.x - lastCX, cam.y - lastCY) * cam.k > (flying ? 420 : 140))) renderMarkers();
     H_.camera && H_.camera(cam, rel);
   };
   const queue = () => { if (applyQueued) return; applyQueued = true; requestAnimationFrame(() => { applyQueued = false; apply(); }); };
+  // fotogramma di un gesto: sposta e scala lo stage rispetto alla vista disegnata (rend), senza toccare l'SVG
+  let gQueued = false;
+  const gFrame = () => {
+    gQueued = false;
+    if (!world) return;
+    if (!padOn) { setPad(true); apply(); return; } // un volo appena interrotto: si rimette il margine
+    const r = cam.k / rend.k, c = vc();
+    const Tx = c.x * (1 - r) + (rend.x - cam.x) * cam.k, Ty = c.y * (1 - r) + (rend.y - cam.y) * cam.k;
+    // il margine disegnato copre ancora tutta la vista? e l'ingrandimento non sgrana troppo? altrimenti si ridisegna
+    const covered = Tx - r * PAD <= 0 && Ty - r * PAD <= 0 && Tx + r * (W + PAD) >= W && Ty + r * (H + PAD) >= H;
+    if (!covered || r < 0.62 || r > 1.6) { apply(); return; }
+    if (r === 1 && Tx === 0 && Ty === 0) { if (stageMoved) { stage.style.transform = ''; stageMoved = false; } return; }
+    stage.style.transform = `translate(${Tx.toFixed(1)}px,${Ty.toFixed(1)}px) scale(${r.toFixed(5)})`;
+    stageMoved = true;
+  };
+  const gQueue = () => { if (gQueued) return; gQueued = true; requestAnimationFrame(gFrame); };
+  // a gesto finito: si ridisegna una volta sola, nella posizione giusta
+  const gEnd = () => { if (stageMoved || rend.x !== cam.x || rend.y !== cam.y || rend.k !== cam.k) apply(); };
   const clampCam = () => {
     const [a, b] = kLimits();
     cam.k = IM.clamp(cam.k, a, b);
@@ -160,6 +199,8 @@
     const rel = k0 ? cam.k / k0 : 1;
     const first = !W || W === 800;
     W = host.clientWidth || innerWidth; H = host.clientHeight || innerHeight;
+    PADV = Math.round(IM.clamp(Math.max(W, H) * 0.45, 160, 700));
+    setStage();
     const h = homeFit();
     k0 = h.k;
     if (first && !M._started) { cam.x = h.x; cam.y = h.y; cam.k = h.k; }
@@ -167,18 +208,30 @@
     clampCam(); apply();
   };
   M.setInsets = (ins) => {
-    insets = Object.assign({ l: 0, t: 0, r: 0, b: 0 }, ins);
+    const nx = Object.assign({ l: 0, t: 0, r: 0, b: 0 }, ins);
+    // il pannello chiama questa funzione a ogni ridisegno: se i margini non cambiano, la mappa resta com'è
+    // (prima ogni tocco nel pannello ridisegnava anche la mappa intera)
+    if (insets && nx.l === insets.l && nx.t === insets.t && nx.r === insets.r && nx.b === insets.b) return;
+    insets = nx;
     const rel = cam.k / k0;
     k0 = homeFit().k;
     cam.k = k0 * rel;
     clampCam(); apply();
   };
 
-  const stopAnim = () => { if (animId) cancelAnimationFrame(animId); animId = 0; if (inertiaId) cancelAnimationFrame(inertiaId); inertiaId = 0; };
+  let animRes = null; // chi aspetta la fine del volo in corso
+  const stopAnim = () => {
+    if (animId) cancelAnimationFrame(animId); animId = 0;
+    if (inertiaId) cancelAnimationFrame(inertiaId); inertiaId = 0;
+    // Un volo interrotto (un tocco sulla mappa, un altro volo) finisce comunque, con false: chi lo aspettava
+    // va avanti. Prima restava in sospeso per sempre: la nave dondolava all'infinito e la scia restava sulla mappa.
+    if (animRes) { const r = animRes; animRes = null; r(false); }
+  };
   const animateCam = (to, dur, hop, onFrame) => new Promise((res) => {
     stopAnim();
+    animRes = res;
     const from = { x: cam.x, y: cam.y, k: cam.k };
-    if (RM.matches || dur <= 0) { Object.assign(cam, to); clampCam(); apply(); onFrame && onFrame(1); return res(); }
+    if (RM.matches || dur <= 0) { animRes = null; Object.assign(cam, to); clampCam(); apply(); onFrame && onFrame(1); return res(true); }
     const lk0 = Math.log(from.k), lk1 = Math.log(to.k);
     const distPx = Math.hypot(to.x - from.x, to.y - from.y) * Math.min(from.k, to.k);
     const hopAmt = hop ? Math.min(1.1, distPx / 1100) : 0;
@@ -188,8 +241,10 @@
       cam.x = IM.lerp(from.x, to.x, e); cam.y = IM.lerp(from.y, to.y, e);
       cam.k = Math.exp(IM.lerp(lk0, lk1, e) - hopAmt * Math.sin(Math.PI * e));
       onFrame && onFrame(e, t);
+      animId = t < 1 ? requestAnimationFrame(frame) : 0;
+      setPad(!animId); // senza margine mentre vola, di nuovo col margine all'arrivo (nello stesso fotogramma)
       apply();
-      if (t < 1) animId = requestAnimationFrame(frame); else { animId = 0; res(); }
+      if (!animId) { animRes = null; res(true); }
     };
     animId = requestAnimationFrame(frame);
   });
@@ -223,7 +278,7 @@
     return animateCam({ x: cam.x, y: cam.y, k: IM.clamp(cam.k * f, a, b) }, 350, false);
   };
   M.screenOf = (lat, lon) => {
-    const p = G.project(lat, lon), c = vc(), rect = svg.getBoundingClientRect();
+    const p = G.project(lat, lon), c = vc(), rect = host.getBoundingClientRect();
     return { x: rect.left + c.x + (p.x - cam.x) * cam.k, y: rect.top + c.y + (p.y - cam.y) * cam.k };
   };
   M.centerLatLon = () => G.unproject(cam.x, cam.y);
@@ -233,7 +288,8 @@
     const ptrs = new Map();
     let pan = null, pinch = null, moved = 0, samples = [];
     const toWorld = (sx, sy) => { const c = vc(); return { x: cam.x + (sx - c.x) / cam.k, y: cam.y + (sy - c.y) / cam.k }; };
-    const local = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // coordinate rispetto al riquadro fisso della mappa (non all'SVG, che durante i gesti si muove)
+    const local = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     const zoomAt = (sx, sy, newK) => {
       const [a, b] = kLimits(); newK = IM.clamp(newK, a, b);
       const w = toWorld(sx, sy), c = vc();
@@ -266,7 +322,7 @@
         pinch.w = toWorld(pinch.mid.x, pinch.mid.y);
         pan = null;
       }
-      host.classList.add('grabbing');
+      if (e.pointerType === 'mouse') host.classList.add('grabbing');
     });
     window.addEventListener('pointermove', (e) => {
       if (!ptrs.has(e.pointerId)) return;
@@ -279,13 +335,13 @@
         cam.k = IM.clamp(pinch.k * d / pinch.d, lo, hi);
         const c = vc();
         cam.x = pinch.w.x - (mid.x - c.x) / cam.k; cam.y = pinch.w.y - (mid.y - c.y) / cam.k;
-        moved = 99; clampCam(); queue();
+        moved = 99; clampCam(); gQueue();
       } else if (pan) {
         const dx = p.x - pan.sx, dy = p.y - pan.sy;
         moved = Math.max(moved, Math.hypot(dx, dy));
         if (moved > 4) {
           cam.x = pan.cx - dx / cam.k; cam.y = pan.cy - dy / cam.k;
-          clampCam(); queue();
+          clampCam(); gQueue();
           samples.push({ x: p.x, y: p.y, t: performance.now() });
           if (samples.length > 6) samples.shift();
         }
@@ -306,12 +362,13 @@
           if (performance.now() - b.t < 80 && Math.hypot(vx, vy) > 2) {
             const step = () => {
               vx *= 0.92; vy *= 0.92;
-              cam.x -= vx / cam.k; cam.y -= vy / cam.k; clampCam(); apply();
-              if (Math.hypot(vx, vy) > 0.4) inertiaId = requestAnimationFrame(step); else inertiaId = 0;
+              cam.x -= vx / cam.k; cam.y -= vy / cam.k; clampCam();
+              if (Math.hypot(vx, vy) > 0.4) { gFrame(); inertiaId = requestAnimationFrame(step); } else { inertiaId = 0; gEnd(); }
             };
             inertiaId = requestAnimationFrame(step);
           }
         }
+        if (!inertiaId) gEnd();
         pan = null; pinch = null;
         if (moved > 6) { svg.dataset.drag = '1'; setTimeout(() => { delete svg.dataset.drag; }, 60); }
       }
@@ -319,12 +376,18 @@
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
 
+    // rotella e pinch del trackpad: come col dito si muove lo stage, e si ridisegna appena la rotella si ferma
+    let wheelT = 0;
     svg.addEventListener('wheel', (e) => {
       e.preventDefault(); stopAnim();
       const p = local(e);
       let dy = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
       const f = Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0022));
-      zoomAt(p.x, p.y, cam.k * f);
+      const [a, b] = kLimits(), nk = IM.clamp(cam.k * f, a, b);
+      const w = toWorld(p.x, p.y), c = vc();
+      cam.k = nk; cam.x = w.x - (p.x - c.x) / nk; cam.y = w.y - (p.y - c.y) / nk;
+      clampCam(); gQueue();
+      clearTimeout(wheelT); wheelT = setTimeout(gEnd, 150);
     }, { passive: false });
 
     svg.addEventListener('dblclick', (e) => {
@@ -388,7 +451,7 @@
     // walk-in: oggi il puntino lampeggia con i cerchi rossi e la bandierina; nei prossimi giorni solo la bandierina
     const wk = IM.wk ? IM.wk.mark(s) : null;
     const cls = 'pin mk' + (sel ? ' sel' : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '') + (wk ? ' wk-' + wk.state : '');
-    const wkRings = wk && wk.state === 'now' ? `<g class="wk-rings"${sel ? ' transform="translate(0 -26)"' : ''}><circle class="wk-ring" r="12"/><circle class="wk-ring r2" r="12"/><circle class="wk-ring r3" r="12"/></g>` : '';
+    const wkRings = wk && wk.state === 'now' ? `<g class="wk-rings"${sel ? ' transform="translate(0 -26)"' : ''}><circle class="wk-ring r1" r="12"/><circle class="wk-ring r2" r="12"/><circle class="wk-ring r3" r="12"/></g>` : '';
     const wkW = wk ? Math.round(wk.label.length * 6.3 + 30) : 0;
     const wkFlag = wk ? `<g class="wk-flag" transform="translate(${sel ? 15 : 13} ${sel ? -26 : 0})"><rect x="0" y="-9.5" width="${wkW}" height="19" rx="9.5"/><g transform="translate(11 0) scale(.56)">${IM.art.flame()}</g><text x="20" y="3.8">${IM.esc(wk.label)}</text></g>` : '';
     const inner = sel
@@ -402,7 +465,7 @@
     const r = 11 + Math.min(8, Math.log2(list.length) * 2.6);
     // se dentro al gruppo c'è un walk-in di oggi, anche il gruppo lampeggia e porta la fiammella
     const wk = IM.wk && list.some(IM.wk.isLive);
-    const wkR = wk ? `<g class="wk-rings"><circle class="wk-ring" r="${r}"/><circle class="wk-ring r2" r="${r}"/></g>` : '';
+    const wkR = wk ? `<g class="wk-rings"><circle class="wk-ring r1" r="${r}"/><circle class="wk-ring r2" r="${r}"/><circle class="wk-ring r3" r="${r}"/></g>` : '';
     const wkB = wk ? `<g class="wk-badge" transform="translate(${(r * 0.78).toFixed(1)} ${(-r * 0.92).toFixed(1)}) scale(.62)"><circle r="14" fill="#fff4dc" stroke="#2b1a10" stroke-width="3"/><g transform="translate(0 1) scale(.78)">${IM.art.flame()}</g></g>` : '';
     return `<g class="pin cl${wk ? ' wk' : ''}" data-act="cluster" data-id="${list.map((s) => s.id).join(',')}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="inv">${wkR}<g class="cl-b"><circle r="${r + 5}" class="cl-ring"/><circle r="${r}" class="cl-dot"/><text class="cl-n" y="5">${list.length}</text></g>${wkB}</g></g>`;
   };
@@ -487,6 +550,7 @@
     const T = toXY(p), S = { x: shipPos.x, y: shipPos.y };
     const k1 = IM.clamp(rel ? k0 * rel : cam.k, ...kLimits());
     const dx = T.x - S.x, dy = T.y - S.y, dist = Math.hypot(dx, dy);
+    const my = ++voyage;
     if (dist < 1) { placeShip(T.x, T.y); return animateCam({ x: T.x, y: T.y, k: k1 }, 600, false); }
     const side = dx > 0 ? -1 : 1;
     const C = { x: (S.x + T.x) / 2 + (-dy / dist) * dist * 0.22 * side, y: (S.y + T.y) / 2 + (dx / dist) * dist * 0.22 * side };
@@ -513,14 +577,16 @@
       ? new Promise((res) => {
         if (RM.matches) { step(1); return res(); }
         const t0 = performance.now();
-        const fr = (now) => { const t = IM.clamp((now - t0) / dur, 0, 1); step(IM.ease(t)); if (t < 1) requestAnimationFrame(fr); else res(); };
+        // se nel frattempo parte un altro viaggio, questo si ferma (prima i due si contendevano la nave)
+        const fr = (now) => { if (my !== voyage) return res(false); const t = IM.clamp((now - t0) / dur, 0, 1); step(IM.ease(t)); if (t < 1) requestAnimationFrame(fr); else res(true); };
         requestAnimationFrame(fr);
       })
       : animateCam({ x: T.x, y: T.y, k: k1 }, dur, opts.hop !== false, step);
-    return run.then(() => {
+    return run.then((done) => {
+      if (my !== voyage) return; // è già partito un altro viaggio: la nave è sua
       ship.classList.remove('sailing');
-      placeShip(T.x, T.y);
-      splash(T.x, T.y); IM.sfx('splash');
+      // arrivata: attracca con lo spruzzo; interrotta da un tocco: resta dov'è
+      if (done) { placeShip(T.x, T.y); splash(T.x, T.y); IM.sfx('splash'); }
       wp.classList.add('fade'); setTimeout(() => { if (wp.parentNode) wp.remove(); }, 1200);
     });
   };
@@ -592,7 +658,7 @@
       const p = G.project(c.lat, c.lon), now = c.state === 'now', sel = c.id === selId;
       const lbl = IM.esc(c.label), w = Math.max(64, c.label.length * 6.3 + 20);
       const at = `transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"`;
-      if (now) rings += `<g class="pin conv-rings" ${at}><g class="inv"><circle class="cv-ring" r="20"/><circle class="cv-ring r2" r="20"/><circle class="cv-ring r3" r="20"/></g></g>`;
+      if (now) rings += `<g class="pin conv-rings" ${at}><g class="inv"><circle class="cv-ring r1" r="20"/><circle class="cv-ring r2" r="20"/><circle class="cv-ring r3" r="20"/></g></g>`;
       top += `<g class="pin conv ${c.state}${sel ? ' sel' : ''}" data-act="conv" data-id="${c.id}" ${at}><g class="inv">` +
         `<g class="cv-mk" transform="translate(-42 ${now ? 26 : 22})">` +
         (now ? `<g class="cv-burst">${IM.art.burst()}</g>` : '') +

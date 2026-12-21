@@ -232,7 +232,7 @@
       if (f.near && S.loc && f.radius < 9999 && IM.dist(s) > f.radius) return false;
       if (q) {
         const pcs = IM.pc ? IM.pc.of(s.id) : [];
-        const hay = IM.norm([s.name, s.city, G.regionById(s.region).name, s.tags.join(' '), IM.artistsOf(s.id).map((a) => a.name + ' ' + a.alias).join(' '), pcs.length ? 'piercing piercer ' + pcs.map((a) => a.tags.join(' ')).join(' ') : ''].join(' '));
+        const hay = IM.norm([s.name, s.city, G.regionById(s.region).name, s.tags.join(' '), IM.artistsOf(s.id).map((a) => a.name + ' ' + (a.alias || '')).join(' '), pcs.length ? 'piercing piercer ' + pcs.map((a) => a.tags.join(' ')).join(' ') : ''].join(' '));
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -240,7 +240,7 @@
   };
   IM.sorted = (list) => {
     if (S.loc) return list.slice().sort((a, b) => IM.dist(a) - IM.dist(b));
-    return list.slice().sort((a, b) => b.likes - a.likes);
+    return list.slice().sort((a, b) => (b.likes || 0) - (a.likes || 0));
   };
   IM.applyFilters = () => {
     const list = IM.filtered();
@@ -310,10 +310,26 @@
     IM.$('#sheet').classList.toggle('wide', !!out.wide);
     IM.$('#panel-body').scrollTop = keep;
     V.after && V.after(cur.p || {});
+    if (IM.h && IM.h.lazyWatch) IM.h.lazyWatch();
     IM.renderNav();
     IM.layout();
   };
   IM.refresh = () => IM.renderPanel(false);
+  // Aggiorna solo un pezzo del pannello (per esempio i risultati di una ricerca) e lascia com'è tutto il resto,
+  // compreso il campo in cui si sta scrivendo: su iPhone ricreare il campo può chiudere la tastiera e far saltare il cursore.
+  IM.refreshPart = (sel) => {
+    const cur = top(), V = IM.V[cur.v], live = IM.$('#panel-body ' + sel);
+    if (!V || !live) return; // nel frattempo si è cambiata pagina: niente da aggiornare
+    const tpl = document.createElement('template');
+    tpl.innerHTML = V.render(cur.p || {}).html;
+    const fresh = tpl.content.querySelector(sel);
+    if (!fresh) { IM.refresh(); return; }
+    live.replaceWith(fresh);
+    if (IM.h && IM.h.lazyWatch) IM.h.lazyWatch();
+  };
+  // mentre si scrive si aspetta una pausa di 120 ms prima di cercare (non a ogni tasto)
+  const typingT = {};
+  IM.typing = (k, fn, ms = 120) => { clearTimeout(typingT[k]); typingT[k] = setTimeout(fn, ms); };
 
   /* ---------- aperture con animazione della nave ---------- */
   IM.openStudio = (id, ev, opts = {}) => {
@@ -362,39 +378,61 @@
   /* ---------- layout: pannello laterale (desktop) / bottom sheet (mobile) ---------- */
   IM.isMobile = () => innerWidth < 900;
   IM.setSheet = (st) => { S.ui.sheet = st; const sh = IM.$('#sheet'); sh.classList.remove('peek', 'half', 'full'); sh.classList.add(st); IM.layout(); };
+  // scrive una variabile CSS solo se cambia: cambiare quelle della pagina ricalcola lo stile di tutto
+  const setVar = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
+  let panelT = 0;
   IM.layout = () => {
-    const tb = IM.$('#topbar'), ch = IM.$('#chips'), sh = IM.$('#sheet'), nav = IM.$('#nav');
+    const tb = IM.$('#topbar'), ch = IM.$('#chips'), sh = IM.$('#sheet'), nav = IM.$('#nav'), root = document.documentElement;
     if (!tb || !sh) return;
     const topH = tb.offsetHeight + ch.offsetHeight + 16;
     if (IM.isMobile()) {
       const navH = nav.offsetHeight;
       const full = innerHeight - topH - navH;
       const vis = S.ui.sheet === 'peek' ? 132 : S.ui.sheet === 'half' ? Math.round(full * 0.5) : full;
-      sh.style.setProperty('--vis', vis + 'px');
-      document.documentElement.style.setProperty('--sheet-vis', vis + 'px');
-      document.documentElement.dataset.sheet = S.ui.sheet;
+      // sul telefono il pannello è sempre alto quanto lo spazio intero e scorre su e giù (vedi #sheet nel CSS):
+      // così aprirlo e chiuderlo non ricalcola ogni volta l'impaginazione di tutto il contenuto
+      setVar(sh, '--full', full + 'px'); setVar(sh, '--vis', vis + 'px');
+      setVar(root, '--sheet-vis', vis + 'px');
+      // altezza del contenuto = parte visibile. Se cresce cambia subito; se cala aspetta la fine dello scorrimento,
+      // altrimenti mentre il pannello scende si vedrebbe la pergamena vuota sotto il contenuto
+      const panel = IM.$('#panel'), ph = Math.max(60, vis - Math.round(panel.getBoundingClientRect().top - sh.getBoundingClientRect().top));
+      clearTimeout(panelT);
+      if (ph >= (parseFloat(panel.style.height) || 0)) panel.style.height = ph + 'px';
+      else panelT = setTimeout(() => { panel.style.height = ph + 'px'; }, 380);
+      if (root.dataset.sheet !== S.ui.sheet) root.dataset.sheet = S.ui.sheet;
       IM.map.setInsets({ l: 0, t: topH, r: 0, b: navH + Math.min(vis, full * 0.55) });
     } else {
-      sh.style.removeProperty('--vis');
+      sh.style.removeProperty('--vis'); sh.style.removeProperty('--full');
+      clearTimeout(panelT); IM.$('#panel').style.removeProperty('height');
       IM.map.setInsets({ l: sh.offsetWidth + 28, t: topH, r: 64, b: 24 });
     }
   };
   function bindSheetDrag() {
     const sh = IM.$('#sheet'); let st = null;
     sh.addEventListener('pointerdown', (e) => {
-      if (!IM.isMobile()) return;
+      if (!IM.isMobile() || st) return;
       if (!e.target.closest('.sheet-handle, .panel-head')) return;
       if (e.target.closest('button')) return;
-      st = { y: e.clientY, t: performance.now(), vis: parseFloat(getComputedStyle(sh).getPropertyValue('--vis')) || 300 };
+      const cs = getComputedStyle(sh);
+      st = { id: e.pointerId, y: e.clientY, t: performance.now(), vis: parseFloat(cs.getPropertyValue('--vis')) || 300, full: parseFloat(cs.getPropertyValue('--full')) || innerHeight };
       sh.classList.add('dragging');
+      // mentre si trascina il contenuto riempie tutto il pannello: tirandolo su si vede subito cosa c'è sotto
+      const panel = IM.$('#panel'); clearTimeout(panelT);
+      panel.style.height = Math.max(60, st.full - Math.round(panel.getBoundingClientRect().top - sh.getBoundingClientRect().top)) + 'px';
     });
     window.addEventListener('pointermove', (e) => {
-      if (!st) return;
-      const v = IM.clamp(st.vis - (e.clientY - st.y), 90, innerHeight);
+      if (!st || e.pointerId !== st.id) return;
+      // fin dove arriva il pannello: oltre resterebbe un buco sopra la barra in basso
+      const v = IM.clamp(st.vis - (e.clientY - st.y), 90, st.full + 30);
       sh.style.setProperty('--vis', v + 'px');
     });
+    // il sistema può rubare il gesto (notifiche, cambio app): il pannello torna dov'era invece di restare «appeso» al dito
+    window.addEventListener('pointercancel', (e) => {
+      if (!st || e.pointerId !== st.id) return;
+      st = null; sh.classList.remove('dragging'); sh.style.removeProperty('--vis'); IM.setSheet(S.ui.sheet);
+    });
     window.addEventListener('pointerup', (e) => {
-      if (!st) return;
+      if (!st || e.pointerId !== st.id) return;
       sh.classList.remove('dragging');
       const dy = e.clientY - st.y, dt = performance.now() - st.t, v = dy / Math.max(1, dt);
       const order = ['peek', 'half', 'full']; let i = order.indexOf(S.ui.sheet);
@@ -577,6 +615,26 @@
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search')) IM.$('#suggest').classList.remove('open'); });
     let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { IM.setSheet(S.ui.sheet); }, 120); });
   }
+
+  /* ---------- orologio del lampeggio ----------
+     Tutto ciò che lampeggia (convention, walk-in, scritte LIVE) segue questo orologio: data-ph su <html> cambia
+     4 volte al secondo (i cerchi "radar") e .bk resta accesa mezzo secondo ogni secondo (i colori). Sono pochi
+     piccoli ridisegni al secondo, al posto delle animazioni CSS infinite che costringevano il telefono a
+     ridisegnare tutta la mappa 60 volte al secondo (ed era la causa principale del ritardo ai tocchi). */
+  IM.blink = (() => {
+    const root = document.documentElement, RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let ph = 0, id = 0;
+    const tick = () => { ph = (ph + 1) & 3; root.dataset.ph = ph; root.classList.toggle('bk', ph >= 2); };
+    const run = () => {
+      clearInterval(id); id = 0;
+      if (!document.hidden && !RM.matches) id = setInterval(tick, 250);
+      else { delete root.dataset.ph; root.classList.remove('bk'); }
+    };
+    document.addEventListener('visibilitychange', run);
+    if (RM.addEventListener) RM.addEventListener('change', run);
+    run();
+    return { run };
+  })();
 
   /* ---------- avvio ---------- */
   IM.start = async () => {

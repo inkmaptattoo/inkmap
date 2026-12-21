@@ -13,7 +13,7 @@
   P.faces = (s, max = 3) => {
     const all = IM.artistsOf(s.id).concat(guestsNow(s.id));
     const shown = all.slice(0, max), more = all.length - shown.length;
-    return `<span class="faces n${shown.length}">${shown.map((a, i) => `<span class="av f${i}${a.guest ? ' guest' : ''}">${IM.art.avatar(a.seed)}</span>`).join('')}${more > 0 ? `<span class="f-more">+${more}</span>` : ''}</span>`;
+    return `<span class="faces n${shown.length}">${shown.map((a, i) => `<span class="av f${i}${a.guest ? ' guest' : ''}">${IM.art.avatarImg(a.seed)}</span>`).join('')}${more > 0 ? `<span class="f-more">+${more}</span>` : ''}</span>`;
   };
 
   /* ---------- anteprima al passaggio del mouse ---------- */

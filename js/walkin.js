@@ -89,7 +89,8 @@
     const live = all.filter((o) => WK.state(o.w) === 'now').length;
     return `<button class="chip spec wk-chip${live ? ' live' : ''}" data-a="walkins">${flameSVG('fl-chip')} ${live ? 'Walk-in oggi' : 'Walk-in'} <i>${live || all.length}</i></button>`;
   };
-  const flameSVG = (cls = '') => `<svg class="wk-fl ${cls}" viewBox="-12 -16 24 30" aria-hidden="true">${IM.art.flame()}</svg>`;
+  // la fiammella tremola sul contenitore <i>, non sul disegno (vedi la regola in cima a css/style.css)
+  const flameSVG = (cls = '') => `<i class="wk-fl ${cls}" aria-hidden="true"><svg viewBox="-12 -16 24 30">${IM.art.flame()}</svg></i>`;
   WK.flameSVG = flameSVG;
 
   /* ---------- pagina dello studio ---------- */

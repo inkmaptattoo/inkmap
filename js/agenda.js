@@ -63,7 +63,8 @@
   };
   // Studio e guest dei profili demo usano solo gli appuntamenti veri; gli altri hanno un'agenda simulata
   // gli artisti di uno studio con titolare (o un guest con account) hanno l'agenda vera; gli altri sono simulati
-  C.managed = (a) => { const s = a.studioId ? IM.studio(a.studioId) : null; return !!(s && s.ownerId) || !!IM.artistUser(a.id); };
+  // online le agende sono sempre vere: niente orari occupati inventati, anche se lo studio non ha ancora un titolare collegato
+  C.managed = (a) => { if (IM.cloud && IM.cloud.on) return true; const s = a.studioId ? IM.studio(a.studioId) : null; return !!(s && s.ownerId) || !!IM.artistUser(a.id); };
   C.busy = (a, iso, sid) => {
     const w = C.workday(a, iso, sid); if (!w) return null;
     const set = new Set();
@@ -292,7 +293,8 @@
     if (S.game.bookings === 1) IM.earn(20, ev);
     bk.done = b.id; renderBk();
     IM.$('#bk').closest('.modal').scrollTop = 0;
-    if (!forStudio && !forGuest) setTimeout(() => autoConfirm(b.id), 2600);
+    // conferma automatica solo per gli studi simulati della demo: online conferma sempre una persona vera
+    if (!(IM.cloud && IM.cloud.on) && !forStudio && !forGuest) setTimeout(() => autoConfirm(b.id), 2600);
     if (IM.top().v === 'agenda') IM.refresh();
   };
   function autoConfirm(id) {
@@ -320,14 +322,14 @@
   // Annullare (cliente) e confermare/rifiutare (studio o guest)
   IM.A.bkCancel = (el) => {
     const b = D().bookings.find((x) => x.id === el.dataset.id); if (!b) return;
-    IM.modal(`<h3>Annullare l'appuntamento?</h3><p class="muted">${IM.esc(IM.studio(b.studioId).name)} · ${cap(C.long(b.date))} alle ${b.time}. Lo studio viene avvisato e l'orario torna libero.</p>
+    IM.modal(`<h3>Annullare l'appuntamento?</h3><p class="muted">${IM.esc((IM.studio(b.studioId) || { name: 'Lo studio' }).name)} · ${cap(C.long(b.date))} alle ${b.time}. Lo studio viene avvisato e l'orario torna libero.</p>
       <div class="row-btns"><button class="btn" data-a="closeModal">No, lo tengo</button><button class="btn primary danger" data-a="bkCancelGo" data-id="${b.id}">${IM.ico('x')} Sì, annulla</button></div>`, { cls: 'narrow' });
   };
   IM.A.bkCancelGo = (el) => {
     const b = D().bookings.find((x) => x.id === el.dataset.id); if (!b) return;
     b.status = 'annullato';
     const s = IM.studio(b.studioId);
-    IM.notify(s.ownerId, `${b.clientName} ha annullato l'appuntamento del ${IM.fmtDay(b.date)} alle ${b.time}`);
+    if (s) IM.notify(s.ownerId, `${b.clientName} ha annullato l'appuntamento del ${IM.fmtDay(b.date)} alle ${b.time}`);
     { const ga = IM.artist(b.artistId); if (ga && ga.guest) IM.notify(IM.artistUser(ga.id), `${b.clientName} ha annullato l'appuntamento del ${IM.fmtDay(b.date)} alle ${b.time}`); }
     IM.save(); IM.closeModal(); IM.sfx('click'); IM.toast('Appuntamento annullato. L\'orario torna libero.', 'calendar'); IM.refresh(); IM.renderNav();
   };

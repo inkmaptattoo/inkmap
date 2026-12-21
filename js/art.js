@@ -327,7 +327,7 @@
   };
   A.tattoo = (work) => {
     if (work.style === 'piercing' && A.piercing) return A.piercing(work);
-    if (work.img) return `<img src="${work.img}" alt="Tatuaggio caricato" loading="lazy">`;
+    if (work.img) return `<img src="${IM.esc(work.img)}" alt="Tatuaggio caricato" loading="lazy" decoding="async">`;
     const key = work.id + '|' + work.style + '|' + work.motif;
     if (cache.has(key)) return cache.get(key);
     const r = IM.rng(work.seed || 1);
@@ -363,6 +363,14 @@
   };
 
   /* ---------- avatar ---------- */
+  // Nei pannelli l'avatar disegnato diventa un'immagine, preparata una volta sola per ogni volto: pesa 1 elemento
+  // invece di ~21 (in una pagina di studio erano più di 500 elementi da ricostruire a ogni aggiornamento).
+  const avSrc = new Map();
+  A.avatarImg = (seed) => {
+    let u = avSrc.get(seed);
+    if (!u) { u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(A.avatar(seed).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); avSrc.set(seed, u); }
+    return `<img class="av-img" src="${u}" alt="">`;
+  };
   A.avatar = (seed) => {
     const r = IM.rng(seed || 1);
     const bg = IM.pick(r, ['#ffd166', '#ef8354', '#7bdff2', '#b2f7ef', '#f7aef8', '#a0c4ff', '#caffbf', '#ffc6ff', '#fdffb6', '#ffadad']);
@@ -563,8 +571,10 @@
       `<text x="160" y="169" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="600" font-size="11" fill="#fff4dc">${IM.esc(c.venue)}</text></svg>`;
   };
 
-  A.chest = () => `<svg class="chest-svg" viewBox="0 0 160 150" aria-hidden="true">
-    <g class="chest-rays">${Array.from({ length: 12 }, (_, i) => `<path d="M80 70 L${f1(80 + 90 * Math.cos(i * Math.PI / 6))} ${f1(70 + 90 * Math.sin(i * Math.PI / 6))} L${f1(80 + 90 * Math.cos(i * Math.PI / 6 + 0.18))} ${f1(70 + 90 * Math.sin(i * Math.PI / 6 + 0.18))}Z" fill="#ffd34d" opacity=".55"/>`).join('')}</g>
+  const chestRays = () => `<g class="chest-rays">${Array.from({ length: 12 }, (_, i) => `<path d="M80 70 L${f1(80 + 90 * Math.cos(i * Math.PI / 6))} ${f1(70 + 90 * Math.sin(i * Math.PI / 6))} L${f1(80 + 90 * Math.cos(i * Math.PI / 6 + 0.18))} ${f1(70 + 90 * Math.sin(i * Math.PI / 6 + 0.18))}Z" fill="#ffd34d" opacity=".55"/>`).join('')}</g>`;
+  // i raggi anche da soli, per il forziere da aprire: lì girano dietro al forziere (vedi .chest-rays-w)
+  A.chestRays = () => `<svg class="chest-rays-svg" viewBox="0 0 160 150" aria-hidden="true">${chestRays()}</svg>`;
+  A.chest = (rays = true) => `<svg class="chest-svg" viewBox="0 0 160 150" aria-hidden="true">${rays ? chestRays() : ''}
     <ellipse cx="80" cy="134" rx="62" ry="8" fill="#000" opacity=".18"/>
     <g class="chest-coins"><ellipse cx="62" cy="66" rx="12" ry="6" fill="#ffd34d" stroke="${O}" stroke-width="3"/><ellipse cx="84" cy="62" rx="12" ry="6" fill="#ffd34d" stroke="${O}" stroke-width="3"/><ellipse cx="102" cy="67" rx="12" ry="6" fill="#ffd34d" stroke="${O}" stroke-width="3"/><path d="M74 54 l4 -6 4 6 -4 6z" fill="#7dd6ff" stroke="${O}" stroke-width="2.2"/></g>
     <g class="chest-body"><rect x="20" y="66" width="120" height="64" rx="8" fill="#9b5e2e" stroke="${O}" stroke-width="5"/><path d="M28 84 H132 M28 106 H132" stroke="#7a4520" stroke-width="3"/><rect x="34" y="66" width="12" height="64" fill="#f2b632" stroke="${O}" stroke-width="4"/><rect x="114" y="66" width="12" height="64" fill="#f2b632" stroke="${O}" stroke-width="4"/><rect x="68" y="74" width="24" height="28" rx="5" fill="#f2b632" stroke="${O}" stroke-width="4"/><path d="M80 82 v8" stroke="${O}" stroke-width="4" stroke-linecap="round"/></g>
@@ -576,6 +586,8 @@
     [45, 135, 225, 315].map((a) => `<g transform="rotate(${a})"><path d="M0 -19 L3.5 0 L-3.5 0Z" fill="#f2b632" stroke="${O}" stroke-width="1.4" stroke-linejoin="round"/></g>`).join('') +
     `<circle r="4" fill="#f2b632" stroke="${O}" stroke-width="2"/><text y="-21" text-anchor="middle" font-family="Pirata One, serif" font-size="9" fill="#f6ecd2" dy="0">N</text></svg>`;
 
+  // moneta che gira: gira il contenitore, non il disegno
+  A.coinSpin = () => `<i class="coin-spin" aria-hidden="true">${A.coin()}</i>`;
   A.coin = () => `<svg class="coin-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffd34d" stroke="${O}" stroke-width="2.4"/><circle cx="12" cy="12" r="6.3" fill="none" stroke="#c98a12" stroke-width="1.6"/><path d="M10 9.5 L14 9.5 M12 8 V16 M10 14.5 H14" stroke="#c98a12" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 
   A.logo = () => `<svg class="logo-svg" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#ff7a1a" stroke="${O}" stroke-width="3"/><path d="M20 7 L24 20 L20 33 L16 20Z" fill="#f6ecd2" stroke="${O}" stroke-width="2" stroke-linejoin="round"/><path d="M20 7 L24 20 H16Z" fill="#d23b2b" stroke="${O}" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="20" r="2.6" fill="${O}"/></svg>`;

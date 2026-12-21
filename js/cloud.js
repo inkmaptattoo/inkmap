@@ -301,7 +301,9 @@
     if (r.payload) await uploadIn(r.payload, col, r.id);
     await uploadDeep(r, col);
     if (APPEND[col] && !isNew) await mergeRemote(col, r);
-    const row = rowOf(col, r);
+    // fotografia di quello che parte adesso: se intanto il contenuto cambia (foto lenta da caricare),
+    // la differenza resta da mandare al giro successivo invece di andare persa
+    const row = rowOf(col, r), sent = JSON.stringify(r);
     let res;
     if (isNew) {
       res = await sb.from('docs').insert(row);
@@ -318,7 +320,7 @@
       return false;
     }
     fails = 0;
-    snapOf(col).set(r.id, JSON.stringify(r));
+    snapOf(col).set(r.id, sent);
     return true;
   };
   const del = async (col, id) => {
@@ -372,30 +374,74 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') C.sync(); });
 
   /* ---------- aggiornamenti in tempo reale ---------- */
-  let kickT = null, kickMap = false;
+  // Un cambiamento arrivato da un altro account ridisegna il pannello, ma mai sotto il dito:
+  // - mentre si scrive in un campo del pannello si aspetta che il campo venga lasciato
+  //   (ricreare il campo su iPhone chiude la tastiera);
+  // - mentre si tocca o si scorre si aspetta un attimo di calma (ridisegnare ferma lo scorrimento);
+  // - in chat si aggiornano solo i messaggi, il campo in cui si scrive resta com'è.
+  // I lavori (foto, «mi piace», dobloni) non cambiano la mappa: niente ridisegno della mappa per quelli.
+  let kickT = null, kickMap = false, lastTouch = 0;
+  const touched = () => { lastTouch = Date.now(); };
+  ['pointerdown', 'touchstart', 'wheel', 'keydown', 'scroll'].forEach((t) => document.addEventListener(t, touched, { passive: true, capture: true }));
+  document.addEventListener('pointermove', (e) => { if (e.buttons) touched(); }, { passive: true, capture: true });
+  const typingInPanel = () => {
+    const a = document.activeElement;
+    return !!a && !!a.closest && !!a.closest('#panel') && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'file', 'range'].includes(a.type)));
+  };
+  const flush = () => {
+    kickT = null;
+    const top = IM.top(), box = top.v === 'chat' ? IM.$('#chat-box') : null, typing = typingInPanel(), calm = Date.now() - lastTouch;
+    // chi scrive in chat riceve subito i messaggi (il campo non viene toccato); tutto il resto aspetta il dito fermo
+    if (calm < 900 && !(box && typing)) { kickT = setTimeout(flush, 950 - calm); return; }
+    if (kickMap) { kickMap = false; IM.applyFilters(); if (IM.conv.refreshMap) IM.conv.refreshMap(); if (IM.wk) IM.wk.check(); }
+    IM.renderNav();
+    if (box) {
+      // in chat: messaggi nuovi in fondo se si era in fondo, altrimenti si resta dove si stava leggendo
+      const pb = IM.$('#panel-body'), atEnd = !pb || pb.scrollHeight - pb.scrollTop - pb.clientHeight < 80, prev = pb ? pb.scrollTop : 0;
+      if (typing) {
+        IM.refreshPart('#chat-box');
+        const t = D().threads.find((x) => x.id === top.p.th);
+        if (t) { if (IM.role() === 'studio') t.unreadStudio = 0; else t.unreadClient = 0; IM.save(); IM.renderNav(); }
+      } else C.softRefresh();
+      const np = IM.$('#panel-body'); if (np) np.scrollTop = atEnd ? np.scrollHeight : prev;
+      return;
+    }
+    if (typing) { IM.$('#panel').addEventListener('focusout', () => kick(), { once: true }); return; }
+    C.softRefresh();
+  };
   const kick = (col) => {
-    if (['studios', 'artists', 'conventions', 'works'].includes(col)) kickMap = true;
+    if (['studios', 'artists', 'conventions'].includes(col)) kickMap = true;
     clearTimeout(kickT);
-    kickT = setTimeout(() => {
-      if (kickMap) { kickMap = false; IM.applyFilters(); if (IM.conv.refreshMap) IM.conv.refreshMap(); if (IM.wk) IM.wk.check(); }
-      C.softRefresh(); IM.renderNav();
-    }, 220);
+    kickT = setTimeout(flush, 220);
   };
   // ridisegna il pannello senza perdere quello che si sta scrivendo
   C.softRefresh = () => {
     const panel = IM.$('#panel'); if (!panel) return;
-    const keyOf = (el) => { const f = el.closest('form'); return (f ? f.dataset.form || '' : '') + '|' + (el.name || el.id || el.dataset.in || ''); };
+    // chiave di ogni campo: modulo + nome (i radio anche con il loro valore, i doppioni con il numero d'ordine),
+    // così una scelta tra più opzioni non si confonde con le altre dello stesso gruppo
+    const fields = () => {
+      const seen = new Map(), out = [];
+      panel.querySelectorAll('input, textarea, select').forEach((el) => {
+        if (el.type === 'file' || el.type === 'hidden') return;
+        const f = el.closest('form');
+        const base = (f ? f.dataset.form || '' : '') + '|' + (el.name || el.id || el.dataset.in || '') + (el.type === 'radio' ? '=' + el.value : '');
+        const n = seen.get(base) || 0; seen.set(base, n + 1);
+        // fuori dai moduli, interruttori e menu mostrano dati già aggiornati: non rimetto il valore vecchio
+        out.push({ k: base + '#' + n, el, keep: !!f || !(el.type === 'checkbox' || el.type === 'radio' || el.tagName === 'SELECT') });
+      });
+      return out;
+    };
+    const tick = (el) => el.type === 'checkbox' || el.type === 'radio';
     const vals = new Map(), ae = document.activeElement;
     let focus = null;
-    panel.querySelectorAll('input, textarea, select').forEach((el) => {
-      if (el.type === 'file' || el.type === 'hidden') return;
-      vals.set(keyOf(el), el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value);
-      if (el === ae) focus = { k: keyOf(el), s: el.selectionStart, e: el.selectionEnd };
+    fields().forEach(({ k, el }) => {
+      vals.set(k, tick(el) ? el.checked : el.value);
+      if (el === ae) focus = { k, s: el.selectionStart, e: el.selectionEnd };
     });
     IM.refresh();
-    panel.querySelectorAll('input, textarea, select').forEach((el) => {
-      const k = keyOf(el); if (!vals.has(k) || el.type === 'file' || el.type === 'hidden') return;
-      if (el.type === 'checkbox' || el.type === 'radio') el.checked = vals.get(k); else el.value = vals.get(k);
+    fields().forEach(({ k, el, keep }) => {
+      if (!vals.has(k)) return;
+      if (keep) { if (tick(el)) el.checked = vals.get(k); else el.value = vals.get(k); }
       if (focus && focus.k === k) { el.focus(); try { el.setSelectionRange(focus.s, focus.e); } catch (e) { /* niente */ } }
     });
   };
@@ -403,9 +449,12 @@
     if (Date.now() - loadedAt < 2500) return;
     if (col === 'notifs' && !prev && r.userId === me) { IM.sfx('msg'); IM.toast(IM.esc(r.text), 'bell'); return; }
     if (col === 'threads' && prev) {
+      // lo staff riceve tutte le chat: avviso solo chi partecipa a questa
+      const myS = IM.myStudio(), asStudio = !!myS && r.studioId === myS.id;
+      if (!asStudio && r.clientId !== me) return;
       const before = (prev.messages || []).length, last = (r.messages || [])[r.messages.length - 1];
       if (!last || r.messages.length <= before) return;
-      const mine = IM.role() === 'studio' ? last.from === 'studio' : last.from === 'client';
+      const mine = asStudio ? last.from === 'studio' : last.from === 'client';
       if (mine) return;
       const top = IM.top();
       IM.sfx('msg');
@@ -485,7 +534,7 @@
 
   /* ---------- account: registrazione, accesso, uscita ---------- */
   let authKind = 'client';
-  const authHTML = (mode, reason) => `<div class="modal-hero">${IM.art.logo()}</div>
+  const authHTML = (mode, reason) => `<div class="modal-hero"><span class="logo-spin">${IM.art.logo()}</span></div>
     <h3 class="center">${mode === 'in' ? 'Bentornato a bordo!' : 'Sali a bordo!'}</h3>
     ${reason ? `<p class="muted center">${IM.esc(reason)}</p>` : ''}
     <div class="seg auth-seg"><button type="button" class="${mode === 'up' ? 'on' : ''}" data-a="authMode" data-m="up">Registrati</button><button type="button" class="${mode === 'in' ? 'on' : ''}" data-a="authMode" data-m="in">Accedi</button></div>
@@ -526,6 +575,7 @@
   IM.F.cloudUp = async (f, ev, form) => {
     authErr('');
     const name = f.name.value.trim().slice(0, 40), email = f.email.value.trim().toLowerCase(), pw = f.pw.value, kind = kindOf(f.kind.value);
+    if (name.length < 2) return authErr('Scrivi il tuo nome (almeno 2 lettere).');
     if (pw.length < 6) return authErr('La password deve avere almeno 6 caratteri.');
     authBusy(form, true, 'Creo l\'account…');
     const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { name, kind }, emailRedirectTo: here() } });
@@ -650,18 +700,19 @@
     if (waiting.length) html += `<div class="note orange">${IM.ico('door')} <span><b>${waiting.length}</b> ${waiting.length === 1 ? 'tatuatore aspetta' : 'tatuatori aspettano'} uno studio.</span></div>`;
     if (pcWait.length) html += `<div class="note orange">${IM.ico('gem')} <span><b>${pcWait.length}</b> ${pcWait.length === 1 ? 'piercer aspetta di essere collegato' : 'piercer aspettano di essere collegati'} a uno studio (trovi le loro richieste in <b>Richieste</b>).</span></div>`;
     html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca nome o email…" value="${IM.esc(S.ui.cq || '')}" data-in="cq"></label>`;
-    html += list.length ? list.map((p) => {
+    html += '<div id="cq-res">' + (list.length ? list.map((p) => {
       const [l, k] = ROLE_PILL[p.role] || ['?', 'grey'];
       const s = p.studio_id ? IM.studio(p.studio_id) : null, a = p.artist_id ? IM.artist(p.artist_id) : null;
       const sh = p.role === 'shop' ? (D().shops || []).find((x) => x.ownerId === p.id) : null;
       const sub = p.role === 'studio' ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : p.role === 'piercer' ? (a && IM.studio(a.studioId) ? 'Piercer da ' + IM.esc(IM.studio(a.studioId).name) : 'Non ancora collegato a uno studio') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
       return `<button class="card row-card crew-row ${p.role}" data-a="crewEdit" data-id="${p.id}"><span class="post-av">${h.av(p.seed)}</span><span><b>${IM.esc(p.name)}${p.id === me ? ' (tu)' : ''}</b><small>${sub} · dal ${IM.fmtDay(String(p.created_at).slice(0, 10))}</small></span>${h.pill(l, k)}</button>`;
-    }).join('') : h.empty('Nessun account trovato.', 'users');
+    }).join('') : h.empty('Nessun account trovato.', 'users')) + '</div>';
     return html;
   };
-  IM.IN.cq = (el) => { S.ui.cq = el.value; const pos = el.selectionStart; IM.refresh(); const i = IM.$('[data-in=cq]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
-  const studioOptions = (sel) => D().studios.slice().sort((x, y) => x.city.localeCompare(y.city) || x.name.localeCompare(y.name))
-    .map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${IM.esc(s.city)} · ${IM.esc(s.name)}${s.ownerId && s.ownerId !== sel ? ' (ha già un titolare)' : ''}</option>`).join('');
+  IM.IN.cq = (el) => { S.ui.cq = el.value; IM.typing('cq', () => IM.refreshPart('#cq-res')); };
+  // «ha già un titolare» solo se il titolare è un altro account (prima confrontava lo studio con il titolare e lo scriveva sempre)
+  const studioOptions = (sel, uid) => D().studios.slice().sort((x, y) => x.city.localeCompare(y.city) || x.name.localeCompare(y.name))
+    .map((s) => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${IM.esc(s.city)} · ${IM.esc(s.name)}${s.ownerId && s.ownerId !== uid ? ' (ha già un titolare)' : ''}</option>`).join('');
   IM.A.crewEdit = (el) => {
     const p = (C.crew || []).find((x) => x.id === el.dataset.id); if (!p) return;
     const guests = D().artists.filter((a) => a.guest && a.status === 'approved').sort((x, y) => x.name.localeCompare(y.name));
@@ -675,7 +726,7 @@
       ${locked ? '<div class="note blue">' + IM.ico('info') + ' <span>' + lockMsg + '</span></div>' : `
       <form data-form="crewSave" class="form"><input type="hidden" name="id" value="${p.id}">
         <label class="fld"><span>Ruolo</span><select name="role" data-ch="crewRole">${roles.map(([k, n]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="fld crew-st" ${p.role === 'studio' ? '' : 'hidden'}><span>Studio affidato</span><select name="studio"><option value="">— scegli lo studio —</option>${studioOptions(p.studio_id)}</select></label>
+        <label class="fld crew-st" ${p.role === 'studio' ? '' : 'hidden'}><span>Studio affidato</span><select name="studio"><option value="">— scegli lo studio —</option>${studioOptions(p.studio_id, p.id)}</select></label>
         <label class="fld crew-gs" ${p.role === 'guest' ? '' : 'hidden'}><span>Profilo guest artist</span><select name="guest"><option value="">— scegli il profilo —</option>${guests.map((a) => `<option value="${a.id}" ${a.id === p.artist_id ? 'selected' : ''}>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</option>`).join('')}</select></label>
         <label class="fld crew-pc" ${p.role === 'piercer' ? '' : 'hidden'}><span>Profilo piercer</span><select name="piercer"><option value="">— nessuno: aspetta la sua richiesta —</option>${pcs.map((a) => `<option value="${a.id}" ${a.id === p.artist_id ? 'selected' : ''}>${IM.esc(a.name)} · ${IM.esc((IM.studio(a.studioId) || {}).name || '')}${a.userId && a.userId !== p.id ? ' (già collegato)' : ''}</option>`).join('')}</select></label>
         <p class="tiny muted">Il titolare gestisce la Bottega del suo studio. Se lo studio aveva già un titolare, quello torna «Tatuatore».${owner ? ' «Moderatore» approva studi e tatuatori e gestisce la Plancia, ma non nomina altri moderatori: dallo solo a chi ti aiuta davvero.' : ''}</p>

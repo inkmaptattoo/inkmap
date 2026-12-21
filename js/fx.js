@@ -20,13 +20,18 @@
     o.connect(g).connect(c.destination);
     o.start(t); o.stop(t + dur + 0.05);
   };
+  // il fruscio (vele, schizzi, timbri) si calcola una volta sola e poi si riusa: prima ogni suono
+  // generava da capo decine di migliaia di numeri casuali proprio nel momento del tocco
+  let noiseBuf = null;
   const noise = (dur, vol = 0.08, from = 400, to = 1800, when = 0) => {
     const c = ac(); if (!c) return;
     const t = c.currentTime + when;
-    const len = Math.floor(c.sampleRate * dur);
-    const buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const src = c.createBufferSource(); src.buffer = buf;
+    if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
+      const len = Math.floor(c.sampleRate * 1);
+      noiseBuf = c.createBuffer(1, len, c.sampleRate); const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = c.createBufferSource(); src.buffer = noiseBuf;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
     f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
     const g = c.createGain();

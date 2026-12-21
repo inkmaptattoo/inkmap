@@ -56,7 +56,8 @@
       const t = D().threads.find((x) => x.id === th); if (!t) return;
       if (IM.role() === 'studio') t.unreadStudio = 0; else t.unreadClient = 0;
       IM.save(); IM.renderNav();
-      const box = IM.$('#chat-box'); if (box) box.scrollTop = box.scrollHeight;
+      // a scorrere è il pannello, non la chat: si va in fondo, all'ultimo messaggio
+      const pb = IM.$('#panel-body'); if (pb) pb.scrollTop = pb.scrollHeight;
       if (!IM.isMobile()) { const i = IM.$('.chat-form input[name=msg]'); i && !i.disabled && i.focus(); }
     }
   };
@@ -478,11 +479,11 @@
     if (tab === 'conv') html += IM.conv.adminTab();
     if (tab === 'shops') html += IM.pro.adminTab();
     if (tab === 'rep') {
-      html += d.reports.length ? d.reports.map((r) => { const w = IM.work(r.workId); return `<div class="card rep ${r.status}">${w ? `<span class="rep-img">${h.workTile(w)}</span>` : '<span class="rep-img gone">Rimossa</span>'}<div><b>${IM.esc(r.reason)}</b><small class="muted">${IM.esc(r.by)} · ${IM.timeAgo(r.t)}${w && w.studioId ? ' · ' + IM.esc(IM.studio(w.studioId).name) : ''}</small>${r.status === 'open' && w ? `<div class="row-btns"><button class="btn primary danger" data-a="repRemove" data-id="${r.id}">${IM.ico('trash')} Rimuovi foto</button><button class="btn" data-a="repIgnore" data-id="${r.id}">Ignora</button></div>` : h.pill(r.status === 'removed' ? 'Foto rimossa' : 'Ignorata', 'grey')}</div></div>`; }).join('') : h.empty('Nessuna segnalazione.', 'shield');
+      html += d.reports.length ? d.reports.map((r) => { const w = IM.work(r.workId); return `<div class="card rep ${r.status}">${w ? `<span class="rep-img">${h.workTile(w)}</span>` : '<span class="rep-img gone">Rimossa</span>'}<div><b>${IM.esc(r.reason)}</b><small class="muted">${IM.esc(r.by)} · ${IM.timeAgo(r.t)}${w && w.studioId && IM.studio(w.studioId) ? ' · ' + IM.esc(IM.studio(w.studioId).name) : ''}</small>${r.status === 'open' && w ? `<div class="row-btns"><button class="btn primary danger" data-a="repRemove" data-id="${r.id}">${IM.ico('trash')} Rimuovi foto</button><button class="btn" data-a="repIgnore" data-id="${r.id}">Ignora</button></div>` : h.pill(r.status === 'removed' ? 'Foto rimossa' : 'Ignorata', 'grey')}</div></div>`; }).join('') : h.empty('Nessuna segnalazione.', 'shield');
     }
     return { title: 'Plancia', icon: 'crown', html, wide: true };
   }
-  IM.IN.aq = (el) => { S.ui.aq = el.value; const pos = el.selectionStart; IM.refresh(); const i = IM.$('[data-in=aq]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
+  IM.IN.aq = (el) => { S.ui.aq = el.value; IM.typing('aq', () => IM.refreshPart('#aq-res')); };
   IM.A.admSuspend = (el) => {
     const s = IM.studio(el.dataset.id); s.suspended = !s.suspended;
     D().log.push({ id: IM.uid('l'), t: now(), text: `${s.suspended ? 'Sospeso' : 'Riattivato'} lo studio «${s.name}»`, by: IM.byWho() });
@@ -575,11 +576,12 @@
     IM.closeModal();
     if (r.kind === 'studio') {
       const id = IM.uid('s');
-      const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: (p.desc.split(/(?<=[.!?])\s/)[0] || p.desc).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, email: p.email, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
+      const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, email: p.email, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
       D().studios.push(s);
       const a = { id: id + '-a0', name: p.owner, alias: '', studioId: id, guest: false, tags: p.tags.slice(0, 2), years: 5, seed: IM.hash(p.owner), bio: 'Fondatore di ' + p.name + '. Tatua su appuntamento.', status: 'approved' };
       D().artists.push(a);
-      for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
+      // lavori disegnati di esempio solo nella demo: online lo studio parte con le sue foto vere
+      if (!(IM.cloud && IM.cloud.on)) for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
       D().posts.push({ id: IM.uid('p'), studioId: id, text: '🏴‍☠️ Siamo sbarcati su InkMap! Scriveteci per le prime date.', t: now() });
       D().log.push({ id: IM.uid('l'), t: now(), text: `Approvato lo studio «${s.name}» (${s.city})`, by: IM.byWho() });
       IM.notify(who, `🎉 «${s.name}» è stato approvato ed è sulla mappa!`);
@@ -617,7 +619,7 @@
   };
   function renderWizard(err) {
     const W = IM._wz, d = W.d, st = W.step;
-    const prog = `<div class="wz-prog"><div class="wz-line"></div>${WZ_STEPS.map((n, i) => `<span class="wz-dot ${i < st ? 'done' : i === st ? 'on' : ''}"><i>${i + 1}</i><small>${n}</small></span>`).join('')}<span class="wz-ship" style="--p:${st / (WZ_STEPS.length - 1)}"><svg viewBox="-50 -64 100 84">${IM.art.ship()}</svg></span></div>`;
+    const prog = `<div class="wz-prog"><div class="wz-line"></div>${WZ_STEPS.map((n, i) => `<span class="wz-dot ${i < st ? 'done' : i === st ? 'on' : ''}"><i>${i + 1}</i><small>${n}</small></span>`).join('')}<span class="wz-ship" style="--p:${st / (WZ_STEPS.length - 1)}"><i class="wz-rock"><svg viewBox="-50 -64 100 84">${IM.art.ship()}</svg></i></span></div>`;
     let body = '';
     if (st === 0) body = `<label class="fld"><span>Nome dello studio *</span><input name="name" required maxlength="40" value="${IM.esc(d.name)}" placeholder="Es. Corallo Nero Tattoo" autofocus></label>
       <label class="fld"><span>Titolare *</span><input name="owner" required maxlength="40" value="${IM.esc(d.owner)}" placeholder="Nome e cognome"></label>

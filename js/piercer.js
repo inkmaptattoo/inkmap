@@ -35,7 +35,7 @@
   const bar = (x1, y1, x2, y2, m) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="4.2" stroke-linecap="round"/><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${m.f}" stroke-width="2" stroke-linecap="round"/>${stud(x1, y1, 2.6, m)}${stud(x2, y2, 2.6, m)}`;
   const cache = new Map();
   IM.art.piercing = (work) => {
-    if (work.img) return `<img src="${work.img}" alt="Piercing caricato" loading="lazy">`;
+    if (work.img) return `<img src="${IM.esc(work.img)}" alt="Piercing caricato" loading="lazy" decoding="async">`;
     const key = 'pc|' + work.id + '|' + work.motif;
     if (cache.has(key)) return cache.get(key);
     const r = IM.rng(work.seed || 7);

@@ -53,7 +53,7 @@
   };
 
   /* ---------- disegni ---------- */
-  P.logo = (s) => (s && s.img ? `<img src="${IM.esc(s.img)}" alt="">` : `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 13l6-7h14l6 7" fill="#f6e3b8" stroke="#2b1d14" stroke-width="3" stroke-linejoin="round"/><rect x="5" y="13" width="38" height="29" rx="4" fill="${COLORS[((s && s.palette) || 0) % COLORS.length]}" stroke="#2b1d14" stroke-width="3"/><path d="M5 23h38M5 32h38" stroke="#2b1d14" stroke-width="2.4"/><path d="M14 13v29M34 13v29" stroke="#2b1d14" stroke-width="2" opacity=".45"/><circle cx="24" cy="27.5" r="5.5" fill="#ffd34d" stroke="#2b1d14" stroke-width="2.6"/><path d="M24 24.5v6M22 26h4" stroke="#c98a12" stroke-width="1.6" stroke-linecap="round"/></svg>`);
+  P.logo = (s) => (s && s.img ? `<img src="${IM.esc(s.img)}" alt="" loading="lazy" decoding="async">` : `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M11 13l6-7h14l6 7" fill="#f6e3b8" stroke="#2b1d14" stroke-width="3" stroke-linejoin="round"/><rect x="5" y="13" width="38" height="29" rx="4" fill="${COLORS[((s && s.palette) || 0) % COLORS.length]}" stroke="#2b1d14" stroke-width="3"/><path d="M5 23h38M5 32h38" stroke="#2b1d14" stroke-width="2.4"/><path d="M14 13v29M34 13v29" stroke="#2b1d14" stroke-width="2" opacity=".45"/><circle cx="24" cy="27.5" r="5.5" fill="#ffd34d" stroke="#2b1d14" stroke-width="2.6"/><path d="M24 24.5v6M22 26h4" stroke="#c98a12" stroke-width="1.6" stroke-linecap="round"/></svg>`);
 
   /* ---------- elenco dei negozi (solo per i professionisti) ---------- */
   P.card = (s) => {
@@ -72,11 +72,11 @@
       html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca negozio, città o prodotto…" value="${IM.esc(S.ui.shq || '')}" data-in="shq"></label>`;
       html += `<div class="tags shop-filter">${[''].concat(CATS).map((c) => `<button class="tag ${cat === c ? 'on' : ''}" data-a="shCat" data-c="${IM.esc(c)}">${c ? IM.esc(c) : 'Tutto'}</button>`).join('')}</div>`;
       if (regs.length > 1) html += `<label class="fld shop-reg"><span>Regione</span><select data-ch="shReg"><option value="">Tutta Italia</option>${regs.map((rg) => `<option value="${rg.id}" ${rg.id === reg ? 'selected' : ''}>${IM.esc(rg.name)}</option>`).join('')}</select></label>`;
-      html += list.length ? `<div class="list">${list.map(P.card).join('')}</div>` : h.empty(all.length ? 'Nessun negozio con questi filtri.' : 'Ancora nessun negozio approvato: torna presto!', 'box');
+      html += '<div id="shq-res">' + (list.length ? `<div class="list">${list.map(P.card).join('')}</div>` : h.empty(all.length ? 'Nessun negozio con questi filtri.' : 'Ancora nessun negozio approvato: torna presto!', 'box')) + '</div>';
       return { title: 'Fornitori', icon: 'box', html };
     }
   };
-  IM.IN.shq = (el) => { S.ui.shq = el.value; const pos = el.selectionStart; IM.refresh(); const i = IM.$('[data-in=shq]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
+  IM.IN.shq = (el) => { S.ui.shq = el.value; IM.typing('shq', () => IM.refreshPart('#shq-res')); };
   IM.A.shCat = (el) => { S.ui.shCat = el.dataset.c; IM.sfx('click'); IM.refresh(); };
   IM.IN.shReg = (el) => { S.ui.shReg = el.value; IM.refresh(); };
   IM.A.shops = () => { IM.sfx('pop'); IM.go('shops'); };
@@ -279,7 +279,7 @@
     const a = IM.artist(w.artistId), name = a ? a.name.split(' ')[0] : "l'artista";
     const have = S.game.coins, left = Math.max(0, GIFT_MAX_DAY - giftedToday());
     IM.sfx('pop');
-    IM.modal(`<div class="gift-hero">${IM.art.coin()}${IM.art.coin()}${IM.art.coin()}</div><h3 class="center pirate">Dona dobloni a ${IM.esc(name)}</h3>
+    IM.modal(`<div class="gift-hero">${IM.art.coinSpin()}${IM.art.coinSpin()}${IM.art.coinSpin()}</div><h3 class="center pirate">Dona dobloni a ${IM.esc(name)}</h3>
       <p class="center muted">I dobloni sono i tuoi «mi piace» d'oro: più ne riceve un lavoro, più l'artista sale nella classifica dei più premiati.</p>
       <div class="gift-opts">${[1, 5, 10].map((n) => `<button class="gift-opt" data-a="giftGo" data-id="${w.id}" data-n="${n}" ${n > have || n > left ? 'disabled' : ''}>${IM.art.coin()}<b>${n}</b></button>`).join('')}</div>
       <p class="center small">Nel forziere hai <b>${have}</b> dobloni · oggi puoi donarne ancora <b>${left}</b></p>

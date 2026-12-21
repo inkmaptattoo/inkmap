@@ -29,9 +29,9 @@
   };
   const isUrl = (v) => typeof v === 'string' && /^(data:image\/|https?:\/\/|blob:)/.test(v);
   // faccia del tatuatore: la sua foto o, se non c'è, l'avatar disegnato
-  const face = (a, cls = '') => (isUrl(a.photo) ? `<span class="av lu-ph ${cls}"><img src="${IM.esc(a.photo)}" alt="" loading="lazy"></span>` : h().av(a.seed || IM.hash(a.id || a.name) % 99999, cls));
+  const face = (a, cls = '') => (isUrl(a.photo) ? `<span class="av lu-ph ${cls}"><img src="${IM.esc(a.photo)}" alt="" loading="lazy" decoding="async"></span>` : h().av(a.seed || IM.hash(a.id || a.name) % 99999, cls));
   LU.face = face;
-  const workHTML = (w) => (isUrl(w) ? `<img src="${IM.esc(w)}" alt="Lavoro del tatuatore" loading="lazy">` : w && typeof w === 'object' ? IM.art.tattoo(w) : '');
+  const workHTML = (w) => (isUrl(w) ? `<img src="${IM.esc(w)}" alt="Lavoro del tatuatore" loading="lazy" decoding="async">` : w && typeof w === 'object' ? IM.art.tattoo(w) : '');
 
   /* ---------- dati di prova: tatuatori e stand per le convention della demo ---------- */
   const NOMI = ['Bianca', 'Ettore', 'Nina', 'Ruggero', 'Viola', 'Tancredi', 'Greta', 'Oscar', 'Mirta', 'Leone', 'Ines', 'Dario', 'Ada', 'Brando', 'Zoe', 'Ivo', 'Petra', 'Gaspare', 'Lia', 'Corrado'];

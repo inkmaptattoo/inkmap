@@ -8,7 +8,7 @@
 
   /* ---------- pezzi riutilizzabili ---------- */
   h.tags = (tags, max = 99) => `<div class="tags">${tags.slice(0, max).map((t) => `<button class="tag ${S.ui.filters.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>`;
-  h.av = (seed, cls = '') => `<span class="av ${cls}">${IM.art.avatar(seed)}</span>`;
+  h.av = (seed, cls = '') => `<span class="av ${cls}">${IM.art.avatarImg(seed)}</span>`;
   h.pill = (txt, kind = '') => `<span class="pill ${kind}">${txt}</span>`;
   h.empty = (txt, ico = 'compass', extra = '') => `<div class="empty">${IM.ico(ico, 'big')}<p>${txt}</p>${extra}</div>`;
   h.chatPill = (s) => (s.chatEnabled ? h.pill(IM.ico('chat') + ' Chat attiva', 'green') : h.pill(IM.ico('chat') + ' Chat off', 'grey'));
@@ -37,6 +37,39 @@
       <div class="row-btns gc-btns"><button class="btn primary" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta</button>${IM.cal.futureStops(a).some((st) => st.studioId) ? `<button class="btn" data-a="book" data-aid="${a.id}">${IM.ico('calendar')} Prenota</button>` : ''}</div>
     </div>`;
   };
+  /* ---------- liste lunghe a pezzi ----------
+     Ogni card di studio ha una copertina disegnata (circa 60 forme): costruirle tutte a ogni aggiornamento del
+     pannello rallentava i tocchi. Si mostrano le prime 12 e le altre arrivano mentre si scorre. La lista
+     ricorda quante card mostrava, così un aggiornamento non la accorcia sotto il dito; riparte da 12
+     quando cambiano i filtri o la posizione. */
+  const CHUNK = 12, lists = {};
+  let lazyIO = null;
+  h.lazyList = (key, items, card) => {
+    const sig = JSON.stringify(S.ui.filters) + (S.loc ? '|' + S.loc.lat + ',' + S.loc.lon : '');
+    let L = lists[key];
+    if (!L || L.sig !== sig) L = lists[key] = { n: CHUNK, sig };
+    L.items = items; L.card = card;
+    const n = Math.min(items.length, Math.max(CHUNK, L.n));
+    return `<div class="list">${items.slice(0, n).map(card).join('')}</div>` + (n < items.length ? `<div class="lazy-more" data-lazy="${IM.esc(key)}" aria-hidden="true"></div>` : '');
+  };
+  const lazyGrow = (s, max = CHUNK) => {
+    const L = lists[s.dataset.lazy], list = s.previousElementSibling;
+    if (!L || !list) { s.remove(); return; }
+    const have = list.children.length, next = L.items.slice(have, have + max);
+    list.insertAdjacentHTML('beforeend', next.map(L.card).join(''));
+    L.n = have + next.length;
+    if (L.n >= L.items.length) { if (lazyIO) lazyIO.unobserve(s); s.remove(); }
+    else if (lazyIO) { lazyIO.unobserve(s); lazyIO.observe(s); } // ricontrolla: se è ancora in vista ne aggiunge altre
+  };
+  // chiamata da IM.renderPanel dopo ogni ridisegno del pannello
+  h.lazyWatch = () => {
+    if (lazyIO) { lazyIO.disconnect(); lazyIO = null; }
+    const body = IM.$('#panel-body'), s = body && body.querySelector('.lazy-more');
+    if (!s) return;
+    if (!('IntersectionObserver' in window)) { lazyGrow(s, Infinity); return; }
+    lazyIO = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) lazyGrow(e.target); }), { root: body, rootMargin: '0px 0px 900px 0px' });
+    lazyIO.observe(s);
+  };
   h.regionStamp = (rg, visited, n) => `<button class="reg-chip ${visited ? 'stamped' : ''}" data-a="region" data-id="${rg.id}"><span class="stamp" style="--h:${IM.hash(rg.id) % 360}">${IM.esc(rg.name.split(/[ '-]/)[0].slice(0, 2).toUpperCase())}</span><b>${IM.esc(rg.name)}</b><small>${n} ${n === 1 ? 'studio' : 'studi'}</small></button>`;
 
   /* ---------- ESPLORA ---------- */
@@ -47,7 +80,7 @@
       const active = f.tags.length || f.chat || (f.near && S.loc) || f.q;
       let html = `<div class="hero">
         <div class="hero-top"><div><small>Ahoy, ${IM.esc(name)}!</small><b>${rk.emo} ${rk.n}</b></div>
-        <button class="coin-big" data-a="nav" data-v="log">${IM.art.coin()}<span>${g.coins}</span></button></div>
+        <button class="coin-big" data-a="nav" data-v="log">${IM.art.coinSpin()}<span>${g.coins}</span></button></div>
         <div class="bar"><i style="width:${Math.round(rk.pct * 100)}%"></i></div>
         <small class="muted">${rk.next ? `Ancora <b>${rk.next - g.xp}</b> dobloni per diventare <b>${rk.nextN}</b>` : 'Sei una leggenda dei sette mari!'}</small>
         ${d.chest ? `<button class="btn gold block wobble" data-a="chest">${IM.ico('chest')} Apri il forziere del giorno!</button>` : ''}
@@ -67,7 +100,7 @@
         }
         html += h.sec(S.loc ? 'I più vicini a te' : 'I più amati');
       }
-      html += list.length ? `<div class="list">${list.map(h.studioCard).join('')}</div>`
+      html += list.length ? h.lazyList('explore', list, h.studioCard)
         : h.empty('Nessuno studio con questi filtri. Prova a toglierne qualcuno!', 'search', '<button class="btn" data-a="clearFilters">Azzera filtri</button>');
       html += `<div class="pro-cta"><b>Sei un tatuatore?</b><span>Metti il tuo studio sulla mappa: l'owner approva e appari con il tuo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra il tuo studio</button></div>`;
       return { title: 'Esplora', icon: 'compass', html };
@@ -88,7 +121,7 @@
         <div><h1 class="pirate">${IM.esc(rg.name)}</h1><p class="muted">${all.length} ${all.length === 1 ? 'studio approvato' : 'studi approvati'} · ${IM.guests().filter((a) => (a.tour || []).some((s) => s.region === id && s.end >= IM.today())).length} guest in arrivo</p></div></div>`;
       if (cities.length) html += `<div class="tags">${cities.map((c) => `<button class="tag city" data-a="flyCity" data-c="${IM.esc(c)}">${IM.ico('pin', 'tiny')} ${IM.esc(c)}</button>`).join('')}</div>`;
       if (list.length < all.length) html += `<div class="note">${IM.ico('filter')} ${all.length - list.length} studi nascosti dai filtri. <button class="link" data-a="clearFilters">Mostra tutti</button></div>`;
-      html += list.length ? `<div class="list">${list.map(h.studioCard).join('')}</div>`
+      html += list.length ? h.lazyList('region:' + id, list, h.studioCard)
         : h.empty(`Ancora nessuno studio${all.length ? ' con questi filtri' : ''} in ${IM.esc(rg.name)}. Sei un tatuatore di qui?`, 'flag', '<button class="btn primary" data-a="wizard">Registra il tuo studio</button>');
       return { title: rg.name, icon: 'map', html };
     },
@@ -200,7 +233,7 @@
         <div class="tags">${h.pill(IM.esc(w.tag), 'orange')}${h.pill(IM.timeAgo(w.t))}</div>
         <div class="lb-acts">
           <button class="btn heart-btn ${liked ? 'on' : ''}" data-a="likeWork" data-id="${w.id}">${IM.ico('heart')} <span>${liked ? 'Nel Bottino' : 'Salva'}</span> <b>${IM.fmtNum(w.likes)}</b></button>
-          <button class="btn coin-btn" data-a="giftWork" data-id="${w.id}">${IM.art.coin()} <span>Dona</span> <b>${IM.fmtNum(w.coins || 0)}</b></button>
+          <button class="btn coin-btn" data-a="giftWork" data-id="${w.id}">${IM.art.coinSpin()} <span>Dona</span> <b>${IM.fmtNum(w.coins || 0)}</b></button>
         </div>
         <div class="lb-acts lb-more">
           <button class="btn ghost" data-a="reportWork" data-id="${w.id}">${IM.ico('flag')} Segnala</button>
@@ -344,7 +377,7 @@
       let html = `<div class="rank-card"><span class="rank-emo">${rk.emo}</span><div><small>Il tuo grado</small><h2 class="pirate">${rk.n}</h2>
         <div class="bar"><i style="width:${Math.round(rk.pct * 100)}%"></i></div>
         <small>${rk.next ? `${g.xp}/${rk.next} · prossimo: <b>${rk.nextN}</b>` : 'Grado massimo raggiunto!'}</small></div>
-        <div class="coin-big static">${IM.art.coin()}<span>${g.coins}</span></div></div>`;
+        <div class="coin-big static">${IM.art.coinSpin()}<span>${g.coins}</span></div></div>`;
       html += d.chest ? `<button class="card chest-card" data-a="chest"><span class="chest-mini">${IM.art.chest()}</span><span><b>Il forziere di oggi è pronto!</b><small>Aprilo per dobloni e il tatuaggio del giorno.</small></span></button>`
         : `<div class="card chest-card done"><span class="chest-mini">${IM.art.chest()}</span><span><b>Forziere già aperto oggi</b><small>Torna domani: ce n'è uno nuovo ogni giorno.</small></span></div>`;
       html += `<div class="daily"><div class="${bottlesToday === 3 ? 'ok' : ''}">${IM.ico('sparkle')}<span><b>${bottlesToday}/3</b> bottiglie di oggi</span><small>Galleggiano in mare: toccale!</small></div>
@@ -362,7 +395,7 @@
   IM.A.chest = () => {
     if (!IM.daily().chest) { IM.toast('Il forziere di oggi è già vuoto. Torna domani!', 'chest'); return; }
     IM.sfx('pop');
-    IM.modal(`<button class="chest-stage" data-a="openChest" aria-label="Apri il forziere">${IM.art.chest()}</button><h3>Forziere del giorno</h3><p class="muted" id="chest-hint">Toccalo per aprirlo!</p><div id="chest-out"></div>`, { cls: 'narrow chest-modal' });
+    IM.modal(`<button class="chest-stage" data-a="openChest" aria-label="Apri il forziere"><span class="chest-rays-w">${IM.art.chestRays()}</span>${IM.art.chest(false)}</button><h3>Forziere del giorno</h3><p class="muted" id="chest-hint">Toccalo per aprirlo!</p><div id="chest-out"></div>`, { cls: 'narrow chest-modal' });
   };
   IM.A.openChest = (el) => {
     if (el.classList.contains('opening')) return;
@@ -371,17 +404,23 @@
       el.classList.remove('shake'); el.classList.add('open'); IM.sfx('open');
       const g = S.game; g.chestDay = IM.today(); g.chests++;
       const reward = 20 + Math.floor(Math.random() * 9) * 5;
-      const works = S.data.works.filter((w) => !w.img);
-      const w = works[Math.floor(Math.random() * works.length)];
-      const s = w.studioId ? IM.studio(w.studioId) : null;
+      // il tatuaggio del giorno: prima un disegno, altrimenti una foto vera (online ci sono solo quelle),
+      // e se non c'è ancora nessun lavoro solo i dobloni. Prima, senza disegni, il forziere andava in errore.
+      const drawn = S.data.works.filter((x) => !x.img), pool = drawn.length ? drawn : S.data.works;
+      const w = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+      const s = w && w.studioId ? IM.studio(w.studioId) : null;
       const r = el.getBoundingClientRect();
       IM.confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
       IM.earn(reward, { x: r.left + r.width / 2, y: r.top + r.height / 3 });
-      IM.$('#chest-hint').innerHTML = `<b class="big-plus">+${reward} dobloni!</b>`;
-      IM.$('#chest-out').innerHTML = `<p><b>Tatuaggio del giorno</b></p><div class="chest-prize">${h.workTile(w)}</div>
-        ${s ? `<button class="btn primary block" data-a="chestGo" data-id="${s.id}">${IM.ico('ship')} Salpa verso ${IM.esc(s.name)}</button>` : `<button class="btn primary block" data-a="chestGoArtist" data-id="${w.artistId}">${IM.ico('ship')} Scopri l'artista</button>`}`;
       IM.refreshExtras(); IM.renderNav();
-      const t = IM.top().v; if (t === 'explore' || t === 'log') IM.refresh();
+      { const t = IM.top().v; if (t === 'explore' || t === 'log') IM.refresh(); }
+      // la finestra può essere già stata chiusa mentre il forziere si apriva
+      const hint = IM.$('#chest-hint'), outBox = IM.$('#chest-out');
+      if (!hint || !outBox || !el.isConnected) return;
+      hint.innerHTML = `<b class="big-plus">+${reward} dobloni!</b>`;
+      if (!w) return;
+      outBox.innerHTML = `<p><b>Tatuaggio del giorno</b></p><div class="chest-prize">${h.workTile(w)}</div>
+        ${s ? `<button class="btn primary block" data-a="chestGo" data-id="${s.id}">${IM.ico('ship')} Salpa verso ${IM.esc(s.name)}</button>` : `<button class="btn primary block" data-a="chestGoArtist" data-id="${w.artistId}">${IM.ico('ship')} Scopri l'artista</button>`}`;
     }, 950);
   };
   IM.A.chestGo = (el, ev) => { IM.closeModal(); IM.openStudio(el.dataset.id, ev); };
@@ -409,7 +448,7 @@
   /* ---------- account (registrazione dimostrativa) ---------- */
   IM.openAuth = (reason) => {
     IM.sfx('pop');
-    IM.modal(`<div class="modal-hero">${IM.art.logo()}</div><h3>Sali a bordo!</h3>
+    IM.modal(`<div class="modal-hero"><span class="logo-spin">${IM.art.logo()}</span></div><h3>Sali a bordo!</h3>
       <p class="muted">${IM.esc(reason || 'Con un account puoi chattare con gli studi, mandare richieste e salvare i preferiti.')}</p>
       <form data-form="register" class="form">
         <label class="fld"><span>Come ti chiami?</span><input name="name" required maxlength="40" placeholder="Es. Giulia" autofocus></label>
