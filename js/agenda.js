@@ -16,8 +16,14 @@
     cons: { n: 'Consulenza', d: 'Gratis · 30 min', h: 1, emo: '💬' },
     small: { n: 'Piccolo', d: 'Circa 1 ora', h: 1, emo: '✒️' },
     med: { n: 'Medio', d: '2–3 ore', h: 3, emo: '🎨' },
-    big: { n: 'Seduta lunga', d: '4–5 ore', h: 5, emo: '🐉' }
+    big: { n: 'Seduta lunga', d: '4–5 ore', h: 5, emo: '🐉' },
+    // con un piercer si prenotano queste
+    pierc: { n: 'Piercing', d: 'Circa 30 min', h: 1, emo: '💎', pc: true },
+    jewel: { n: 'Cambio gioiello', d: '15 min', h: 1, emo: '💍', pc: true },
+    check: { n: 'Controllo', d: 'Gratis · 15 min', h: 1, emo: '🩺', pc: true }
   };
+  // i tipi di appuntamento che offre un artista: tatuaggio o piercing
+  C.kindsFor = (a) => Object.entries(C.KINDS).filter(([, v]) => !!v.pc === !!(a && a.kind === 'piercer'));
   const ST = { in_attesa: ['Da confermare', 'orange'], confermato: ['Confermato', 'green'], rifiutato: ['Rifiutato', 'red'], annullato: ['Annullato', 'grey'] };
   const LBL = { past: 'passato', off: 'chiuso', full: 'pieno', few: 'pochi posti', free: 'libero' };
   const pad = (n) => String(n).padStart(2, '0');
@@ -184,7 +190,7 @@
     if (!sid || !IM.studio(sid)) return;
     const arts = C.artistsAt(sid);
     if (!aid || !arts.some((a) => a.id === aid)) {
-      const firstFree = arts.find((a) => !a.guest && C.firstFreeFor(a)) || arts[0];
+      const firstFree = arts.find((a) => !a.guest && a.kind !== 'piercer' && C.firstFreeFor(a)) || arts.find((a) => a.kind !== 'piercer') || arts[0];
       aid = firstFree ? firstFree.id : null;
     }
     if (!aid) { IM.toast('Questo studio non ha ancora artisti prenotabili.', 'info'); return; }
@@ -208,7 +214,10 @@
   const step = (n, t, extra = '') => `<div class="bk-step"><span class="bk-n">${n}</span><b>${t}</b>${extra}</div>`;
   function bkHTML() {
     if (bk.done) return doneHTML(bk.done);
-    const H = h(), s = IM.studio(bk.sid), a = IM.artist(bk.aid), K = C.KINDS[bk.kind], today = IM.today();
+    const H = h(), s = IM.studio(bk.sid), a = IM.artist(bk.aid), today = IM.today();
+    const kinds = C.kindsFor(a);
+    if (!kinds.some(([k]) => k === bk.kind)) bk.kind = kinds.some(([k]) => k === 'small') ? 'small' : kinds[0][0];
+    const K = C.KINDS[bk.kind];
     const arts = C.artistsAt(bk.sid).sort((x, y) => (y.id === bk.guestMode) - (x.id === bk.guestMode));
     let html = `<h3>${IM.ico('calendar')} Prenota</h3>
       <div class="bk-studio"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(s.address)} · ${IM.esc(s.city)}</small></span></div>`;
@@ -218,9 +227,9 @@
     }
     html += step(1, 'Con chi?') + `<div class="bk-arts">${arts.map((x) => {
       const st = x.guest ? C.stopAt(x, bk.sid) : null;
-      return `<button class="bk-art ${x.id === bk.aid ? 'on' : ''}${x.guest ? ' guest' : ''}" data-a="bkArt" data-id="${x.id}">${H.av(x.seed, 'lg')}<b>${IM.esc(x.name.split(' ')[0])}</b><small>${x.guest ? '⛵ ' + (st ? IM.fmtRange(st.start, st.end) : 'guest') : IM.esc(x.alias ? '«' + x.alias + '»' : (x.tags[0] || ''))}</small></button>`;
+      return `<button class="bk-art ${x.id === bk.aid ? 'on' : ''}${x.guest ? ' guest' : ''}" data-a="bkArt" data-id="${x.id}">${H.av(x.seed, 'lg')}<b>${IM.esc(x.name.split(' ')[0])}</b><small>${x.guest ? '⛵ ' + (st ? IM.fmtRange(st.start, st.end) : 'guest') : x.kind === 'piercer' ? '💎 piercer' : IM.esc(x.alias ? '«' + x.alias + '»' : (x.tags[0] || ''))}</small></button>`;
     }).join('')}</div>`;
-    html += step(2, 'Che cosa?') + `<div class="bk-kinds">${Object.entries(C.KINDS).map(([k, v]) => `<button class="bk-kind ${k === bk.kind ? 'on' : ''}" data-a="bkKind" data-k="${k}"><span>${v.emo}</span><b>${v.n}</b><small>${v.d}</small></button>`).join('')}</div>`;
+    html += step(2, 'Che cosa?') + `<div class="bk-kinds">${kinds.map(([k, v]) => `<button class="bk-kind ${k === bk.kind ? 'on' : ''}" data-a="bkKind" data-k="${k}"><span>${v.emo}</span><b>${v.n}</b><small>${v.d}</small></button>`).join('')}</div>`;
     const st = a.guest ? C.stopAt(a, bk.sid) : null;
     html += step(3, 'Quando?', `<small>${a.guest && st ? `⛵ ${IM.esc(a.name.split(' ')[0])} è qui solo ${IM.fmtRange(st.start, st.end)}` : 'Verde = libero · arancione = pochi posti · rosso = pieno'}</small>`);
     html += C.grid({
@@ -377,6 +386,7 @@
       const r = IM.role();
       if (r === 'studio') return { title: 'Agenda dello studio', icon: 'calendar', html: C.pro({ sid: IM.myStudio().id }), wide: true };
       if (r === 'guest') return { title: 'Agenda del tour', icon: 'calendar', html: C.pro({ aid: IM.myArtist().id }), wide: true };
+      if (r === 'piercer' && IM.myPiercer()) { const p = IM.myPiercer(); return { title: 'La mia agenda', icon: 'calendar', html: C.pro({ sid: p.studioId, aid: p.id }), wide: true }; }
       return { title: r === 'admin' ? 'Agenda generale' : 'Agenda', icon: 'calendar', html: clientAgenda() };
     },
     after() {
@@ -447,13 +457,14 @@
     const H = h(), ctx = sid ? 'st' : 'gd', c = cs(ctx), today = IM.today();
     if (!c.sel) c.sel = today;
     const s = sid ? IM.studio(sid) : null, me = aid ? IM.artist(aid) : null;
-    const list = D().bookings.filter((b) => (sid ? b.studioId === sid : b.artistId === aid));
+    // studio: tutto lo studio · guest: il suo tour · piercer (sid + aid): solo i suoi appuntamenti, nei giorni dello studio
+    const list = D().bookings.filter((b) => (aid ? b.artistId === aid : b.studioId === sid));
     const live = list.filter(LIVE);
     const pend = list.filter((b) => b.status === 'in_attesa' && b.date >= today).sort(byDate);
     const week = live.filter((b) => b.status === 'confermato' && b.date >= today && C.diff(today, b.date) < 7);
     let html = `<div class="kpis three"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><small>da confermare</small></div><div><b>${week.length}</b><small>appuntamenti in 7 giorni</small></div><div><b>${week.reduce((t, b) => t + b.dur, 0)}</b><small>ore prenotate</small></div></div>`;
     if (pend.length) html += H.sec('Da confermare', `<small class="muted">${pend.length}</small>`) + pend.map((b) => C.card(b, 'pro')).join('');
-    html += H.sec(sid ? 'Calendario dello studio' : 'Calendario del tour');
+    html += H.sec(sid && aid ? 'Il tuo calendario' : sid ? 'Calendario dello studio' : 'Calendario del tour');
     html += C.grid({
       ctx, ym: c.ym, sel: c.sel, cell: (iso) => {
         const n = live.filter((b) => b.date === iso), p = n.some((b) => b.status === 'in_attesa');
@@ -475,7 +486,7 @@
     // giorno selezionato
     const day = live.filter((b) => b.date === c.sel).sort(byDate);
     html += `<div class="day-box"><div class="day-h"><h4>${cap(C.long(c.sel))}</h4>`;
-    if (sid && c.sel >= today) {
+    if (sid && !aid && c.sel >= today) {
       const regular = s.hours.days.includes(C.wd(c.sel));
       html += regular ? `<label class="switch mini ${C.closed(sid, c.sel) ? '' : 'on'}"><input type="checkbox" data-ch="dayOpen" data-d="${c.sel}" ${C.closed(sid, c.sel) ? '' : 'checked'}><span class="sw"></span><b>${C.closed(sid, c.sel) ? 'Chiuso (ferie)' : 'Aperto'}</b></label>` : H.pill('Chiuso di solito', 'grey');
     }
@@ -484,12 +495,12 @@
     if (sid) {
       const gs = C.guestDay(sid, c.sel);
       if (gs.length) html += `<p class="day-sub">⛵ Ospite: ${gs.map((g) => `<b>${IM.esc(g.name)}</b>`).join(', ')}</p>`;
-      if (c.sel >= today) {
+      if (c.sel >= today && !aid) {
         const w = IM.wk.on(sid, c.sel);
         html += w ? `<div class="wk-day">🔥 <span><b>Walk-in day</b> dalle ${w.from} alle ${w.to}${w.note ? ' · ' + IM.esc(w.note) : ''}</span><button class="btn small" data-a="wkEdit" data-sid="${sid}" data-id="${w.id}">${IM.ico('edit')} Modifica</button></div>`
           : (s.hours.days.includes(C.wd(c.sel)) && !C.closed(sid, c.sel) ? `<button class="btn small wk-add" data-a="wkNew" data-sid="${sid}" data-d="${c.sel}">🔥 Fai un walk-in questo giorno</button>` : '');
       }
-      const free = IM.artistsOf(sid).map((a) => { const b = C.busy(a, c.sel); if (!b) return ''; const n = (b.w.to - b.w.from) - b.set.size; return `<span class="free-h ${n ? '' : 'none'}">${H.av(a.seed)}<b>${IM.esc(a.name.split(' ')[0])}</b><small>${n ? n + (n === 1 ? ' ora libera' : ' ore libere') : 'pieno'}</small></span>`; }).join('');
+      const free = (aid ? [IM.artist(aid)].filter(Boolean) : IM.artistsOf(sid)).map((a) => { const b = C.busy(a, c.sel); if (!b) return ''; const n = (b.w.to - b.w.from) - b.set.size; return `<span class="free-h ${n ? '' : 'none'}">${H.av(a.seed)}<b>${IM.esc(a.name.split(' ')[0])}</b><small>${n ? n + (n === 1 ? ' ora libera' : ' ore libere') : 'pieno'}</small></span>`; }).join('');
       if (free) html += `<div class="free-row">${free}</div>`;
     }
     const dayConv = IM.conv.on(c.sel);
@@ -517,7 +528,7 @@
     const r = IM.role(), today = IM.today(), bs = D().bookings || [];
     if (r === 'client') return bs.filter((b) => b.clientId === IM.userId() && b.unreadClient).length;
     if (r === 'studio') { const sid = (IM.me() || {}).studioId; return bs.filter((b) => b.studioId === sid && b.status === 'in_attesa' && b.date >= today).length; }
-    if (r === 'guest') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && b.status === 'in_attesa' && b.date >= today).length; }
+    if (r === 'guest' || r === 'piercer') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && b.status === 'in_attesa' && b.date >= today).length; }
     return 0;
   };
   C.mine = () => (D().bookings || []).filter((b) => b.clientId === IM.userId()).sort(byDate);

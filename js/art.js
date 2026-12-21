@@ -78,6 +78,7 @@
     sparkle: '<path d="M12 3c.8 4.2 2.8 6.2 7 7-4.2.8-6.2 2.8-7 7-.8-4.2-2.8-6.2-7-7 4.2-.8 6.2-2.8 7-7z"/>',
     radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="16.5" cy="15" r="1.3" fill="currentColor" stroke="none"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    gem: '<path d="M6 4h12l4 6-10 11L2 10z"/><path d="M2 10h20M8 10l4 11 4-11M9 4l3 6 3-6"/>',
     flame: '<path d="M12 3c1 3.5 6 5.5 6 11a6 6 0 01-12 0c0-3 2-4.5 2.5-7 1.5 1.5 2 3 2 4.5C11.5 9 12.5 6 12 3z"/>',
     tent: '<path d="M3 20L12 6l9 14z"/><path d="M12 6V2.5l3.5 1.2L12 5"/><path d="M9.5 20l2.5-5 2.5 5"/>',
     box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/><path d="M7.5 6l9 4"/>',
@@ -325,6 +326,7 @@
     return SKINS[Math.floor(r() * SKINS.length)];
   };
   A.tattoo = (work) => {
+    if (work.style === 'piercing' && A.piercing) return A.piercing(work);
     if (work.img) return `<img src="${work.img}" alt="Tatuaggio caricato" loading="lazy">`;
     const key = work.id + '|' + work.style + '|' + work.motif;
     if (cache.has(key)) return cache.get(key);

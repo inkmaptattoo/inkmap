@@ -36,9 +36,10 @@
   })();
   let recovering = urlAuth.recovery, uiReady = false;
   // nell'app il moderatore usa la Plancia come il Capitano; i poteri in più del proprietario li decide il database
-  const ROLE_OF = (P) => (P.role === 'tattoo' ? 'client' : P.role === 'mod' ? 'admin' : P.role);
-  const ROLE_NAME = { client: 'Cliente', tattoo: 'Tatuatore (senza studio)', studio: 'Titolare di studio', guest: 'Guest artist', shop: 'Negozio di materiale', organizer: 'Organizzatore di convention', mod: 'Moderatore', admin: 'Capitano (proprietario)' };
-  const KINDS = ['tattoo', 'shop', 'organizer']; // tipi di account che si scelgono da soli alla registrazione (oltre a cliente)
+  // il piercer non ancora collegato a uno studio usa l'area cliente, con la sua richiesta in evidenza
+  const ROLE_OF = (P) => (P.role === 'tattoo' ? 'client' : P.role === 'piercer' && !P.artist_id ? 'client' : P.role === 'mod' ? 'admin' : P.role);
+  const ROLE_NAME = { client: 'Cliente', tattoo: 'Tatuatore (senza studio)', studio: 'Titolare di studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio di materiale', organizer: 'Organizzatore di convention', mod: 'Moderatore', admin: 'Capitano (proprietario)' };
+  const KINDS = ['tattoo', 'piercer', 'shop', 'organizer']; // tipi di account che si scelgono da soli alla registrazione (oltre a cliente)
   const kindOf = (k) => (KINDS.includes(k) ? k : 'client');
   C.ROLE_NAME = ROLE_NAME;
   const isStaff = () => !!C.profile && (C.profile.role === 'admin' || C.profile.role === 'mod');
@@ -100,7 +101,7 @@
 
   // stesse regole del database, solo per non provare scritture che verrebbero rifiutate
   const myStudioId = () => (C.profile && C.profile.role === 'studio' ? C.profile.studio_id : null);
-  const myArtistId = () => (C.profile && C.profile.role === 'guest' ? C.profile.artist_id : null);
+  const myArtistId = () => (C.profile && (C.profile.role === 'guest' || C.profile.role === 'piercer') ? C.profile.artist_id : null);
   const mayWrite = (col, r, isNew) => {
     if (!me || !C.profile) return false;
     if (isStaff()) return true;
@@ -170,7 +171,7 @@
     busy.forEach((b) => { if (!have.has(b.id)) bs.push(busyRow(b)); });
   };
 
-  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo' });
+  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id });
   const loadProfile = async () => {
     let { data: P, error } = await sb.from('profiles').select('*').eq('id', me).maybeSingle();
     if (error) throw error;
@@ -217,8 +218,9 @@
       // ruolo assegnato ma studio/artista non più presente: torna tatuatore in attesa
       if (u.role === 'studio' && !D().studios.some((s) => s.id === u.studioId)) { u.role = 'client'; u.pro = true; }
       if (u.role === 'guest' && !D().artists.some((a) => a.id === u.artistId)) { u.role = 'client'; u.pro = true; }
+      if (u.role === 'piercer' && !D().artists.some((a) => a.id === u.artistId && a.status === 'approved')) { u.role = 'client'; u.pierc = true; }
       D().users[me] = u;
-      S.session = { role: u.role, userId: me, name: u.name, pro: u.pro };
+      S.session = { role: u.role, userId: me, name: u.name, pro: u.pro, pierc: u.pierc };
       S.game = Object.assign(IM.defaultGame(), P.game || {});
     } else {
       S.session = { role: 'visitor', userId: null, name: '' };
@@ -444,6 +446,7 @@
     const s = P.studio_id ? IM.studio(P.studio_id) : null, a = P.artist_id ? IM.artist(P.artist_id) : null;
     const what = P.role === 'studio' && s ? `ti ha affidato lo studio <b>${IM.esc(s.name)}</b> (${IM.esc(s.city)})`
       : P.role === 'guest' && a ? `ti ha verificato come guest artist <b>${IM.esc(a.name)}</b>`
+      : P.role === 'piercer' && a ? `ti ha verificato come piercer${a.studioId && IM.studio(a.studioId) ? ` da <b>${IM.esc(IM.studio(a.studioId).name)}</b>` : ''}`
         : P.role === 'admin' ? 'ti ha dato i pieni poteri' : P.role === 'mod' ? 'ti ha nominato <b>Moderatore</b>: dalla Plancia approvi studi e tatuatori' : `ti ha cambiato ruolo: ora sei <b>${ROLE_NAME[P.role]}</b>`;
     IM.sfx('level'); IM.confetti({ n: 120 });
     IM.modal(`<div class="modal-hero emoji bounce">🏴‍☠️</div><h3 class="pirate center">Novità dal Capitano!</h3><p class="center">Il Capitano ${what}.</p>
@@ -490,6 +493,7 @@
       <div class="kind-pick" role="radiogroup" aria-label="Che tipo di account vuoi?">
         <label class="kind"><input type="radio" name="kind" value="client" ${!KINDS.includes(authKind) ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('user')}<b>Cliente</b><small>Cerco tatuatori, prenoto e chatto</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="tattoo" ${authKind === 'tattoo' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('door')}<b>Tatuatore</b><small>Ho uno studio o faccio il guest</small></span></label>
+        <label class="kind"><input type="radio" name="kind" value="piercer" ${authKind === 'piercer' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('gem')}<b>Piercer</b><small>Faccio piercing in uno studio</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="shop" ${authKind === 'shop' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('box')}<b>Negozio</b><small>Vendo materiale per tatuatori</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="organizer" ${authKind === 'organizer' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('tent')}<b>Convention</b><small>Organizzo tattoo convention</small></span></label>
       </div>
@@ -591,6 +595,12 @@
     const P = C.profile; if (!P) return;
     IM.sfx('level'); IM.confetti({ n: 140 });
     const pro = P.role === 'tattoo';
+    if (P.role === 'piercer') {
+      IM.modal(`<div class="modal-hero emoji bounce">💎</div><h3 class="pirate center">Benvenuto a bordo, ${IM.esc(P.name.split(' ')[0])}!</h3>
+        <p class="center">Il tuo account da piercer è pronto. Scegli lo studio in cui lavori: il Capitano ti verifica e ti collega. Da lì hai la tua postazione, con agenda, foto dei piercing e profilo nella scheda dello studio.</p>
+        <button class="btn primary big block" data-a="pcApply">💎 Scegli il mio studio</button><button class="btn block" data-a="closeModal">Più tardi</button>`, { cls: 'narrow' });
+      return;
+    }
     if (P.role === 'shop' || P.role === 'organizer') {
       const shop = P.role === 'shop';
       IM.modal(`<div class="modal-hero emoji bounce">${shop ? '📦' : '🎪'}</div><h3 class="pirate center">Benvenuto a bordo, ${IM.esc(P.name.split(' ')[0])}!</h3>
@@ -608,8 +618,8 @@
     if (!me) return IM.openAuth('', { mode: 'in' });
     IM.sfx('pop');
     const P = C.profile, u = IM.me();
-    const extra = u.role === 'studio' && IM.myStudio() ? `Titolare di <b>${IM.esc(IM.myStudio().name)}</b>` : u.role === 'guest' && IM.myArtist() ? `Guest artist <b>${IM.esc(IM.myArtist().name)}</b>` : u.role === 'shop' && IM.pro.mine() ? `Negozio <b>${IM.esc(IM.pro.mine().name)}</b>` : ROLE_NAME[P.role];
-    const area = { admin: [C.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano', 'Approva studi, negozi e convention, gestisci tutto', 'crown'], studio: ['La mia Bottega', 'Agenda, chat, richieste e impostazioni', 'door'], guest: ['Il mio tour', 'Tappe, agenda e lavori', 'route'], shop: ['Il mio negozio', 'La scheda che vedono i tatuatori', 'box'], organizer: ['Le mie convention', 'Crea e modifica le tue fiere', 'tent'] }[u.role] || ['Il mio profilo', 'Agenda, chat, richieste e impostazioni', 'user'];
+    const extra = u.role === 'studio' && IM.myStudio() ? `Titolare di <b>${IM.esc(IM.myStudio().name)}</b>` : u.role === 'guest' && IM.myArtist() ? `Guest artist <b>${IM.esc(IM.myArtist().name)}</b>` : u.role === 'piercer' && IM.myPiercer() && IM.studio(IM.myPiercer().studioId) ? `Piercer da <b>${IM.esc(IM.studio(IM.myPiercer().studioId).name)}</b>` : u.role === 'shop' && IM.pro.mine() ? `Negozio <b>${IM.esc(IM.pro.mine().name)}</b>` : ROLE_NAME[P.role];
+    const area = { admin: [C.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano', 'Approva studi, negozi e convention, gestisci tutto', 'crown'], studio: ['La mia Bottega', 'Agenda, chat, richieste e impostazioni', 'door'], guest: ['Il mio tour', 'Tappe, agenda e lavori', 'route'], piercer: ['La mia postazione', 'Agenda, foto dei piercing e profilo', 'gem'], shop: ['Il mio negozio', 'La scheda che vedono i tatuatori', 'box'], organizer: ['Le mie convention', 'Crea e modifica le tue fiere', 'tent'] }[u.role] || ['Il mio profilo', 'Agenda, chat, richieste e impostazioni', 'user'];
     IM.modal(`<div class="acct">${IM.h.av(u.seed, 'xl')}<div><h3>${IM.esc(u.name)}</h3><p class="muted">${IM.esc(P.email || '')}</p><p>${extra}</p></div></div>
       <div class="roles"><button class="role-card" data-a="acctMe"><span class="role-ico">${IM.ico(area[2])}</span><span><b>${area[0]}</b><small>${area[1]}</small></span>${IM.ico('chevron')}</button>
       <button class="role-card" data-a="pwChange"><span class="role-ico">${IM.ico('shield')}</span><span><b>Cambia password</b><small>Scegline una nuova per questo account</small></span></button>
@@ -628,21 +638,23 @@
   };
   const crewName = (uid) => { const p = (C.crew || []).find((x) => x.id === uid); return p ? p.name : null; };
   C.ownerName = (s) => (s.ownerId ? crewName(s.ownerId) || 'account' : null);
-  const ROLE_PILL = { client: ['Cliente', 'grey'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], guest: ['Guest', 'blue'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
+  const ROLE_PILL = { client: ['Cliente', 'grey'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], guest: ['Guest', 'blue'], piercer: ['Piercer', 'orange'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
 
   C.crewTab = () => {
     if (!C.crew) { C.loadCrew().then(() => IM.refresh()).catch((e) => IM.toast(errText(e), 'info')); return h.empty('Carico la ciurma…', 'users'); }
     const q = IM.norm(S.ui.cq || '');
     const list = C.crew.filter((p) => !q || IM.norm(p.name + ' ' + (p.email || '')).includes(q));
     const waiting = C.crew.filter((p) => p.role === 'tattoo');
+    const pcWait = C.crew.filter((p) => p.role === 'piercer' && !p.artist_id);
     let html = `<p class="muted small">Qui ci sono tutti gli account. Tocca un tatuatore per affidargli uno studio (per esempio quello di Milano): da quel momento, entrando con il suo account, gestisce agenda, guest, appuntamenti e foto.${C.isOwner() ? ' Puoi anche nominare dei <b>moderatori</b>: approvano studi e tatuatori al posto tuo, ma solo tu puoi nominarli o toglierli.' : ' I ruoli dei moderatori e del Capitano li cambia solo il proprietario.'}</p>`;
     if (waiting.length) html += `<div class="note orange">${IM.ico('door')} <span><b>${waiting.length}</b> ${waiting.length === 1 ? 'tatuatore aspetta' : 'tatuatori aspettano'} uno studio.</span></div>`;
+    if (pcWait.length) html += `<div class="note orange">${IM.ico('gem')} <span><b>${pcWait.length}</b> ${pcWait.length === 1 ? 'piercer aspetta di essere collegato' : 'piercer aspettano di essere collegati'} a uno studio (trovi le loro richieste in <b>Richieste</b>).</span></div>`;
     html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca nome o email…" value="${IM.esc(S.ui.cq || '')}" data-in="cq"></label>`;
     html += list.length ? list.map((p) => {
       const [l, k] = ROLE_PILL[p.role] || ['?', 'grey'];
       const s = p.studio_id ? IM.studio(p.studio_id) : null, a = p.artist_id ? IM.artist(p.artist_id) : null;
       const sh = p.role === 'shop' ? (D().shops || []).find((x) => x.ownerId === p.id) : null;
-      const sub = p.role === 'studio' ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
+      const sub = p.role === 'studio' ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : p.role === 'piercer' ? (a && IM.studio(a.studioId) ? 'Piercer da ' + IM.esc(IM.studio(a.studioId).name) : 'Non ancora collegato a uno studio') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
       return `<button class="card row-card crew-row ${p.role}" data-a="crewEdit" data-id="${p.id}"><span class="post-av">${h.av(p.seed)}</span><span><b>${IM.esc(p.name)}${p.id === me ? ' (tu)' : ''}</b><small>${sub} · dal ${IM.fmtDay(String(p.created_at).slice(0, 10))}</small></span>${h.pill(l, k)}</button>`;
     }).join('') : h.empty('Nessun account trovato.', 'users');
     return html;
@@ -653,6 +665,7 @@
   IM.A.crewEdit = (el) => {
     const p = (C.crew || []).find((x) => x.id === el.dataset.id); if (!p) return;
     const guests = D().artists.filter((a) => a.guest && a.status === 'approved').sort((x, y) => x.name.localeCompare(y.name));
+    const pcs = D().artists.filter((a) => a.kind === 'piercer' && a.status === 'approved').sort((x, y) => x.name.localeCompare(y.name));
     const self = p.id === me, owner = C.isOwner();
     const locked = self || p.role === 'admin' || (!owner && p.role === 'mod');
     const lockMsg = self ? (owner ? 'Questo sei tu: sei il proprietario dell\'app e il tuo ruolo non si cambia da qui.' : 'Questo sei tu: il tuo ruolo lo cambia solo il proprietario.')
@@ -664,6 +677,7 @@
         <label class="fld"><span>Ruolo</span><select name="role" data-ch="crewRole">${roles.map(([k, n]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="fld crew-st" ${p.role === 'studio' ? '' : 'hidden'}><span>Studio affidato</span><select name="studio"><option value="">— scegli lo studio —</option>${studioOptions(p.studio_id)}</select></label>
         <label class="fld crew-gs" ${p.role === 'guest' ? '' : 'hidden'}><span>Profilo guest artist</span><select name="guest"><option value="">— scegli il profilo —</option>${guests.map((a) => `<option value="${a.id}" ${a.id === p.artist_id ? 'selected' : ''}>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</option>`).join('')}</select></label>
+        <label class="fld crew-pc" ${p.role === 'piercer' ? '' : 'hidden'}><span>Profilo piercer</span><select name="piercer"><option value="">— nessuno: aspetta la sua richiesta —</option>${pcs.map((a) => `<option value="${a.id}" ${a.id === p.artist_id ? 'selected' : ''}>${IM.esc(a.name)} · ${IM.esc((IM.studio(a.studioId) || {}).name || '')}${a.userId && a.userId !== p.id ? ' (già collegato)' : ''}</option>`).join('')}</select></label>
         <p class="tiny muted">Il titolare gestisce la Bottega del suo studio. Se lo studio aveva già un titolare, quello torna «Tatuatore».${owner ? ' «Moderatore» approva studi e tatuatori e gestisce la Plancia, ma non nomina altri moderatori: dallo solo a chi ti aiuta davvero.' : ''}</p>
         <p class="form-err" id="auth-err" role="alert"></p>
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva</button></form>`}`, { cls: 'narrow' });
@@ -672,9 +686,10 @@
     const f = el.form;
     f.querySelector('.crew-st').hidden = el.value !== 'studio';
     f.querySelector('.crew-gs').hidden = el.value !== 'guest';
+    f.querySelector('.crew-pc').hidden = el.value !== 'piercer';
   };
   IM.F.crewSave = async (f, ev, form) => {
-    const uid = f.id.value, role = f.role.value, sid = f.studio.value || null, aid = f.guest.value || null;
+    const uid = f.id.value, role = f.role.value, sid = f.studio.value || null, aid = role === 'piercer' ? (f.piercer.value || null) : (f.guest.value || null);
     if (role === 'studio' && !sid) return authErr('Scegli lo studio da affidare.');
     if (role === 'guest' && !aid) return authErr('Scegli il profilo guest artist.');
     authBusy(form, true, 'Salvo…');
@@ -696,18 +711,21 @@
       if (s.ownerId === uid && !(role === 'studio' && s.id === sid)) s.ownerId = null;
       if (role === 'studio' && s.id === sid && s.ownerId && s.ownerId !== uid && uu(s.ownerId)) dropped.push([s.ownerId, { role: 'tattoo', studio_id: null }]);
     }
+    // guest e piercer si collegano a un profilo artista; un piercer può anche restare senza profilo (aspetta la richiesta)
+    const linked = (role === 'guest' || role === 'piercer') && !!aid;
     for (const a of d.artists) {
-      if (a.userId === uid && !(role === 'guest' && a.id === aid)) a.userId = null;
-      if (role === 'guest' && a.id === aid && a.userId && a.userId !== uid && uu(a.userId)) dropped.push([a.userId, { role: 'tattoo', artist_id: null }]);
+      if (a.userId === uid && !(linked && a.id === aid)) a.userId = null;
+      if (linked && a.id === aid && a.userId && a.userId !== uid && uu(a.userId)) dropped.push([a.userId, { role: a.kind === 'piercer' ? 'piercer' : 'tattoo', artist_id: null }]);
     }
     if (role === 'studio') IM.studio(sid).ownerId = uid;
-    if (role === 'guest') IM.artist(aid).userId = uid;
+    if (linked) IM.artist(aid).userId = uid;
     await C.sync();
     for (const [id, patch] of dropped) await setP(id, patch);
-    await setP(uid, { role, studio_id: role === 'studio' ? sid : null, artist_id: role === 'guest' ? aid : null });
+    await setP(uid, { role, studio_id: role === 'studio' ? sid : null, artist_id: linked ? aid : null });
     const who = (C.crew || []).find((x) => x.id === uid);
     d.log.push({ id: IM.uid('l'), t: Date.now(), by: IM.byWho(), text: role === 'studio' ? `Affidato «${IM.studio(sid).name}» a ${who ? who.name : 'un account'}` : `${who ? who.name : 'Un account'} ora è ${ROLE_NAME[role]}` });
     if (!quiet && role === 'mod') IM.notify(uid, '🛡️ Il Capitano ti ha nominato moderatore: trovi la Plancia nel menu in basso.');
+    if (!quiet && role === 'piercer' && linked) IM.notify(uid, `💎 Sei collegato come piercer da «${(IM.studio(IM.artist(aid).studioId) || {}).name || 'uno studio'}»: apri la tua postazione!`);
     if (!quiet && (role === 'studio' || role === 'guest')) IM.notify(uid, role === 'studio' ? `🎉 Il Capitano ti ha affidato «${IM.studio(sid).name}»: apri la tua Bottega!` : '🎉 Il tuo profilo guest è verificato: apri il tuo tour!');
     IM.save();
     await C.sync();

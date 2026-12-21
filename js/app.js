@@ -70,6 +70,8 @@
     if (IM.wk) IM.wk.migrate(S.data);
     // tatuatori e mappa degli stand delle convention di prova (aggiunti dopo)
     if (IM.lineup) IM.lineup.migrate(S.data);
+    // piercer negli studi della demo (aggiunti dopo)
+    if (IM.pc) IM.pc.seed(S.data);
     const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
     IM.initUI();
   };
@@ -99,7 +101,8 @@
   IM.visibleStudios = () => S.data.studios.filter((s) => s.status === 'approved' && !s.suspended);
   IM.studioTags = (s) => {
     const set = new Set(s.tags);
-    IM.artistsOf(s.id).forEach((a) => a.tags.forEach((t) => set.add(t)));
+    // gli stili sono quelli dei tatuatori: le specialità dei piercer hanno il loro filtro «Piercing»
+    IM.artistsOf(s.id).forEach((a) => { if (a.kind !== 'piercer') a.tags.forEach((t) => set.add(t)); });
     return Array.from(set);
   };
   IM.dist = (s) => (S.loc ? IM.haversine(S.loc.lat, S.loc.lon, s.lat, s.lon) : null);
@@ -134,10 +137,10 @@
   // chi firma le azioni della Plancia nel registro
   IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
-  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin' };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin' };
   IM.setRole = (role, opts = {}) => {
     if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
-    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin' };
+    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', piercer: 'u-pierc', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin' };
     if (role === 'visitor') S.session = { role: 'visitor', userId: null };
     else if (opts.userId) S.session = { role, userId: opts.userId };
     else S.session = { role, userId: map[role] };
@@ -225,9 +228,11 @@
     return IM.visibleStudios().filter((s) => {
       if (f.tags.length) { const tg = IM.studioTags(s); if (!f.tags.some((t) => tg.includes(t))) return false; }
       if (f.chat && !s.chatEnabled) return false;
+      if (f.piercing && !(IM.pc && IM.pc.has(s.id))) return false;
       if (f.near && S.loc && f.radius < 9999 && IM.dist(s) > f.radius) return false;
       if (q) {
-        const hay = IM.norm([s.name, s.city, G.regionById(s.region).name, s.tags.join(' '), IM.artistsOf(s.id).map((a) => a.name + ' ' + a.alias).join(' ')].join(' '));
+        const pcs = IM.pc ? IM.pc.of(s.id) : [];
+        const hay = IM.norm([s.name, s.city, G.regionById(s.region).name, s.tags.join(' '), IM.artistsOf(s.id).map((a) => a.name + ' ' + a.alias).join(' '), pcs.length ? 'piercing piercer ' + pcs.map((a) => a.tags.join(' ')).join(' ') : ''].join(' '));
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -425,13 +430,13 @@
       + (d.shops || []).filter((s) => s.status === 'pending').length + (d.conventions || []).filter((c) => c.status === 'pending').length;
     if (role === 'shop' || role === 'organizer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     if (role === 'client' || false) return d.threads.filter((t) => t.clientId === IM.userId() && t.unreadClient).length + d.tickets.filter((t) => t.userId === IM.userId() && t.replies.length && t.unread).length + (IM.cloud && IM.cloud.on ? d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length : 0);
-    if (role === 'guest') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+    if (role === 'guest' || role === 'piercer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     return 0;
   };
   IM.renderNav = () => {
     const role = IM.role();
-    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia' }[role];
-    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', shop: 'box', organizer: 'tent', admin: 'crown' }[role];
+    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', piercer: 'Postazione', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia' }[role];
+    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown' }[role];
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
@@ -445,6 +450,7 @@
       ${IM.wk ? IM.wk.chip() : ''}
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
+      ${IM.pc ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : ''}
       ${IM.canSeeShops && IM.canSeeShops() ? `<button class="chip spec shops-chip" data-a="shops">${IM.ico('box')} Fornitori</button>` : ''}
       ${tags.map((t) => `<button class="chip ${f.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}
     </div>`;

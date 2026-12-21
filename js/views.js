@@ -20,11 +20,11 @@
       <span class="sc-body"><b class="sc-name">${IM.esc(s.name)}</b>
         <span class="sc-meta">${IM.ico('pin')} ${IM.esc(s.city)}${d != null ? ` · <b>${IM.fmtKm(d)}</b>` : ''}</span>
         <span class="sc-tags">${s.tags.filter((t) => !t.includes('_')).slice(0, 3).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span>
-        <span class="sc-foot">${h.chatPill(s)}${IM.isOpen(s) ? h.pill('Aperto', 'orange') : ''}<span class="likes">${IM.ico('heart')} ${IM.fmtNum(s.likes)}</span></span>
+        <span class="sc-foot">${h.chatPill(s)}${IM.isOpen(s) ? h.pill('Aperto', 'orange') : ''}${IM.pc && IM.pc.has(s.id) ? IM.pc.pill() : ''}<span class="likes">${IM.ico('heart')} ${IM.fmtNum(s.likes)}</span></span>
       </span>${s.isNew ? '<span class="ribbon sm">Nuovo</span>' : ''}</button>`;
   };
   h.workTile = (w) => `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}${w.coins ? `<i class="coins-b">${IM.art.coin()}${IM.fmtNum(w.coins)}</i>` : ''}</button>`;
-  h.artistCard = (a) => `<button class="artist-card" data-a="artist" data-id="${a.id}">${h.av(a.seed, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
+  h.artistCard = (a) => `<button class="artist-card${a.kind === 'piercer' ? ' pc' : ''}" data-a="artist" data-id="${a.id}">${a.kind === 'piercer' ? '<span class="pc-badge">💎 Piercer</span>' : ''}${h.av(a.seed, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
   h.route = (a) => (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1)).map((s) => IM.esc(s.city)).join(' → ');
   h.guestCard = (a) => {
     const nx = IM.nextStop(a);
@@ -104,7 +104,7 @@
       const arts = IM.artistsOf(id), works = IM.worksOf(id), posts = IM.postsOf(id), guests = IM.guestsAt(id);
       const saved = S.game.saved.includes(id), d = IM.dist(s), rg = G.regionById(s.region), tab = S.ui.stab;
       let html = `<div class="cover-wrap">${IM.art.cover(s)}
-        <span class="cover-badges">${IM.wk.openNow(s) ? h.pill('🔥 Walk-in aperto', 'red') : IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}${IM.pro.coinsOfStudio(id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfStudio(id)), 'white') : ''}</span>
+        <span class="cover-badges">${IM.wk.openNow(s) ? h.pill('🔥 Walk-in aperto', 'red') : IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}${IM.pc.has(id) ? IM.pc.pill() : ''}${IM.pro.coinsOfStudio(id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfStudio(id)), 'white') : ''}</span>
         ${s.isNew ? '<span class="ribbon">Nuovo!</span>' : ''}${s.suspended ? '<span class="ribbon red">Sospeso</span>' : ''}</div>
       <div class="studio-head">
         <h1 class="pirate">${IM.esc(s.name)}</h1>
@@ -128,7 +128,11 @@
       }
       const T = (k, label, n) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="stab" data-t="${k}">${label}${n != null ? ` <i>${n}</i>` : ''}</button>`;
       html += `<div class="tabs scroll">${T('artisti', 'Artisti', arts.length)}${T('agenda', 'Agenda')}${T('lavori', 'Lavori', works.length)}${T('post', 'Post', posts.length)}${T('info', 'Info')}</div><div class="tab-body">`;
-      if (tab === 'artisti') html += arts.length ? `<div class="grid3">${arts.map(h.artistCard).join('')}</div>` : h.empty('Nessun artista ancora.');
+      if (tab === 'artisti') {
+        const tat = arts.filter((a) => a.kind !== 'piercer'), pcs = arts.filter((a) => a.kind === 'piercer');
+        html += tat.length ? `<div class="grid3">${tat.map(h.artistCard).join('')}</div>` : h.empty('Nessun tatuatore ancora.');
+        if (pcs.length) html += h.sec('💎 Piercer', `<small class="muted">${pcs.length}</small>`) + `<div class="grid3">${pcs.map(h.artistCard).join('')}</div>`;
+      }
       if (tab === 'agenda') html += IM.cal.studioTab(id);
       if (tab === 'lavori') {
         const wf = S.ui.wf;
@@ -236,8 +240,8 @@
       const s = a.studioId ? IM.studio(a.studioId) : null, works = IM.worksOfArtist(id), nx = a.guest ? IM.nextStop(a) : null;
       let html = `<div class="artist-hero">${h.av(a.seed, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
-        <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
-        ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>Resident · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
+        <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
+        ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
         <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>`;
       const canBook = a.guest ? IM.cal.futureStops(a).some((st) => st.studioId) : !!s;
       const ff = canBook && !a.guest ? IM.cal.firstFreeFor(a) : null;
@@ -246,7 +250,7 @@
         html += `<div class="card tour-teaser">${IM.ico('route', 'big')}<div><b>${(a.tour || []).length} tappe in Italia</b><small>${h.route(a)}</small>${nx ? `<small>${IM.stopStatus(nx) === 'now' ? 'Ora a' : 'Prossima tappa:'} <b>${IM.esc(nx.city)}</b> · ${IM.fmtRange(nx.start, nx.end)}</small>` : ''}</div></div>
           <button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta sulla mappa</button>`;
       }
-      html += h.sec('Lavori', `<small class="muted">${works.length}</small>`);
+      html += h.sec(a.kind === 'piercer' ? 'Piercing' : 'Lavori', `<small class="muted">${works.length}</small>`);
       html += works.length ? `<div class="gallery">${works.map(h.workTile).join('')}</div>` : h.empty('Nessun lavoro pubblicato.');
       return { title: a.name, icon: 'user', html };
     }
@@ -438,6 +442,7 @@
       ['client', 'user', 'Cliente · Giulia', 'Chat con gli studi, richieste, Bottino, ticket.'],
       ['studio', 'door', 'Studio · Inchiostro Corsaro', 'Marco gestisce lo studio: chat on/off, foto, artisti, richieste.'],
       ['guest', 'ship', 'Guest artist · Luna Ferri', 'Gestisce le tappe del suo tour.'],
+      ['piercer', 'gem', 'Piercer · Nadia Ferro', 'Lavora da Inchiostro Corsaro: agenda, foto dei piercing e profilo.'],
       ['shop', 'box', 'Negozio · Ago & Ancora', 'Vende materiale: lo vedono solo tatuatori e studi.'],
       ['organizer', 'tent', 'Organizzatore · Bruno Galli', 'Crea convention: il Capitano le approva.'],
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
@@ -449,7 +454,7 @@
     const r = el.dataset.r;
     IM.closeModal(); IM.setRole(r); IM.sfx('pop');
     IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[r]}</b>`, 'flag');
-    if (r === 'studio' || r === 'admin' || r === 'guest' || r === 'shop' || r === 'organizer') IM.root('me');
+    if (r === 'studio' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
   };
 
   /* ---------- schermata iniziale ---------- */
