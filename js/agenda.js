@@ -126,8 +126,10 @@
     return `<div class="cal"><div class="cal-head"><button class="icon-btn sm" data-a="calNav" data-ctx="${ctx}" data-n="-1" ${prev ? '' : 'disabled'} aria-label="Mese precedente">${IM.ico('back')}</button><b>${MESI_L[m - 1]} ${y}</b><button class="icon-btn sm" data-a="calNav" data-ctx="${ctx}" data-n="1" ${next ? '' : 'disabled'} aria-label="Mese successivo">${IM.ico('chevron')}</button></div>
       <div class="cal-wd">${WD.map((w) => `<span>${w}</span>`).join('')}</div><div class="cal-days">${cells}</div></div>`;
   };
-  C.legend = (guest = true) => `<div class="cal-legend"><span><i class="lg free"></i>Libero</span><span><i class="lg few"></i>Pochi posti</span><span><i class="lg full"></i>Pieno</span><span><i class="lg off"></i>Chiuso</span>${guest ? '<span><i class="lg-g">⛵</i>Guest ospite</span>' : ''}</div>`;
-  const availCell = (st, guest) => ({ cls: st, dis: st === 'past' || st === 'off', html: (st === 'few' || st === 'free' || st === 'full' ? '<i class="cal-dot"></i>' : '') + (guest ? '<i class="cal-g">⛵</i>' : ''), lbl: LBL[st] + (guest ? ', guest ospite' : '') });
+  C.legend = (guest = true, wk = false) => `<div class="cal-legend"><span><i class="lg free"></i>Libero</span><span><i class="lg few"></i>Pochi posti</span><span><i class="lg full"></i>Pieno</span><span><i class="lg off"></i>Chiuso</span>${guest ? '<span><i class="lg-g">⛵</i>Guest ospite</span>' : ''}${wk ? '<span><i class="lg-g">🔥</i>Walk-in</span>' : ''}</div>`;
+  // wk: c'è un walk-in quel giorno (le chiamate lo passano solo da oggi in poi, anche se oggi non si prenota più)
+  const availCell = (st, guest, wk) => ({ cls: st + (wk ? ' wkd' : ''), dis: st === 'past' || st === 'off', html: (st === 'few' || st === 'free' || st === 'full' ? '<i class="cal-dot"></i>' : '') + (guest ? '<i class="cal-g">⛵</i>' : '') + (wk ? '<i class="cal-wk">🔥</i>' : ''), lbl: LBL[st] + (guest ? ', guest ospite' : '') + (wk ? ', walk-in senza appuntamento' : '') });
+  const wkOn = (sid, iso) => !!sid && iso >= IM.today() && !!IM.wk.on(sid, iso);
 
   IM.A.calNav = (el) => {
     const ctx = el.dataset.ctx, n = +el.dataset.n;
@@ -223,7 +225,7 @@
     html += step(3, 'Quando?', `<small>${a.guest && st ? `⛵ ${IM.esc(a.name.split(' ')[0])} è qui solo ${IM.fmtRange(st.start, st.end)}` : 'Verde = libero · arancione = pochi posti · rosso = pieno'}</small>`);
     html += C.grid({
       ctx: 'bk', ym: bk.ym, sel: bk.date, min: today.slice(0, 7), max: C.shiftYm(today.slice(0, 7), 3),
-      cell: (iso) => availCell(C.status(a, iso, K.h, bk.sid), !a.guest && C.guestDay(bk.sid, iso).length > 0)
+      cell: (iso) => availCell(C.status(a, iso, K.h, bk.sid), !a.guest && C.guestDay(bk.sid, iso).length > 0, wkOn(bk.sid, iso))
     });
     html += C.legend(!a.guest);
     html += `<div id="bk-times">${timesHTML(a, s, K)}</div>`;
@@ -359,8 +361,10 @@
         const a = k === 'all' ? null : IM.artist(k);
         return `<button class="cf ${f === k ? 'on' : ''}${a && a.guest ? ' guest' : ''}" data-a="calArt" data-id="${k}">${a ? H.av(a.seed) : `<span class="cf-all">${IM.ico('users')}</span>`}<span>${a ? IM.esc(a.name.split(' ')[0]) + (a.guest ? ' ⛵' : '') : 'Tutti'}</span></button>`;
       }).join('')}</div>`;
-    html += C.grid({ ctx: 'sd', ym: c.ym, min: today.slice(0, 7), max: C.shiftYm(today.slice(0, 7), 3), cell: (iso) => availCell(C.studioStatus(sid, iso, f), f === 'all' && C.guestDay(sid, iso).length > 0) });
-    html += C.legend(f === 'all');
+    html += C.grid({ ctx: 'sd', ym: c.ym, min: today.slice(0, 7), max: C.shiftYm(today.slice(0, 7), 3), cell: (iso) => availCell(C.studioStatus(sid, iso, f), f === 'all' && C.guestDay(sid, iso).length > 0, wkOn(sid, iso)) });
+    html += C.legend(f === 'all', IM.wk.upcoming(IM.studio(sid)).length > 0);
+    const wks = IM.wk.upcoming(IM.studio(sid));
+    if (wks.length) html += `<div class="note wk">🔥 <span>Walk-in senza appuntamento: ${wks.slice(0, 4).map((w) => `<b>${IM.esc(IM.wk.when(w))}</b> ${w.from}–${w.to}`).join(' · ')}</span></div>`;
     const gs = IM.guestsAt(sid);
     if (gs.length) html += `<div class="note blue">⛵ <span>${gs.map(({ a, st }) => `<b>${IM.esc(a.name)}</b> è ospite ${IM.fmtRange(st.start, st.end)}`).join(' · ')}</span></div>`;
     return html;
@@ -462,10 +466,12 @@
           else cls += ' off';
         }
         const g = sid && C.guestDay(sid, iso).length;
-        return { cls, html: (n.length ? `<i class="cal-n${p ? ' p' : ''}">${n.length}</i>` : '') + (g ? '<i class="cal-g">⛵</i>' : '') + extra + (IM.conv.on(iso).length ? '<i class="cal-cv">🎪</i>' : '') };
+        const wkd = sid && iso >= today && IM.wk.on(sid, iso);
+        if (wkd) cls += ' wkd';
+        return { cls, html: (n.length ? `<i class="cal-n${p ? ' p' : ''}">${n.length}</i>` : '') + (g ? '<i class="cal-g">⛵</i>' : '') + extra + (IM.conv.on(iso).length ? '<i class="cal-cv">🎪</i>' : '') + (wkd ? '<i class="cal-wk">🔥</i>' : '') };
       }
     });
-    html += `<div class="cal-legend"><span><i class="cal-n s">2</i>Appuntamenti</span><span><i class="cal-n s p">1</i>Da confermare</span>${sid ? '<span><i class="lg-g">⛵</i>Guest ospite</span>' : '<span><i class="lg tour"></i>Giorni di tour</span><span><i class="lg cvme"></i>Tue convention</span>'}<span><i class="lg off"></i>${sid ? 'Chiuso' : 'Fuori tour'}</span><span><i class="lg-g">🎪</i>Convention</span></div>`;
+    html += `<div class="cal-legend"><span><i class="cal-n s">2</i>Appuntamenti</span><span><i class="cal-n s p">1</i>Da confermare</span>${sid ? '<span><i class="lg-g">⛵</i>Guest ospite</span>' : '<span><i class="lg tour"></i>Giorni di tour</span><span><i class="lg cvme"></i>Tue convention</span>'}<span><i class="lg off"></i>${sid ? 'Chiuso' : 'Fuori tour'}</span><span><i class="lg-g">🎪</i>Convention</span>${sid ? '<span><i class="lg-g">🔥</i>Walk-in</span>' : ''}</div>`;
     // giorno selezionato
     const day = live.filter((b) => b.date === c.sel).sort(byDate);
     html += `<div class="day-box"><div class="day-h"><h4>${cap(C.long(c.sel))}</h4>`;
@@ -478,6 +484,11 @@
     if (sid) {
       const gs = C.guestDay(sid, c.sel);
       if (gs.length) html += `<p class="day-sub">⛵ Ospite: ${gs.map((g) => `<b>${IM.esc(g.name)}</b>`).join(', ')}</p>`;
+      if (c.sel >= today) {
+        const w = IM.wk.on(sid, c.sel);
+        html += w ? `<div class="wk-day">🔥 <span><b>Walk-in day</b> dalle ${w.from} alle ${w.to}${w.note ? ' · ' + IM.esc(w.note) : ''}</span><button class="btn small" data-a="wkEdit" data-sid="${sid}" data-id="${w.id}">${IM.ico('edit')} Modifica</button></div>`
+          : (s.hours.days.includes(C.wd(c.sel)) && !C.closed(sid, c.sel) ? `<button class="btn small wk-add" data-a="wkNew" data-sid="${sid}" data-d="${c.sel}">🔥 Fai un walk-in questo giorno</button>` : '');
+      }
       const free = IM.artistsOf(sid).map((a) => { const b = C.busy(a, c.sel); if (!b) return ''; const n = (b.w.to - b.w.from) - b.set.size; return `<span class="free-h ${n ? '' : 'none'}">${H.av(a.seed)}<b>${IM.esc(a.name.split(' ')[0])}</b><small>${n ? n + (n === 1 ? ' ora libera' : ' ore libere') : 'pieno'}</small></span>`; }).join('');
       if (free) html += `<div class="free-row">${free}</div>`;
     }

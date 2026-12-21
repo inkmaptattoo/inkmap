@@ -68,7 +68,7 @@
   /* ---------- carosello "Nei dintorni" ---------- */
   P.card = (s, d, i) => {
     const arts = IM.artistsOf(s.id), g = guestsNow(s.id).length;
-    return `<button class="nb-card" data-a="nbGo" data-id="${s.id}" style="--i:${i}">${P.faces(s, 3)}<span class="nb-t"><b>${IM.esc(s.name)}</b><small>${arts.map((a) => IM.esc(a.name.split(' ')[0])).join(' · ')}</small><small class="nb-m">${IM.ico('pin', 'tiny')} ${IM.fmtKm(d)}${IM.isOpen(s) ? ' · <em>Aperto</em>' : ''}</small></span>${g ? '<span class="nb-g">⛵ Guest</span>' : ''}</button>`;
+    return `<button class="nb-card" data-a="nbGo" data-id="${s.id}" style="--i:${i}">${P.faces(s, 3)}<span class="nb-t"><b>${IM.esc(s.name)}</b><small>${arts.map((a) => IM.esc(a.name.split(' ')[0])).join(' · ')}</small><small class="nb-m">${IM.ico('pin', 'tiny')} ${IM.fmtKm(d)}${IM.isOpen(s) ? ' · <em>Aperto</em>' : ''}</small></span>${g ? '<span class="nb-g">⛵ Guest</span>' : ''}${IM.wk && IM.wk.isLive(s) ? '<span class="nb-wk">🔥 Walk-in oggi</span>' : ''}</button>`;
   };
   P.nearby = (o = {}) => {
     let c, title, sub = '', ico = 'radar', ex = null;

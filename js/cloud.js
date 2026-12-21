@@ -351,7 +351,7 @@
     if (['studios', 'artists', 'conventions', 'works'].includes(col)) kickMap = true;
     clearTimeout(kickT);
     kickT = setTimeout(() => {
-      if (kickMap) { kickMap = false; IM.applyFilters(); if (IM.conv.refreshMap) IM.conv.refreshMap(); }
+      if (kickMap) { kickMap = false; IM.applyFilters(); if (IM.conv.refreshMap) IM.conv.refreshMap(); if (IM.wk) IM.wk.check(); }
       C.softRefresh(); IM.renderNav();
     }, 220);
   };

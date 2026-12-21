@@ -385,17 +385,26 @@
   /* ---------- puntini e cluster ---------- */
   const markerHTML = (s, sel, bub, fresh) => {
     const p = proj.get(s.id);
-    const cls = 'pin mk' + (sel ? ' sel' : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '');
+    // walk-in: oggi il puntino lampeggia con i cerchi rossi e la bandierina; nei prossimi giorni solo la bandierina
+    const wk = IM.wk ? IM.wk.mark(s) : null;
+    const cls = 'pin mk' + (sel ? ' sel' : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '') + (wk ? ' wk-' + wk.state : '');
+    const wkRings = wk && wk.state === 'now' ? `<g class="wk-rings"${sel ? ' transform="translate(0 -26)"' : ''}><circle class="wk-ring" r="12"/><circle class="wk-ring r2" r="12"/><circle class="wk-ring r3" r="12"/></g>` : '';
+    const wkW = wk ? Math.round(wk.label.length * 6.3 + 30) : 0;
+    const wkFlag = wk ? `<g class="wk-flag" transform="translate(${sel ? 15 : 13} ${sel ? -26 : 0})"><rect x="0" y="-9.5" width="${wkW}" height="19" rx="9.5"/><g transform="translate(11 0) scale(.56)">${IM.art.flame()}</g><text x="20" y="3.8">${IM.esc(wk.label)}</text></g>` : '';
     const inner = sel
       ? `<g class="mk-b"><ellipse cx="0" cy="1" rx="8" ry="3" fill="#000" opacity=".25"/><path class="pin-shape" d="M0 0 C-4 -10 -14 -15 -14 -26 A14 14 0 1 1 14 -26 C14 -15 4 -10 0 0Z"/><path d="M-5.5 -31.5 L5.5 -20.5 M5.5 -31.5 L-5.5 -20.5" stroke="${O}" stroke-width="3.4" stroke-linecap="round"/></g>${bub ? `<g transform="translate(0 -44)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl sel-lbl" y="-48">${IM.esc(s.name)}</text>`}`
       : `<g class="mk-b"><circle class="mk-halo" r="14"/><circle class="mk-dot" r="8.5"/><circle cx="-2.8" cy="-2.8" r="2.4" fill="#fff" opacity=".85"/></g>${bub ? `<g transform="translate(0 -13)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl" y="-17">${IM.esc(s.name)}</text>`}`;
-    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${inner}</g></g>`;
+    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${wkRings}${wkFlag}${inner}</g></g>`;
   };
   const clusterHTML = (list) => {
     const x = list.reduce((a, s) => a + proj.get(s.id).x, 0) / list.length;
     const y = list.reduce((a, s) => a + proj.get(s.id).y, 0) / list.length;
     const r = 11 + Math.min(8, Math.log2(list.length) * 2.6);
-    return `<g class="pin cl" data-act="cluster" data-id="${list.map((s) => s.id).join(',')}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="inv"><g class="cl-b"><circle r="${r + 5}" class="cl-ring"/><circle r="${r}" class="cl-dot"/><text class="cl-n" y="5">${list.length}</text></g></g></g>`;
+    // se dentro al gruppo c'è un walk-in di oggi, anche il gruppo lampeggia e porta la fiammella
+    const wk = IM.wk && list.some(IM.wk.isLive);
+    const wkR = wk ? `<g class="wk-rings"><circle class="wk-ring" r="${r}"/><circle class="wk-ring r2" r="${r}"/></g>` : '';
+    const wkB = wk ? `<g class="wk-badge" transform="translate(${(r * 0.78).toFixed(1)} ${(-r * 0.92).toFixed(1)}) scale(.62)"><circle r="14" fill="#fff4dc" stroke="#2b1a10" stroke-width="3"/><g transform="translate(0 1) scale(.78)">${IM.art.flame()}</g></g>` : '';
+    return `<g class="pin cl${wk ? ' wk' : ''}" data-act="cluster" data-id="${list.map((s) => s.id).join(',')}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="inv">${wkR}<g class="cl-b"><circle r="${r + 5}" class="cl-ring"/><circle r="${r}" class="cl-dot"/><text class="cl-n" y="5">${list.length}</text></g>${wkB}</g></g>`;
   };
   function renderMarkers() {
     if (!L.markers) return;

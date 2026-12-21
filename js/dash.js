@@ -262,6 +262,7 @@
       const coins = IM.pro.coinsOfStudio(sid);
       html += `<label class="switch big ${s.chatEnabled ? 'on' : ''}"><input type="checkbox" data-ch="chatToggle" ${s.chatEnabled ? 'checked' : ''}><span class="sw"></span><span><b>${s.chatEnabled ? 'Chat attiva' : 'Chat disattivata'}</b><small>${s.chatEnabled ? 'I clienti possono scriverti in tempo reale, 24 ore su 24.' : 'I clienti vedono "Chat off" e ti mandano solo richieste.'}</small></span></label>`;
       html += `<div class="kpis"><div class="${coins ? 'gold' : ''}"><b>${IM.fmtNum(coins)}</b><small>dobloni ricevuti</small></div><div><b>${IM.fmtNum(s.likes)}</b><small>cuori</small></div><div><b>${newR}</b><small>richieste nuove</small></div><div><b>${unreadT}</b><small>chat da leggere</small></div></div>`;
+      html += IM.wk.manageBlock(s);
       html += `<div class="row-btns"><button class="btn" data-a="studio" data-id="${sid}">${IM.ico('eye')} Vedi la scheda pubblica</button><button class="btn" data-a="shops">${IM.ico('box')} Fornitori</button><button class="btn" data-a="wizard">${IM.ico('plus')} Registra un altro studio</button></div>`;
       html += h.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(coins)} in tutto</small>`) + IM.pro.giftList((g) => g.studioId === sid, 5);
       html += h.sec('Notifiche');

@@ -66,6 +66,8 @@
     // negozi di materiale, organizzatore e dobloni donati (aggiunti dopo)
     if (!S.data.shops) IM.dataDefs.seedShops(S.data);
     if (!S.data.gifts) S.data.gifts = [];
+    // walk-in day di prova (aggiunti dopo; seguono la data di oggi)
+    if (IM.wk) IM.wk.migrate(S.data);
     const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
     IM.initUI();
   };
@@ -438,6 +440,7 @@
     const tags = IM.allTags().slice(0, 16).map(([t]) => t);
     f.tags.forEach((t) => { if (!tags.includes(t)) tags.unshift(t); });
     IM.$('#chips').innerHTML = `<div class="chips-row">
+      ${IM.wk ? IM.wk.chip() : ''}
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
       ${IM.canSeeShops && IM.canSeeShops() ? `<button class="chip spec shops-chip" data-a="shops">${IM.ico('box')} Fornitori</button>` : ''}
@@ -607,6 +610,7 @@
     IM.refreshExtras();
     IM.conv.init();
     IM.rotta.init();
+    IM.wk.init();
     IM.setSheet(IM.isMobile() ? 'peek' : 'half');
     IM.root('explore');
     IM.map.home();

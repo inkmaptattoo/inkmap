@@ -78,6 +78,7 @@
     sparkle: '<path d="M12 3c.8 4.2 2.8 6.2 7 7-4.2.8-6.2 2.8-7 7-.8-4.2-2.8-6.2-7-7 4.2-.8 6.2-2.8 7-7z"/>',
     radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6-6"/><circle cx="16.5" cy="15" r="1.3" fill="currentColor" stroke="none"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    flame: '<path d="M12 3c1 3.5 6 5.5 6 11a6 6 0 01-12 0c0-3 2-4.5 2.5-7 1.5 1.5 2 3 2 4.5C11.5 9 12.5 6 12 3z"/>',
     tent: '<path d="M3 20L12 6l9 14z"/><path d="M12 6V2.5l3.5 1.2L12 5"/><path d="M9.5 20l2.5-5 2.5 5"/>',
     box: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/><path d="M7.5 6l9 4"/>',
     phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 005 5L15 12l5 2v4a2 2 0 01-2 2A16 16 0 013 5a2 2 0 012-2z"/>',
@@ -533,6 +534,11 @@
       `<path d="${scal}" fill="#fff4dc"/>${wedges}<path d="${scal}" fill="none" stroke="${O}" stroke-width="2.4" stroke-linejoin="round"/>` +
       `<circle cy="-19" r="2.3" fill="#ffd34d" stroke="${O}" stroke-width="1.6"/></g>`;
   };
+  // fiammella dei walk-in: arancione con il cuore giallo, si muove come una fiamma vera
+  A.flame = () => `<g class="flame-art"><ellipse cy="13.5" rx="8" ry="2" fill="${O}" opacity=".2"/><g class="fl-flick">` +
+    `<path d="M0 -15 C3 -9 11 -5 10 4 C9.5 10 5 13 0 13 C-5 13 -9.5 10 -10 4 C-10.5 -2 -6 -4 -5 -9 C-2 -6 -1 -4 -1 -2 C1 -6 0.5 -11 0 -15Z" fill="#ff7a1a" stroke="${O}" stroke-width="2.2" stroke-linejoin="round"/>` +
+    `<path d="M0 -2 C2 1 6 3 5.5 7 C5 10.2 3 11.5 0 11.5 C-3 11.5 -5.5 9.6 -5.5 6.8 C-5.5 4 -3 2.6 -2.4 0 C-1.4 1.4 -0.8 2.6 -0.6 4 C0.6 2 0.6 0 0 -2Z" fill="#ffd34d"/>` +
+    `<path d="M-6.5 3 C-6.5 0.5 -5 -1 -4 -2.5" fill="none" stroke="#fff4dc" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></g></g>`;
   A.burst = () => {
     let pts = '';
     for (let i = 0; i < 24; i++) { const a = (i * Math.PI) / 12, r = i % 2 ? 15 : 29; pts += `${f1(Math.cos(a) * r)},${f1(Math.sin(a) * r - 6)} `; }
