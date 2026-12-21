@@ -405,7 +405,7 @@
     const pend = d.requests.filter((r) => r.status === 'pending' || r.status === 'changes');
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
-    let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">Plancia del Capitano</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
+    let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
     html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['conv', 'Convention', IM.conv.live().length]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
@@ -452,7 +452,7 @@
   IM.IN.aq = (el) => { S.ui.aq = el.value; const pos = el.selectionStart; IM.refresh(); const i = IM.$('[data-in=aq]'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } };
   IM.A.admSuspend = (el) => {
     const s = IM.studio(el.dataset.id); s.suspended = !s.suspended;
-    D().log.push({ id: IM.uid('l'), t: now(), text: `${s.suspended ? 'Sospeso' : 'Riattivato'} lo studio «${s.name}»`, by: 'Capitano' });
+    D().log.push({ id: IM.uid('l'), t: now(), text: `${s.suspended ? 'Sospeso' : 'Riattivato'} lo studio «${s.name}»`, by: IM.byWho() });
     IM.save(); IM.applyFilters(); IM.refresh(); IM.toast(`«${IM.esc(s.name)}» ${s.suspended ? 'sospeso: sparisce dalla mappa' : 'riattivato: torna sulla mappa'}.`, s.suspended ? 'x' : 'check');
   };
   IM.A.admEdit = (el) => {
@@ -472,7 +472,7 @@
     const tags = f.tags.value.split(/[\s,]+/).filter(Boolean).map(IM.tagNorm).filter((t) => t.length > 1);
     if (tags.length) s.tags = Array.from(new Set(tags));
     s.chatEnabled = f.chat.checked;
-    D().log.push({ id: IM.uid('l'), t: now(), text: `Modificata la scheda di «${s.name}»`, by: 'Capitano' });
+    D().log.push({ id: IM.uid('l'), t: now(), text: `Modificata la scheda di «${s.name}»`, by: IM.byWho() });
     IM.closeModal(); IM.save(); IM.applyFilters(); IM.refresh(); IM.toast('Scheda aggiornata', 'check');
   };
   const doMerge = (from, to) => {
@@ -482,7 +482,7 @@
     D().artists.forEach((a) => { a.tags = fix(a.tags); });
     D().works.forEach((w) => { if (w.tag === from) w.tag = to; });
     S.ui.filters.tags = fix(S.ui.filters.tags);
-    D().log.push({ id: IM.uid('l'), t: now(), text: `Unito l'hashtag ${from} in ${to}`, by: 'Capitano' });
+    D().log.push({ id: IM.uid('l'), t: now(), text: `Unito l'hashtag ${from} in ${to}`, by: IM.byWho() });
     IM.save(); IM.applyFilters(); IM.refresh(); IM.sfx('pop'); IM.toast(`${IM.esc(from)} unito in <b>${IM.esc(to)}</b>`, 'hash');
   };
   IM.A.mergeTag = (el) => doMerge(el.dataset.from, el.dataset.to);
@@ -490,7 +490,7 @@
   IM.A.repRemove = (el) => {
     const r = D().reports.find((x) => x.id === el.dataset.id);
     D().works = D().works.filter((w) => w.id !== r.workId); r.status = 'removed';
-    D().log.push({ id: IM.uid('l'), t: now(), text: 'Rimossa una foto segnalata: ' + r.reason, by: 'Capitano' });
+    D().log.push({ id: IM.uid('l'), t: now(), text: 'Rimossa una foto segnalata: ' + r.reason, by: IM.byWho() });
     IM.save(); IM.refresh(); IM.renderNav(); IM.toast('Foto rimossa.', 'trash');
   };
   IM.A.repIgnore = (el) => { D().reports.find((x) => x.id === el.dataset.id).status = 'ignored'; IM.save(); IM.refresh(); IM.renderNav(); };
@@ -531,7 +531,7 @@
   IM.F.reqDecide = (f) => {
     const r = D().requests.find((x) => x.id === f.id.value);
     r.status = f.k.value; r.note = f.note.value.trim(); r.decidedAt = now();
-    D().log.push({ id: IM.uid('l'), t: now(), text: `${r.status === 'rejected' ? 'Rifiutato' : 'Richieste modifiche a'} «${r.payload.name}»: ${r.note}`, by: 'Capitano' });
+    D().log.push({ id: IM.uid('l'), t: now(), text: `${r.status === 'rejected' ? 'Rifiutato' : 'Richieste modifiche a'} «${r.payload.name}»: ${r.note}`, by: IM.byWho() });
     IM.notify(r.payload.ownerUserId || r.uid, `«${r.payload.name}»: ${r.status === 'rejected' ? 'richiesta rifiutata' : 'servono modifiche'} — ${r.note}`);
     IM.closeModal(); IM.save(); IM.refresh(); IM.renderNav();
     IM.toast(r.status === 'rejected' ? 'Richiesta rifiutata.' : 'Richiesta di modifiche inviata.', 'check');
@@ -548,7 +548,7 @@
       D().artists.push(a);
       for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
       D().posts.push({ id: IM.uid('p'), studioId: id, text: '🏴‍☠️ Siamo sbarcati su InkMap! Scriveteci per le prime date.', t: now() });
-      D().log.push({ id: IM.uid('l'), t: now(), text: `Approvato lo studio «${s.name}» (${s.city})`, by: 'Capitano' });
+      D().log.push({ id: IM.uid('l'), t: now(), text: `Approvato lo studio «${s.name}» (${s.city})`, by: IM.byWho() });
       IM.notify(who, `🎉 «${s.name}» è stato approvato ed è sulla mappa!`);
       IM.save(); IM.applyFilters(); IM.refresh(); IM.renderNav();
       if ((IM.cloud && IM.cloud.on) && who) IM.cloud.applyCrew(who, 'studio', id, null, true).catch((e) => IM.toast('Studio approvato, ma il titolare non è stato affidato: ' + IM.esc(e.message || e), 'info'));
@@ -565,7 +565,7 @@
       D().artists.push(a);
       IM.notify(who, '🎉 Il tuo profilo guest è verificato: il tuo tour è sulla mappa!');
       for (let i = 0; i < 4; i++) addWork(id, null, IM.pick(Math.random, a.tags), null);
-      D().log.push({ id: IM.uid('l'), t: now(), text: `Verificato il guest artist «${a.name}»`, by: 'Capitano' });
+      D().log.push({ id: IM.uid('l'), t: now(), text: `Verificato il guest artist «${a.name}»`, by: IM.byWho() });
       IM.save(); IM.refresh(); IM.renderNav();
       if ((IM.cloud && IM.cloud.on) && who) IM.cloud.applyCrew(who, 'guest', null, id, true).catch((e) => IM.toast('Guest verificato, ma non collegato al suo account: ' + IM.esc(e.message || e), 'info'));
       IM.toast(`<b>${IM.esc(a.name)}</b> verificato: ecco la sua rotta!`, 'ship', 'gold'); IM.confetti({});

@@ -121,6 +121,8 @@
   IM.myArtist = () => { const u = IM.me(); return IM.role() === 'guest' && u && u.artistId ? IM.artist(u.artistId) || null : null; };
   // chi riceve gli avvisi di uno studio o di un guest artist
   IM.artistUser = (aid) => { const a = IM.artist(aid); if (a && a.userId) return a.userId; const u = Object.values(S.data.users || {}).find((x) => x.artistId === aid); return u ? u.id : null; };
+  // chi firma le azioni della Plancia nel registro
+  IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
   IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', admin: 'Admin' };
   IM.setRole = (role, opts = {}) => {
@@ -393,7 +395,7 @@
     const role = IM.role(); const me = IM.me();
     const seed = me ? me.seed : 5;
     const online = IM.cloud && IM.cloud.on;
-    const top = online ? (role === 'visitor' ? 'Ospite' : IM.ROLE_LABEL[role]) : 'Navighi come';
+    const top = online ? (role === 'visitor' ? 'Ospite' : IM.cloud.isMod && IM.cloud.isMod() ? 'Moderatore' : IM.ROLE_LABEL[role]) : 'Navighi come';
     const label = online ? (role === 'visitor' ? 'Accedi' : IM.esc((me && me.name || '').split(' ')[0])) : IM.ROLE_LABEL[role];
     IM.$('#role-btn').innerHTML = `<span class="role-av">${role === 'visitor' ? IM.ico(online ? 'user' : 'flag') : IM.art.avatar(seed)}</span><span class="role-txt"><small>${top}</small>${label}</span>${IM.ico('down', 'tiny')}`;
     IM.$('#role-btn').setAttribute('aria-label', online ? (role === 'visitor' ? 'Accedi o registrati' : 'Il mio account') : 'Cambia ruolo demo');
