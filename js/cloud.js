@@ -260,6 +260,29 @@
       obj[k] = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
     }
   };
+  // foto dentro la convention: tatuatori della lineup (foto e lavori) e planimetria degli stand.
+  // Se una foto non si carica la tolgo, così nel database non finisce mai un'immagine intera in testo.
+  const upOne = async (v, col, id, k) => {
+    try {
+      const blob = toBlob(v), ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const path = `${me}/${col}-${id}-${k}-${Date.now().toString(36)}.${ext}`;
+      const up = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
+      if (up.error) { console.warn('InkMap: foto non caricata', up.error.message); return null; }
+      return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+    } catch (e) { console.warn('InkMap: foto non caricata', e); return null; }
+  };
+  const isData = (v) => typeof v === 'string' && v.startsWith('data:image/');
+  const uploadDeep = async (r, col) => {
+    if (col !== 'conventions') return;
+    for (const a of (r.lineup || [])) {
+      if (isData(a.photo)) a.photo = await upOne(a.photo, col, r.id, 'lu-' + a.id);
+      if (Array.isArray(a.works)) {
+        for (let i = 0; i < a.works.length; i++) if (isData(a.works[i])) a.works[i] = await upOne(a.works[i], col, r.id, 'lu-' + a.id + '-w' + i);
+        a.works = a.works.filter(Boolean);
+      }
+    }
+    if (r.floor && isData(r.floor.plan)) r.floor.plan = await upOne(r.floor.plan, col, r.id, 'plan');
+  };
   const mergeRemote = async (col, r) => {
     const key = APPEND[col];
     const { data } = await sb.from('docs').select('data').eq('col', col).eq('id', r.id).maybeSingle();
@@ -274,6 +297,7 @@
   const put = async (col, r, isNew) => {
     await uploadIn(r, col, r.id);
     if (r.payload) await uploadIn(r.payload, col, r.id);
+    await uploadDeep(r, col);
     if (APPEND[col] && !isNew) await mergeRemote(col, r);
     const row = rowOf(col, r);
     let res;

@@ -134,14 +134,16 @@
       if (st === 'now') html += `<div class="next-appt cv-now"><span class="na-cd"><b>${dayN(c)}</b><small>di ${totN(c)}</small></span><div class="na-t"><small>Oggi c'è la convention!</small><b>Giorno ${dayN(c)} di ${totN(c)}</b><small>Aperta ${IM.esc(c.hours)} · fino al ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
       else if (st !== 'past') html += `<div class="next-appt in_attesa"><span class="na-cd"><b>${CV.daysTo(c)}</b><small>${CV.daysTo(c) === 1 ? 'giorno' : 'giorni'}</small></span><div class="na-t"><small>Manca poco</small><b>Apre ${when(c)}</b><small>${IM.esc(IM.cal.long(c.start))} – ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
       else html += `<div class="note grey">${IM.ico('clock')} <span>Questa convention si è già svolta (${IM.esc(IM.fmtRange(c.start, c.end))}).</span></div>`;
-      html += `<div class="cv-facts"><div>${IM.ico('calendar')}<span><small>Date</small><b>${IM.esc(IM.fmtRange(c.start, c.end))}</b></span></div><div>${IM.ico('clock')}<span><small>Orari</small><b>${IM.esc(c.hours)}</b></span></div><div>${IM.ico('ticket')}<span><small>Ingresso</small><b>${IM.esc(c.price)}</b></span></div><div>${IM.ico('user')}<span><small>Tatuatori</small><b>${c.artists}+</b></span></div></div>`;
+      html += `<div class="cv-facts"><div>${IM.ico('calendar')}<span><small>Date</small><b>${IM.esc(IM.fmtRange(c.start, c.end))}</b></span></div><div>${IM.ico('clock')}<span><small>Orari</small><b>${IM.esc(c.hours)}</b></span></div><div>${IM.ico('ticket')}<span><small>Ingresso</small><b>${IM.esc(c.price)}</b></span></div><div>${IM.ico('user')}<span><small>Tatuatori</small><b>${Math.max(c.artists || 0, IM.lineup.list(c).length)}${IM.lineup.list(c).length >= (c.artists || 0) ? '' : '+'}</b></span></div></div>`;
       html += `<p class="cv-desc">${IM.esc(c.desc)}</p>`;
       if (c.contests && c.contests.length) html += `<div class="tags cv-contests">${c.contests.map((t) => H.pill('🏆 ' + IM.esc(t), 'orange')).join('')}</div>`;
       const me = IM.role() === 'guest' ? IM.myArtist() : null, joined = me && (c.artistIds || []).includes(me.id);
       if (st !== 'past' && me) html += `<div class="row-btns"><button class="btn ${joined ? 'green' : 'primary'}" data-a="cvJoin" data-id="${c.id}">${IM.ico(joined ? 'check' : 'flag')} ${joined ? 'Ci sei come artista!' : 'Partecipo come artista'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`
         + (joined ? `<div class="note">${IM.ico('calendar')} <span>È nel tuo <b>diario di rotta</b>, in alto a sinistra, insieme alle tappe negli studi.</span></div>` : '');
       else if (st !== 'past') html += `<div class="row-btns"><button class="btn ${going ? 'green' : 'primary'}" data-a="cvGoing" data-id="${c.id}">${IM.ico(going ? 'check' : 'flag')} ${going ? 'Ci vai!' : 'Ci vado!'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`;
-      const arts = (c.artistIds || []).map((x) => IM.artist(x)).filter(Boolean);
+      html += IM.lineup.section(c);
+      const lineupIds = new Set(IM.lineup.list(c).map((a) => a.artistId).filter(Boolean));
+      const arts = (c.artistIds || []).map((x) => IM.artist(x)).filter((a) => a && !lineupIds.has(a.id));
       if (arts.length) html += H.sec('Chi c\'è da InkMap', `<small class="muted">${arts.length} artisti</small>`) + `<div class="grid3">${arts.map(H.artistCard).join('')}</div>`;
       const city = IM.visibleStudios().filter((s) => s.city === c.city);
       html += H.sec(`Studi a ${IM.esc(c.city)}`, city.length ? `<button class="link" data-a="cvNearby" data-id="${c.id}">Sulla mappa</button>` : '');

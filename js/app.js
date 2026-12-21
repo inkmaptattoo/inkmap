@@ -68,6 +68,8 @@
     if (!S.data.gifts) S.data.gifts = [];
     // walk-in day di prova (aggiunti dopo; seguono la data di oggi)
     if (IM.wk) IM.wk.migrate(S.data);
+    // tatuatori e mappa degli stand delle convention di prova (aggiunti dopo)
+    if (IM.lineup) IM.lineup.migrate(S.data);
     const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
     IM.initUI();
   };
