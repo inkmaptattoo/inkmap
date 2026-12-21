@@ -23,7 +23,7 @@
         <span class="sc-foot">${h.chatPill(s)}${IM.isOpen(s) ? h.pill('Aperto', 'orange') : ''}<span class="likes">${IM.ico('heart')} ${IM.fmtNum(s.likes)}</span></span>
       </span>${s.isNew ? '<span class="ribbon sm">Nuovo</span>' : ''}</button>`;
   };
-  h.workTile = (w) => `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}</button>`;
+  h.workTile = (w) => `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}${w.coins ? `<i class="coins-b">${IM.art.coin()}${IM.fmtNum(w.coins)}</i>` : ''}</button>`;
   h.artistCard = (a) => `<button class="artist-card" data-a="artist" data-id="${a.id}">${h.av(a.seed, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
   h.route = (a) => (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1)).map((s) => IM.esc(s.city)).join(' → ');
   h.guestCard = (a) => {
@@ -104,7 +104,7 @@
       const arts = IM.artistsOf(id), works = IM.worksOf(id), posts = IM.postsOf(id), guests = IM.guestsAt(id);
       const saved = S.game.saved.includes(id), d = IM.dist(s), rg = G.regionById(s.region), tab = S.ui.stab;
       let html = `<div class="cover-wrap">${IM.art.cover(s)}
-        <span class="cover-badges">${IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}</span>
+        <span class="cover-badges">${IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}${IM.pro.coinsOfStudio(id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfStudio(id)), 'white') : ''}</span>
         ${s.isNew ? '<span class="ribbon">Nuovo!</span>' : ''}${s.suspended ? '<span class="ribbon red">Sospeso</span>' : ''}</div>
       <div class="studio-head">
         <h1 class="pirate">${IM.esc(s.name)}</h1>
@@ -195,6 +195,9 @@
         <div class="tags">${h.pill(IM.esc(w.tag), 'orange')}${h.pill(IM.timeAgo(w.t))}</div>
         <div class="lb-acts">
           <button class="btn heart-btn ${liked ? 'on' : ''}" data-a="likeWork" data-id="${w.id}">${IM.ico('heart')} <span>${liked ? 'Nel Bottino' : 'Salva'}</span> <b>${IM.fmtNum(w.likes)}</b></button>
+          <button class="btn coin-btn" data-a="giftWork" data-id="${w.id}">${IM.art.coin()} <span>Dona</span> <b>${IM.fmtNum(w.coins || 0)}</b></button>
+        </div>
+        <div class="lb-acts lb-more">
           <button class="btn ghost" data-a="reportWork" data-id="${w.id}">${IM.ico('flag')} Segnala</button>
         </div>
       </div></div>`, { cls: 'lightbox' });
@@ -232,7 +235,7 @@
       const s = a.studioId ? IM.studio(a.studioId) : null, works = IM.worksOfArtist(id), nx = a.guest ? IM.nextStop(a) : null;
       let html = `<div class="artist-hero">${h.av(a.seed, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
-        <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${h.pill(a.years + ' anni di esperienza')}</div>
+        <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>Resident · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
         <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>`;
       const canBook = a.guest ? IM.cal.futureStops(a).some((st) => st.studioId) : !!s;
@@ -322,6 +325,8 @@
       html += studios.length ? `<div class="list">${studios.map(h.studioCard).join('')}</div>` : h.empty('Tocca il cuore nella scheda di uno studio per salvarlo qui.', 'heart');
       html += h.sec('Tatuaggi salvati');
       html += works.length ? `<div class="gallery">${works.map(h.workTile).join('')}</div>` : h.empty('Apri un tatuaggio e premi «Salva»: lo ritrovi qui.', 'image');
+      html += `<div class="note gold-note">${IM.art.coin()} <span>Ti piace un lavoro? Aprilo e premi <b>Dona</b>: regali i tuoi dobloni al tatuatore${g.gifted ? `. Finora ne hai donati <b>${g.gifted}</b>` : ''}.</span></div>`;
+      html += IM.pro.leaderboard();
       return { title: 'Il tuo bottino', icon: 'chest', html };
     }
   };
@@ -432,6 +437,8 @@
       ['client', 'user', 'Cliente · Giulia', 'Chat con gli studi, richieste, Bottino, ticket.'],
       ['studio', 'door', 'Studio · Inchiostro Corsaro', 'Marco gestisce lo studio: chat on/off, foto, artisti, richieste.'],
       ['guest', 'ship', 'Guest artist · Luna Ferri', 'Gestisce le tappe del suo tour.'],
+      ['shop', 'box', 'Negozio · Ago & Ancora', 'Vende materiale: lo vedono solo tatuatori e studi.'],
+      ['organizer', 'tent', 'Organizzatore · Bruno Galli', 'Crea convention: il Capitano le approva.'],
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
     ];
     IM.modal(`<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
@@ -441,7 +448,7 @@
     const r = el.dataset.r;
     IM.closeModal(); IM.setRole(r); IM.sfx('pop');
     IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[r]}</b>`, 'flag');
-    if (r === 'studio' || r === 'admin' || r === 'guest') IM.root('me');
+    if (r === 'studio' || r === 'admin' || r === 'guest' || r === 'shop' || r === 'organizer') IM.root('me');
   };
 
   /* ---------- schermata iniziale ---------- */

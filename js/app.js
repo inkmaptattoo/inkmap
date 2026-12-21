@@ -27,7 +27,8 @@
     { id: 'lupo', n: 'Lupo di mare', d: 'Apri 15 studi diversi', emo: '🐺', v: (g) => g.studios.length, max: 15 },
     { id: 'agenda', n: 'Appuntamento col destino', d: 'Prenota il tuo primo appuntamento', emo: '📅', v: (g) => g.bookings || 0, max: 1 },
     { id: 'fiera', n: 'Fiera dell\'inchiostro', d: 'Segna una tattoo convention a cui andrai', emo: '🎪', v: (g) => (g.convs || []).length, max: 1 },
-    { id: 'giro', n: "Giro d'Italia", d: 'Visita tutte le 20 regioni', emo: '🇮🇹', v: (g) => g.regions.length, max: 20 }
+    { id: 'giro', n: "Giro d'Italia", d: 'Visita tutte le 20 regioni', emo: '🇮🇹', v: (g) => g.regions.length, max: 20 },
+    { id: 'mecenate', n: 'Mecenate', d: 'Dona 10 dobloni ai lavori dei tatuatori', emo: '🪙', v: (g) => g.gifted || 0, max: 10 }
   ];
   IM.FACTS = [
     'Ötzi, la mummia del Similaun trovata nel 1991 sulle Alpi tra Alto Adige e Austria, ha 61 tatuaggi: tra i più antichi mai scoperti.',
@@ -43,7 +44,8 @@
   const defaultGame = IM.defaultGame = () => ({
     coins: 0, xp: 0, regions: [], studios: [], artists: [], likes: [], saved: [], tours: [], tags: [],
     bottles: 0, bottleIds: [], treasures: 0, treasureDay: null, ach: [], chestDay: null, chests: 0,
-    chats: 0, tickets: 0, reqs: 0, bookings: 0, convs: [], convSeen: [], onboarded: false, sound: true
+    chats: 0, tickets: 0, reqs: 0, bookings: 0, convs: [], convSeen: [], onboarded: false, sound: true,
+    gifted: 0, giftDay: null, giftToday: 0
   });
 
   /* ---------- persistenza ---------- */
@@ -61,6 +63,10 @@
     if (!cvs || (!cvs.some((c) => c.custom) && !cvs.some((c) => c.start <= t0 && c.end >= t0))) IM.dataDefs.seedConventions(S.data);
     // il guest demo partecipa a due convention (aggiunto dopo: lo collego anche ai dati già salvati)
     if (!S.data.rtLinked) IM.dataDefs.linkGuestConvs(S.data);
+    // negozi di materiale, organizzatore e dobloni donati (aggiunti dopo)
+    if (!S.data.shops) IM.dataDefs.seedShops(S.data);
+    if (!S.data.gifts) S.data.gifts = [];
+    const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
     IM.initUI();
   };
   IM.initUI = () => {
@@ -124,10 +130,10 @@
   // chi firma le azioni della Plancia nel registro
   IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
-  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', admin: 'Admin' };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin' };
   IM.setRole = (role, opts = {}) => {
     if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
-    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', admin: 'u-admin' };
+    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin' };
     if (role === 'visitor') S.session = { role: 'visitor', userId: null };
     else if (opts.userId) S.session = { role, userId: opts.userId };
     else S.session = { role, userId: map[role] };
@@ -182,6 +188,7 @@
       }, 400);
     });
   }
+  IM.checkAch = checkAch;
   IM.track = (kind, id, ev) => {
     const g = S.game;
     if (kind === 'studio' && !g.studios.includes(id)) { g.studios.push(id); IM.earn(5, ev); }
@@ -401,6 +408,7 @@
     IM.$('#role-btn').setAttribute('aria-label', online ? (role === 'visitor' ? 'Accedi o registrati' : 'Il mio account') : 'Cambia ruolo demo');
     IM.renderCoins();
     IM.renderNav();
+    if (IM.$('#chips')) IM.renderChips(); // il bottone «Fornitori» dipende dal ruolo
     IM.$('#sound-btn').innerHTML = IM.ico(IM.soundOn ? 'sound' : 'mute');
   };
   IM.badges = () => {
@@ -409,15 +417,17 @@
       const sid = (IM.me() || {}).studioId;
       return d.threads.filter((t) => t.studioId === sid && t.unreadStudio).length + d.clientReqs.filter((r) => r.studioId === sid && r.status === 'nuova').length + d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     }
-    if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length;
+    if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length
+      + (d.shops || []).filter((s) => s.status === 'pending').length + (d.conventions || []).filter((c) => c.status === 'pending').length;
+    if (role === 'shop' || role === 'organizer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     if (role === 'client' || false) return d.threads.filter((t) => t.clientId === IM.userId() && t.unreadClient).length + d.tickets.filter((t) => t.userId === IM.userId() && t.replies.length && t.unread).length + (IM.cloud && IM.cloud.on ? d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length : 0);
     if (role === 'guest') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     return 0;
   };
   IM.renderNav = () => {
     const role = IM.role();
-    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', admin: 'Plancia' }[role];
-    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', admin: 'crown' }[role];
+    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia' }[role];
+    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', shop: 'box', organizer: 'tent', admin: 'crown' }[role];
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
@@ -430,6 +440,7 @@
     IM.$('#chips').innerHTML = `<div class="chips-row">
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
+      ${IM.canSeeShops && IM.canSeeShops() ? `<button class="chip spec shops-chip" data-a="shops">${IM.ico('box')} Fornitori</button>` : ''}
       ${tags.map((t) => `<button class="chip ${f.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}
     </div>`;
   };

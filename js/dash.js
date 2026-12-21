@@ -165,6 +165,8 @@
       if (r === 'client') return clientMe();
       if (r === 'studio') return studioDash();
       if (r === 'guest') return guestDash();
+      if (r === 'shop') return IM.pro.shopDash();
+      if (r === 'organizer') return IM.pro.orgDash();
       return adminDash();
     },
     after() {
@@ -178,6 +180,7 @@
       ${IM.role() !== 'visitor' ? `<button class="btn block" data-a="logout">${IM.ico('logout')} Esci</button>` : ''}
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block ghost danger" data-a="resetAsk">${IM.ico('replay')} Ricomincia la demo da zero</button>`}
     </div>`;
+  IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
   IM.A.logout = () => { IM.setRole('visitor'); IM.toast('Sei uscito. A presto!', 'logout'); };
   IM.A.resetAsk = () => IM.modal(`<h3>Ricominciare da zero?</h3><p class="muted">Cancella da questo browser studi approvati, chat, ticket, dobloni e timbri della demo. Non si può annullare.</p><div class="row-btns"><button class="btn" data-a="closeModal">Annulla</button><button class="btn primary danger" data-a="resetGo">${IM.ico('trash')} Sì, ricomincia</button></div>`, { cls: 'narrow' });
@@ -191,17 +194,29 @@
       <div class="pro-grid">
         <button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Mandi la richiesta, l'owner la approva e compari sulla mappa.</small></button>
         <button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Diventa guest verificato</b><small>Pubblica le tappe del tuo tour con le rotte tratteggiate.</small></button>
+      </div>
+      ${h.sec('Hai un negozio o organizzi convention?')}
+      <div class="pro-grid">
+        <button class="card pro" data-a="joinAs" data-k="shop">${IM.ico('box', 'big')}<b>Negozio di materiale</b><small>Fatti trovare da tatuatori e studi (i clienti non ti vedono).</small></button>
+        <button class="card pro" data-a="joinAs" data-k="organizer">${IM.ico('tent', 'big')}<b>Organizzo convention</b><small>Metti la tua fiera sulla mappa: la città lampeggerà.</small></button>
       </div>${settings()}`;
     return { title: 'Accedi', icon: 'user', html };
   }
 
+  IM.A.joinAs = (el) => {
+    const k = el.dataset.k;
+    if (IM.cloud && IM.cloud.on) return IM.openAuth('', { kind: k });
+    IM.setRole(k); IM.root('me'); IM.sfx('pop');
+    IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[k]}</b> (demo)`, k === 'shop' ? 'box' : 'tent');
+  };
   // tatuatore registrato che non ha ancora uno studio: richieste e stato
   function proPending(uid) {
     const mine = D().requests.filter((r) => r.uid === uid || (r.payload && r.payload.ownerUserId === uid));
     if (!S.session.pro && !mine.length) return '';
     let html = '';
     if (S.session.pro) html += `<div class="note orange">${IM.ico('door')} <span><b>Account da tatuatore.</b> Registra il tuo studio o il tuo profilo guest: quando il Capitano lo approva ti affida la tua Bottega, dove gestisci agenda, guest, appuntamenti e foto.</span></div>
-      <div class="pro-grid"><button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Il Capitano lo approva e compare sulla mappa.</small></button><button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Sono un guest artist</b><small>Pubblica le tappe del tuo tour.</small></button></div>`;
+      <div class="pro-grid"><button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Il Capitano lo approva e compare sulla mappa.</small></button><button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Sono un guest artist</b><small>Pubblica le tappe del tuo tour.</small></button></div>
+      <button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale (solo per tatuatori)</button>`;
     if (mine.length) html += h.sec('Le mie richieste al Capitano') + mine.map((r) => { const [l, k] = RQ_STATUS[r.status] || ['?', 'grey']; return `<div class="card row-card plain">${IM.ico(r.kind === 'studio' ? 'door' : 'ship')}<span><b>${IM.esc(r.payload.name)}</b><small>${r.kind === 'studio' ? IM.esc(r.payload.city) : 'Guest artist'} · inviata ${IM.timeAgo(r.t)}${r.note ? ' · ' + IM.esc(r.note) : ''}</small></span>${h.pill(l, k)}</div>`; }).join('');
     return html;
   }
@@ -244,10 +259,11 @@
     html += tabs([['home', 'Panoramica'], ['agenda', 'Agenda', IM.cal.badge()], ['msg', 'Messaggi', unreadT], ['req', 'Richieste', newR], ['pub', 'Pubblica'], ['art', 'Artisti'], ['card', 'Scheda'], ['tk', 'Ticket']], tab);
     if (tab === 'agenda') html += IM.cal.pro({ sid });
     if (tab === 'home') {
-      const views = Math.round(s.likes * 3.4 + 120);
+      const coins = IM.pro.coinsOfStudio(sid);
       html += `<label class="switch big ${s.chatEnabled ? 'on' : ''}"><input type="checkbox" data-ch="chatToggle" ${s.chatEnabled ? 'checked' : ''}><span class="sw"></span><span><b>${s.chatEnabled ? 'Chat attiva' : 'Chat disattivata'}</b><small>${s.chatEnabled ? 'I clienti possono scriverti in tempo reale, 24 ore su 24.' : 'I clienti vedono "Chat off" e ti mandano solo richieste.'}</small></span></label>`;
-      html += `<div class="kpis"><div><b>${IM.fmtNum(views)}</b><small>visite (30 gg)</small></div><div><b>${IM.fmtNum(s.likes)}</b><small>cuori</small></div><div><b>${newR}</b><small>richieste nuove</small></div><div><b>${unreadT}</b><small>chat da leggere</small></div></div>`;
-      html += `<div class="row-btns"><button class="btn" data-a="studio" data-id="${sid}">${IM.ico('eye')} Vedi la scheda pubblica</button><button class="btn" data-a="wizard">${IM.ico('plus')} Registra un altro studio</button></div>`;
+      html += `<div class="kpis"><div class="${coins ? 'gold' : ''}"><b>${IM.fmtNum(coins)}</b><small>dobloni ricevuti</small></div><div><b>${IM.fmtNum(s.likes)}</b><small>cuori</small></div><div><b>${newR}</b><small>richieste nuove</small></div><div><b>${unreadT}</b><small>chat da leggere</small></div></div>`;
+      html += `<div class="row-btns"><button class="btn" data-a="studio" data-id="${sid}">${IM.ico('eye')} Vedi la scheda pubblica</button><button class="btn" data-a="shops">${IM.ico('box')} Fornitori</button><button class="btn" data-a="wizard">${IM.ico('plus')} Registra un altro studio</button></div>`;
+      html += h.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(coins)} in tutto</small>`) + IM.pro.giftList((g) => g.studioId === sid, 5);
       html += h.sec('Notifiche');
       html += notifs.length ? notifs.map((n) => `<div class="notif ${n.read ? '' : 'unread'}">${IM.ico('bell')}<span>${IM.esc(n.text)}<small>${IM.timeAgo(n.t)}</small></span></div>`).join('') : h.empty('Nessuna notifica.', 'bell');
       notifs.forEach((n) => { n.read = true; });
@@ -358,11 +374,12 @@
     const stops = (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1));
     const notifs = D().notifs.filter((n) => n.userId === IM.userId());
     const tks = D().tickets.filter((t) => t.userId === IM.userId());
-    let html = `<div class="dash-head">${h.av(a.seed, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue')} ${a.tags.join(' ')}</p></div></div>`;
+    const gCoins = IM.pro.coinsOfArtist(a.id);
+    let html = `<div class="dash-head">${h.av(a.seed, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue')} ${gCoins ? h.pill('🪙 ' + IM.fmtNum(gCoins) + ' dobloni', 'orange') : ''} ${a.tags.join(' ')}</p></div></div>`;
     html += tabs([['tour', 'Il mio tour'], ['agenda', 'Agenda', IM.cal.badge()], ['pub', 'Pubblica'], ['tk', 'Ticket'], ['set', 'Altro']], tab);
     if (tab === 'agenda') html += IM.cal.pro({ aid: a.id });
     if (tab === 'tour') {
-      html += `<button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Guarda la mia rotta sulla mappa</button>`;
+      html += `<button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Guarda la mia rotta sulla mappa</button><button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale</button>`;
       html += `<div class="timeline">${stops.map((st, i) => { const s = st.studioId ? IM.studio(st.studioId) : null; const stt = IM.stopStatus(st); return `<div class="stop ${stt}"><span class="stop-n">${i + 1}</span><span class="stop-b"><b>${IM.esc(st.city)}</b><small>${s ? IM.esc(s.name) : 'Studio da confermare'} · ${IM.fmtRange(st.start, st.end)}</small></span><button class="icon-btn" data-a="delStop" data-id="${st.id}" aria-label="Elimina tappa">${IM.ico('trash')}</button></div>`; }).join('')}</div>`;
       const cities = G.CITIES.slice().sort((x, y) => x.name.localeCompare(y.name));
       html += `<form data-form="addStop" class="form card pad"><b>${IM.ico('plus')} Aggiungi una tappa</b>
@@ -374,6 +391,7 @@
     if (tab === 'pub') html += publishForms(null, [a]);
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket.', 'bug'));
     if (tab === 'set') {
+      html += h.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(gCoins)} in tutto</small>`) + IM.pro.giftList((g) => g.artistId === a.id, 5);
       html += h.sec('Notifiche') + (notifs.length ? notifs.map((n) => `<div class="notif ${n.read ? '' : 'unread'}">${IM.ico('bell')}<span>${IM.esc(n.text)}<small>${IM.timeAgo(n.t)}</small></span></div>`).join('') : h.empty('Nessuna notifica.', 'bell'));
       notifs.forEach((n) => { n.read = true; }); IM.save(); setTimeout(IM.renderNav, 0);
       html += settings();
@@ -406,12 +424,14 @@
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
     let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['conv', 'Convention', IM.conv.live().length]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
+    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
     if (tab === 'home') {
       const vis = IM.visibleStudios();
       html += `<div class="kpis"><div><b>${vis.length}</b><small>studi sulla mappa</small></div><div class="${pend.length ? 'hot' : ''}"><b>${d.requests.filter((r) => r.status === 'pending').length}</b><small>richieste in attesa</small></div><div><b>${IM.guests().length}</b><small>guest verificati</small></div><div class="${openTk.length ? 'hot' : ''}"><b>${openTk.length}</b><small>ticket aperti</small></div></div>`;
+      const pShops = IM.pro.pendingShops(), pConvs = IM.conv.pending().length;
+      if (pShops || pConvs) html += `<div class="note orange">${IM.ico('bell')} <span>Da controllare: ${pShops ? `<button class="link" data-a="mtab" data-t="shops">${pShops} ${pShops === 1 ? 'negozio' : 'negozi'}</button>` : ''}${pShops && pConvs ? ' e ' : ''}${pConvs ? `<button class="link" data-a="mtab" data-t="conv">${pConvs} ${pConvs === 1 ? 'convention' : 'convention'}</button>` : ''} in attesa di approvazione.</span></div>`;
       const counts = G.REGIONS.map((rg) => [rg, vis.filter((s) => s.region === rg.id).length]).sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...counts.map((c) => c[1]));
       html += h.sec('Studi per regione') + `<div class="bars">${counts.map(([rg, n]) => `<button class="bar-row" data-a="region" data-id="${rg.id}"><span>${IM.esc(rg.name)}</span><span class="bar-track"><i style="width:${n / max * 100}%"></i></span><b>${n}</b></button>`).join('')}</div>`;
@@ -444,6 +464,7 @@
       html += `<div class="tags">${tags.map(([t, n]) => h.pill(`${IM.esc(t)} <b>${n}</b>`, t.includes('_') ? 'orange' : '')).join('')}</div>`;
     }
     if (tab === 'conv') html += IM.conv.adminTab();
+    if (tab === 'shops') html += IM.pro.adminTab();
     if (tab === 'rep') {
       html += d.reports.length ? d.reports.map((r) => { const w = IM.work(r.workId); return `<div class="card rep ${r.status}">${w ? `<span class="rep-img">${h.workTile(w)}</span>` : '<span class="rep-img gone">Rimossa</span>'}<div><b>${IM.esc(r.reason)}</b><small class="muted">${IM.esc(r.by)} · ${IM.timeAgo(r.t)}${w && w.studioId ? ' · ' + IM.esc(IM.studio(w.studioId).name) : ''}</small>${r.status === 'open' && w ? `<div class="row-btns"><button class="btn primary danger" data-a="repRemove" data-id="${r.id}">${IM.ico('trash')} Rimuovi foto</button><button class="btn" data-a="repIgnore" data-id="${r.id}">Ignora</button></div>` : h.pill(r.status === 'removed' ? 'Foto rimossa' : 'Ignorata', 'grey')}</div></div>`; }).join('') : h.empty('Nessuna segnalazione.', 'shield');
     }

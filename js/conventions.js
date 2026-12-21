@@ -37,7 +37,7 @@
       const artistIds = [...pickN(pool, 3), ...pickN(d.artists.filter((x) => x.guest), 1 + Math.floor(r() * 2)), ...pickN(others, 3)].map((x) => x.id);
       const contests = pickN(CONTESTS, 3);
       return { id, name, city, region: c.region, lat: c.lat, lon: c.lon, venue, address, start: IM.addDays(today, a), end: IM.addDays(today, b),
-        hours: '12:00 – 23:00', price: `${12 + Math.floor(r() * 4) * 3} € al giorno`, artists: n, desc, contests, artistIds, demo: true };
+        hours: '12:00 – 23:00', price: `${12 + Math.floor(r() * 4) * 3} € al giorno`, artists: n, desc, contests, artistIds, demo: true, ownerId: id === 'cv3' ? 'u-org' : null };
     });
     IM.dataDefs.linkGuestConvs(d);
   };
@@ -52,7 +52,12 @@
   };
 
   /* ---------- stato di una convention rispetto a oggi ---------- */
-  CV.all = () => (D().conventions || []).slice().sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0));
+  // sulla mappa e nelle agende vanno solo le convention approvate (quelle degli organizzatori aspettano il Capitano)
+  const byStart = (x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0);
+  CV.ok = (c) => !c.status || c.status === 'approved';
+  CV.all = () => (D().conventions || []).filter(CV.ok).sort(byStart);
+  CV.allAny = () => (D().conventions || []).slice().sort(byStart);
+  CV.pending = () => (D().conventions || []).filter((c) => c.status === 'pending');
   CV.get = (id) => (D().conventions || []).find((c) => c.id === id);
   CV.state = (c) => {
     const t = IM.today();
@@ -123,7 +128,8 @@
       const H = h(), c = CV.get(id);
       if (!c) return { title: 'Convention', icon: 'tent', html: H.empty('Convention non trovata.', 'tent') };
       const st = CV.state(c), going = (S.game.convs || []).includes(c.id);
-      let html = `<div class="cv-poster ${st}">${IM.art.convPoster(c)}${st === 'now' ? '<span class="cv-badge"><i></i>IN CORSO ORA</span>' : ''}</div>`;
+      let html = CV.ok(c) ? '' : `<div class="note orange">${IM.ico('info')} <span>Questa convention è <b>${c.status === 'pending' ? 'in attesa di approvazione' : c.status === 'rejected' ? 'stata rifiutata' : 'da correggere'}</b>${c.note ? ': ' + IM.esc(c.note) : ''}. Sulla mappa compare solo dopo l'approvazione del Capitano.</span></div>`;
+      html += `<div class="cv-poster ${st}">${IM.art.convPoster(c)}${st === 'now' ? '<span class="cv-badge"><i></i>IN CORSO ORA</span>' : ''}</div>`;
       html += `<h2 class="pirate cv-title">${IM.esc(c.name)}</h2><p class="cv-where">${IM.ico('pin')} ${IM.esc(c.venue)} · ${IM.esc(c.address)}, ${IM.esc(c.city)}</p>`;
       if (st === 'now') html += `<div class="next-appt cv-now"><span class="na-cd"><b>${dayN(c)}</b><small>di ${totN(c)}</small></span><div class="na-t"><small>Oggi c'è la convention!</small><b>Giorno ${dayN(c)} di ${totN(c)}</b><small>Aperta ${IM.esc(c.hours)} · fino al ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
       else if (st !== 'past') html += `<div class="next-appt in_attesa"><span class="na-cd"><b>${CV.daysTo(c)}</b><small>${CV.daysTo(c) === 1 ? 'giorno' : 'giorni'}</small></span><div class="na-t"><small>Manca poco</small><b>Apre ${when(c)}</b><small>${IM.esc(IM.cal.long(c.start))} – ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
@@ -252,10 +258,40 @@
   /* ---------- Plancia: gestione delle convention ---------- */
   CV.adminTab = () => {
     const H = h(), rank = { now: 0, soon: 1, later: 2, past: 3 }, all = CV.all().sort((x, y) => rank[CV.state(x)] - rank[CV.state(y)]);
-    let html = `<p class="muted small">Le convention compaiono sulla mappa fino a 75 giorni prima. Nei giorni della fiera la città lampeggia e la convention finisce in cima al pop-up in basso a destra.</p>`;
+    const waiting = CV.allAny().filter((c) => !CV.ok(c));
+    const owner = (c) => (c.ownerId && IM.pro ? IM.pro.ownerName(c.ownerId) : '');
+    let html = `<p class="muted small">Le convention compaiono sulla mappa fino a 75 giorni prima. Nei giorni della fiera la città lampeggia e la convention finisce in cima al pop-up in basso a destra. Quelle create dagli organizzatori aspettano la tua approvazione.</p>`;
+    if (waiting.length) {
+      html += `<div class="sec-head"><h3>Da approvare</h3><small class="muted">${waiting.length}</small></div>`;
+      html += waiting.map((c) => { const [l, k] = IM.pro.convStatus(c); return `<div class="card cv-wait ${c.status}"><div class="row-card plain">${tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))} · ${IM.esc(c.venue)}${owner(c) ? ' · di ' + IM.esc(owner(c)) : ''}</small></span>${H.pill(l, k)}</div>
+        <div class="row-btns wrap"><button class="btn primary" data-a="cvApprove" data-id="${c.id}">${IM.ico('check')} Approva</button><button class="btn" data-a="cvRejectAsk" data-id="${c.id}">${IM.ico('edit')} Correzioni o rifiuto</button><button class="btn ghost" data-a="conv" data-id="${c.id}">${IM.ico('eye')} Vedi</button></div></div>`; }).join('');
+      html += `<div class="sec-head"><h3>Sulla mappa</h3></div>`;
+    }
     html += `<button class="btn primary" data-a="cvNew">${IM.ico('plus')} Nuova convention</button>`;
-    html += all.map((c) => { const st = CV.state(c); return `<div class="card row-card plain cv-adm ${st}">${tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))} · ${IM.esc(c.venue)}</small></span>${st === 'now' ? H.pill('In corso', 'red') : st === 'past' ? H.pill('Passata', 'grey') : H.pill(when(c), 'blue')}<div class="mini-acts"><button class="icon-btn" data-a="conv" data-id="${c.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="cvEdit" data-id="${c.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="cvDel" data-id="${c.id}" aria-label="Elimina">${IM.ico('trash')}</button></div></div>`; }).join('');
+    html += all.map((c) => { const st = CV.state(c); return `<div class="card row-card plain cv-adm ${st}">${tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))} · ${IM.esc(c.venue)}${owner(c) ? ' · di ' + IM.esc(owner(c)) : ''}</small></span>${st === 'now' ? H.pill('In corso', 'red') : st === 'past' ? H.pill('Passata', 'grey') : H.pill(when(c), 'blue')}<div class="mini-acts"><button class="icon-btn" data-a="conv" data-id="${c.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="cvEdit" data-id="${c.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="cvDel" data-id="${c.id}" aria-label="Elimina">${IM.ico('trash')}</button></div></div>`; }).join('');
     return html;
+  };
+  const cvLog = (text) => (D().log = D().log || []).push({ id: IM.uid('l'), t: Date.now(), by: IM.role() === 'organizer' ? ((IM.me() || {}).name || 'Organizzatore') + ' (organizzatore)' : IM.byWho(), text });
+  IM.A.cvApprove = (el) => {
+    const c = CV.get(el.dataset.id); if (!c) return;
+    c.status = 'approved'; c.note = '';
+    IM.notify(c.ownerId, `🎪 «${c.name}» è approvata: è sulla mappa e nei giorni della fiera ${c.city} lampeggia!`);
+    cvLog(`Convention approvata: ${c.name} (${c.city})`);
+    IM.save(); IM.sfx('level'); IM.toast(`«${IM.esc(c.name)}» è sulla mappa!`, 'tent', 'gold'); CV.refresh(); IM.refresh(); IM.renderNav();
+  };
+  IM.A.cvRejectAsk = (el) => {
+    const c = CV.get(el.dataset.id); if (!c) return;
+    IM.modal(`<h3>«${IM.esc(c.name)}»</h3><p class="muted">Scrivi all'organizzatore cosa correggere. Può modificarla e rimandartela.</p>
+      <form data-form="cvReject" class="form"><input type="hidden" name="id" value="${c.id}"><label class="fld"><span>Nota per l'organizzatore</span><input name="note" maxlength="120" placeholder="Es. manca l'indirizzo del padiglione"></label>
+      <div class="row-btns"><button class="btn" type="submit" name="st" value="changes">${IM.ico('edit')} Chiedi correzioni</button><button class="btn primary danger" type="submit" name="st" value="rejected" data-st="rejected">${IM.ico('x')} Rifiuta</button></div></form>`, { cls: 'narrow' });
+  };
+  IM.F.cvReject = (f, ev) => {
+    const c = CV.get(f.id.value); if (!c) return;
+    const st = ev && ev.submitter && ev.submitter.value === 'rejected' ? 'rejected' : 'changes';
+    c.status = st; c.note = f.note.value.trim();
+    IM.notify(c.ownerId, st === 'rejected' ? `«${c.name}» non è stata approvata${c.note ? ': ' + c.note : ''}` : `✏️ Il Capitano chiede una correzione per «${c.name}»${c.note ? ': ' + c.note : ''}`);
+    cvLog(`Convention ${st === 'rejected' ? 'rifiutata' : 'da correggere'}: ${c.name}`);
+    IM.save(); IM.closeModal(); IM.toast('Fatto: l\'organizzatore riceve un avviso.', 'check'); IM.refresh(); IM.renderNav();
   };
   const formHTML = (c) => {
     const v = (k) => IM.esc(c ? c[k] : '');
@@ -281,12 +317,16 @@
     const city = G.cityByName(f.city.value); if (!city) return;
     const d = D(); d.conventions = d.conventions || [];
     let c = f.id.value ? CV.get(f.id.value) : null;
-    if (!c) { c = { id: IM.uid('cv'), artistIds: [], custom: true }; d.conventions.push(c); }
+    const org = IM.role() === 'organizer';
+    if (!c) { c = { id: IM.uid('cv'), artistIds: [], custom: true, status: org ? 'pending' : 'approved', ownerId: org ? IM.userId() : null }; d.conventions.push(c); }
+    else if (org && (c.status === 'changes' || c.status === 'rejected')) { c.status = 'pending'; c.note = ''; }
     Object.assign(c, { name: f.name.value.trim(), city: city.name, region: city.region, lat: city.lat, lon: city.lon, venue: f.venue.value.trim(), address: f.address.value.trim(),
       start, end, hours: f.hours.value.trim() || '12:00 – 23:00', price: f.price.value.trim() || '—', artists: Math.max(1, +f.artists.value || 1),
       contests: f.contests.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6), desc: f.desc.value.trim(), custom: true });
-    (d.log = d.log || []).push({ t: Date.now(), by: 'Admin', text: `Convention salvata: ${c.name} (${c.city}, ${IM.fmtRange(c.start, c.end)})` });
-    IM.save(); IM.closeModal(); IM.sfx('coin'); IM.toast(`«${IM.esc(c.name)}» è sulla mappa.`, 'tent');
+    cvLog(`Convention salvata: ${c.name} (${c.city}, ${IM.fmtRange(c.start, c.end)})${c.status === 'pending' ? ' · in attesa' : ''}`);
+    IM.save(); IM.closeModal(); IM.sfx('coin');
+    if (c.status === 'pending') { IM.confetti({ n: 60 }); IM.toast(`«${IM.esc(c.name)}» è stata inviata al Capitano: appena la approva è sulla mappa.`, 'tent', 'gold'); }
+    else IM.toast(`«${IM.esc(c.name)}» è sulla mappa.`, 'tent');
     CV.refresh(); IM.refresh();
   };
   IM.A.cvDel = (el) => {
@@ -296,7 +336,7 @@
   IM.A.cvDelGo = (el) => {
     const d = D(), c = CV.get(el.dataset.id); if (!c) return;
     d.conventions = d.conventions.filter((x) => x.id !== c.id);
-    (d.log = d.log || []).push({ t: Date.now(), by: 'Admin', text: `Convention eliminata: ${c.name}` });
+    cvLog(`Convention eliminata: ${c.name}`);
     IM.save(); IM.closeModal(); IM.toast('Convention eliminata.', 'trash'); CV.refresh(); IM.refresh();
   };
 
