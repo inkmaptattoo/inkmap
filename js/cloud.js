@@ -646,7 +646,8 @@
   C.adminHome = () => {
     if (!C.isOwner()) return '';
     const d = D(), demo = d.studios.filter((s) => s.demo).length;
-    if (!d.studios.length) return `<div class="card pad seed-card">${IM.ico('map', 'big')}<div><b>La mappa è vuota</b><p class="muted small">Vuoi caricare i 41 studi di esempio (con artisti, foto disegnate, agende e convention)? Così i tester vedono subito come funziona. Li togli quando vuoi.</p><button class="btn primary" data-a="seedDemo">${IM.ico('sparkle')} Carica gli studi di esempio</button></div></div>`;
+    // la mappa online parte pulita: niente studi di esempio, solo quelli che approvi
+    if (!d.studios.length) return `<div class="note grey">${IM.ico('map')} <span><b>La mappa è ancora vuota.</b> Ogni studio che approvi da <b>Richieste</b> compare sulla mappa come puntino arancione.</span></div>`;
     if (demo) return `<div class="note grey">${IM.ico('info')} <span>Sulla mappa ci sono <b>${demo}</b> studi di esempio. Puoi affidarne uno a un tatuatore (Plancia → Ciurma) oppure <button class="link" data-a="clearDemoAsk">togliere tutti quelli senza titolare</button>.</span></div>`;
     return '';
   };
