@@ -1687,3 +1687,27 @@ body:has(#wk-alert.show:not(.bye)) #toasts { top: 228px; }
 .row-card.lu-row > span.lu-stand { flex: none; display: inline-block; }
 .row-card.lu-row > span:not(.lu-stand):not(.av) small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop.round > span { width: 100%; height: 100%; justify-content: center; }
+
+/* =========================================================
+   Piercer: badge, filtro, specialità, richieste
+   ========================================================= */
+.pill.pc { background: #e7f6ff; color: #0f4c6e; border-color: #0f4c6e; }
+.chip.pc-chip.on { background: #2b9fd9; color: #fff; }
+.artist-card.pc { position: relative; background: linear-gradient(180deg, #eef8ff, var(--card) 60%); }
+.pc-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(-3deg); padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #bfe6fb; font: 700 11px var(--f-ui); color: var(--ink); white-space: nowrap; z-index: 1; }
+.artist-card { position: relative; }
+.rq-ico.piercer { background: #dff1fc; font-size: 22px; }
+.pc-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-tags label { cursor: pointer; }
+.pc-tags input { position: absolute; opacity: 0; }
+.pc-tags span { display: inline-block; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; }
+.pc-tags input:checked + span { background: #2b9fd9; color: #fff; }
+.pc-tags input:focus-visible + span { outline: 3px solid var(--orange); }
+.kind-pick .kind:first-child { grid-column: 1 / -1; }
+.kind-seg { display: flex; gap: 6px; margin: 4px 0; }
+.kind-seg label { flex: 1; cursor: pointer; }
+.kind-seg input { position: absolute; opacity: 0; }
+.kind-seg span { display: block; text-align: center; padding: 8px 10px; border: 2.5px solid var(--ink); border-radius: 12px; background: #fff; font-weight: 700; }
+.kind-seg input:checked + span { background: var(--orange); color: #fff; box-shadow: 0 3px 0 var(--ink); }
+.kind-seg input:focus-visible + span { outline: 3px solid var(--blue); }
+.pc-svg { display: block; }
