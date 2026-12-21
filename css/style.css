@@ -1424,3 +1424,62 @@ form.flash { animation: rtflash 1.6s ease-out; }
 .seed-card p { margin: 4px 0 10px; }
 .crew-row.tattoo { border-color: var(--orange-d); background: #fff1e0; }
 [hidden] { display: none !important; }
+
+/* ---------- negozi di materiale, organizzatori, dobloni donati ---------- */
+.row-card > span.shop-ico { flex: none; width: 46px; height: 46px; border-radius: 12px; overflow: hidden; border: 2.5px solid var(--ink); background: #f6e3b8; display: grid; place-items: center; }
+.shop-ico svg, .shop-ico img, .shop-logo svg, .shop-logo img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.shop-row small.shop-cats { color: var(--ink); opacity: .75; }
+.shop-row.pending { border-color: var(--orange-d); background: var(--orange-l); }
+.shop-logo { flex: none; width: 74px; height: 74px; border-radius: 18px; overflow: hidden; border: 3px solid var(--ink); background: #f6e3b8; box-shadow: 0 3px 0 var(--ink); display: block; }
+.shop-logo.lg { width: 66px; height: 66px; }
+.shop-hero { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; }
+.shop-hero h1 { margin: 0 0 2px; font-size: 30px; line-height: 1.05; }
+.shop-hero .addr { margin: 0; }
+.shop-filter { margin: 8px 0; }
+.shop-reg { margin: 4px 0 10px; }
+.shop-cats-pick { gap: 6px; }
+.tag-check { position: relative; cursor: pointer; }
+.tag-check input { position: absolute; opacity: 0; pointer-events: none; }
+.tag-check span { display: inline-block; padding: 4px 11px; border: 2.5px solid var(--ink); border-radius: 999px; background: #f6e2b5; font-weight: 600; font-size: 13px; transition: transform .12s, background .12s; }
+.tag-check input:checked + span { background: var(--orange); color: #fff; transform: translateY(-1px); }
+.tag-check input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.chip.shops-chip { background: #f6e3b8; }
+.org-av { display: grid; place-items: center; background: var(--orange-l); }
+.org-av .tent-ico { width: 80%; height: 80%; }
+.cv-wait { padding: 10px 12px; margin-bottom: 10px; border-color: var(--orange-d); background: var(--orange-l); }
+.cv-wait .row-card { margin: 0; border: 0; padding: 0; }
+.cv-wait .row-btns { margin: 8px 0 0; }
+.row-btns.wrap > .btn { flex: 1 1 40%; }
+.kind-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kind > span { padding: 10px 6px; }
+.kpis > div.gold { background: var(--gold); }
+
+/* dona dobloni */
+.coin-btn { background: var(--gold); }
+.coin-btn .coin-svg { width: 22px; height: 22px; animation: coinspin 3s ease-in-out infinite; }
+.lb-more { margin-top: 6px; }
+.lb-more .btn { flex: 0 1 auto; margin-left: auto; }
+.coins-b { position: absolute; left: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px 1px 2px; border-radius: 999px; background: var(--gold); border: 2px solid var(--ink); font-style: normal; font-weight: 700; font-size: 12px; color: var(--ink); }
+.coins-b .coin-svg { width: 16px; height: 16px; }
+.gift-hero { display: flex; justify-content: center; gap: 2px; margin: 4px 0 6px; }
+.gift-hero .coin-svg { width: 46px; height: 46px; animation: coinspin 2.4s ease-in-out infinite; }
+.gift-hero .coin-svg:nth-child(2) { width: 58px; height: 58px; margin-top: -8px; animation-delay: .3s; }
+.gift-hero .coin-svg:nth-child(3) { animation-delay: .6s; }
+.gift-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 10px; }
+.gift-opt { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; background: var(--gold); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); font-family: var(--f-pirate); font-size: 28px; transition: transform .12s cubic-bezier(.3, 1.8, .5, 1); }
+.gift-opt .coin-svg { width: 34px; height: 34px; }
+.gift-opt:hover:not(:disabled) { transform: translateY(-3px) rotate(-2deg); }
+.gift-opt:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.gift-opt:disabled { opacity: .4; filter: grayscale(.7); cursor: not-allowed; }
+.gift-row { align-items: center; }
+.gift-row > span { flex: 1; }
+.gift-row > span small { display: block; color: var(--muted); font-size: 12px; }
+.gift-thumb { flex: none; width: 42px; height: 42px; padding: 0; border: 2.5px solid var(--ink); border-radius: 10px; overflow: hidden; background: #d8c7a6; }
+.gift-thumb svg, .gift-thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.gift-row > .coin-svg { width: 30px; height: 30px; flex: none; }
+.gold-note { background: #fff4c2; border-color: #d9a520; align-items: center; }
+.gold-note .coin-svg { width: 26px; height: 26px; flex: none; }
+.lead-row { margin-bottom: 8px; }
+.lead-n { flex: none; width: 30px; text-align: center; font-family: var(--f-pirate); font-size: 22px; }
+.row-card > span.lead-c { flex: none; display: inline-flex; flex-direction: row; align-items: center; gap: 4px; padding: 2px 10px 2px 3px; background: var(--gold); border: 2.5px solid var(--ink); border-radius: 999px; font-family: var(--f-pirate); font-size: 18px; }
+.lead-c .coin-svg { width: 22px; height: 22px; }
