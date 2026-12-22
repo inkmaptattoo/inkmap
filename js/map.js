@@ -171,7 +171,9 @@
   const queue = () => { if (applyQueued) return; applyQueued = true; requestAnimationFrame(() => { applyQueued = false; apply(); }); };
   // fotogramma di un gesto: sposta e scala lo stage rispetto alla vista disegnata (rend), senza toccare l'SVG
   let gQueued = false;
-  const gFrame = () => {
+  // fly: durante un volo della camera la mappa si può ingrandire di più prima di ridisegnarla (si muove veloce,
+  // non si nota) e all'arrivo si ridisegna nitida: così si ridipinge 2–3 volte invece che 5–6
+  const gFrame = (fly) => {
     gQueued = false;
     if (!world) return;
     if (!padOn) { setPad(true); apply(); return; } // un volo appena interrotto: si rimette il margine
@@ -179,7 +181,7 @@
     const Tx = c.x * (1 - r) + (rend.x - cam.x) * cam.k, Ty = c.y * (1 - r) + (rend.y - cam.y) * cam.k;
     // il margine disegnato copre ancora tutta la vista? e l'ingrandimento non sgrana troppo? altrimenti si ridisegna
     const covered = Tx - r * PAD <= 0 && Ty - r * PAD <= 0 && Tx + r * (W + PAD) >= W && Ty + r * (H + PAD) >= H;
-    if (!covered || r < 0.62 || r > 1.6) { apply(); return; }
+    if (!covered || r < (fly === true ? 0.55 : 0.62) || r > (fly === true ? 3 : 1.6)) { apply(); return; }
     if (r === 1 && Tx === 0 && Ty === 0) { if (stageMoved) { stage.style.transform = ''; stageMoved = false; } return; }
     stage.style.transform = `translate(${Tx.toFixed(1)}px,${Ty.toFixed(1)}px) scale(${r.toFixed(5)})`;
     stageMoved = true;
@@ -242,8 +244,9 @@
       cam.k = Math.exp(IM.lerp(lk0, lk1, e) - hopAmt * Math.sin(Math.PI * e));
       onFrame && onFrame(e, t);
       animId = t < 1 ? requestAnimationFrame(frame) : 0;
-      setPad(!animId); // senza margine mentre vola, di nuovo col margine all'arrivo (nello stesso fotogramma)
-      apply();
+      // mentre vola si sposta lo strato già disegnato (lavoro della GPU), come col dito: la mappa si ridisegna
+      // solo quando lo zoom è cambiato molto o il margine non copre più la vista; all'arrivo, una volta sola
+      if (animId) gFrame(true); else { setPad(true); apply(); }
       if (!animId) { animRes = null; res(true); }
     };
     animId = requestAnimationFrame(frame);
