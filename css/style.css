@@ -2052,3 +2052,19 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .pin-new { margin-top: 6px; }
 .board-head { margin-bottom: 8px; }
 .board-acts { margin-top: 14px; }
+
+/* ===== Posti liberi e flash (js/posti.js) ===== */
+.pl-chip { background: #fff3c4; }
+.pl-box { margin: 8px 0; }
+.pl-card { display: flex; align-items: center; gap: 10px; margin: 8px 0; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; box-shadow: 0 4px 0 var(--ink); }
+.pl-card.flash { background: #fff1cc; }
+.pl-card .pl-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pl-card .pl-mid b { font-size: 15px; }
+.pl-card .pl-note { color: var(--muted, #6b5a45); font-style: italic; }
+.pl-card .btn { flex: none; }
+.pl-date { flex: none; }
+.pl-manage { border-color: var(--orange, #ff7a1a); }
+.pl-ico { font-size: 26px; line-height: 1; }
+.pl-ico.big { font-size: 40px; }
+.wk-mrow.taken { opacity: .6; }
+.feed-thumb.pl-thumb { display: grid; place-items: center; font-size: 26px; background: #fff1cc; }
