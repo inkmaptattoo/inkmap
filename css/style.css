@@ -2009,3 +2009,46 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
   #sheet.clip .sheet-handle::after { top: 6px; }
   #sheet.clip .sheet-handle::before { content: '▲ Tira su'; position: absolute; left: 50%; top: 15px; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--ink); opacity: .75; white-space: nowrap; }
 }
+
+/* ===== Idee: sketch da tatuare, bacheche, «Per te», novità ===== */
+.sk-tile { background: var(--bg); }
+.sk-tile svg { filter: grayscale(1) contrast(1.15); }
+.sk-tile img { filter: none; }
+.sk-tile.taken { opacity: .55; }
+.sk-badge { position: absolute; left: 4px; top: 4px; font-style: normal; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: #fffaf0; border: 2px solid var(--ink); color: var(--ink); }
+.sk-tile.taken .sk-badge { background: #ddd; }
+.sk-price { position: absolute; right: 4px; bottom: 4px; font-style: normal; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--orange, #e8792b); color: #fff; border: 2px solid var(--ink); }
+.sk-info { margin: 8px 0; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 12px; background: #fffaf0; }
+.sk-info p { margin: 4px 0; }
+.sk-info small { display: block; opacity: .8; }
+.sk-form small.muted { display: block; margin: 2px 0 8px; }
+.sk-mine { display: grid; gap: 8px; margin-top: 8px; }
+.sk-row { display: grid; grid-template-columns: 56px 1fr auto; gap: 10px; align-items: center; }
+.sk-row .tile { width: 56px; }
+.sk-row small { display: block; opacity: .8; }
+.sk-acts { display: flex; gap: 6px; }
+.fy-card { margin: 10px 0; }
+.fy-card small { display: block; margin: 2px 0 6px; }
+.fy-styles .tag.on { background: var(--orange, #e8792b); color: #fff; }
+.fy-scroll .tile { flex: none; width: 112px; }
+.follow-btn { margin: 8px 0; }
+.feed { display: grid; gap: 8px; }
+.feed-it { position: relative; }
+.feed-it small { display: block; }
+.feed-thumb { flex: none; width: 52px; height: 52px; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--bg); }
+.feed-thumb svg, .feed-thumb img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.feed-thumb.sk svg { filter: grayscale(1) contrast(1.15); }
+.feed-new { position: absolute; right: 10px; top: 8px; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: var(--red, #c8402f); border-radius: 999px; padding: 1px 6px; }
+.boards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.board-card { display: flex; flex-direction: column; gap: 2px; padding: 8px; text-align: left; border: 3px solid var(--ink); border-radius: 14px; background: #fffaf0; box-shadow: 0 3px 0 var(--ink); color: var(--ink); cursor: pointer; }
+.board-card small { opacity: .75; }
+.pin-cover { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 46px; height: 46px; flex: none; border-radius: 8px; overflow: hidden; background: #e9dcc0; }
+.pin-cover.big { width: 100%; height: auto; aspect-ratio: 1; }
+.pin-c { background: var(--bg); overflow: hidden; }
+.pin-c svg, .pin-c img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.pin-empty { grid-column: span 2; grid-row: span 2; display: flex; align-items: center; justify-content: center; opacity: .5; }
+.pin-list { display: grid; gap: 8px; margin: 8px 0; max-height: 46vh; overflow: auto; }
+.pin-it.on { outline: 3px solid var(--orange, #e8792b); }
+.pin-new { margin-top: 6px; }
+.board-head { margin-bottom: 8px; }
+.board-acts { margin-top: 14px; }
