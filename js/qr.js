@@ -204,7 +204,7 @@
     const link = QR.link(s.id), n = QR.count(s.id), l = QR.lvl(s.id), next = LV[l + 1];
     setTimeout(() => fillStats(s.id), 0);
     return `<div class="qr-card card pad">
-        <div class="qr-big">${QR.svg(link, 220)}</div>
+        <button class="qr-big" data-a="qrShare" aria-label="Condividi il QR">${QR.svg(link, 220)}<span class="qr-tap">${IM.ico('send', 'tiny')} Tocca per condividere</span></button>
         <div class="qr-side">
           <h3 class="pirate">Il QR di ${IM.esc(s.name)}</h3>
           <p class="small">Chi lo inquadra apre direttamente la tua scheda. Se poi crea l'account, il cliente viene contato come portato da te.</p>
@@ -306,6 +306,40 @@
     w.document.close();
   };
 
+  /* ================= toccare il QR: condividerlo (WhatsApp e simili) ================= */
+  const shareSVG = (s) => {
+    const link = QR.link(s.id), name = esc(s.name);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="${P.bg}"/><rect x="24" y="24" width="752" height="952" rx="30" fill="none" stroke="${P.ink}" stroke-width="8"/>
+      <text x="400" y="120" text-anchor="middle" font-family="${FONT}" font-size="64" fill="${P.ink}">Vieni a trovarci!</text>
+      <text x="400" y="200" text-anchor="middle" font-family="${FONT}" font-size="${fit(s.name, 62, 680)}" fill="${P.or}" stroke="${P.ink}" stroke-width="2" paint-order="stroke">${name}</text>
+      <rect x="160" y="240" width="480" height="480" rx="18" fill="#fffaf0" stroke="${P.ink}" stroke-width="6"/>${QR.path(link, 170, 250, 460, P.ink)}
+      <text x="400" y="800" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">Inquadra il codice per vedere</text>
+      <text x="400" y="846" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">i nostri lavori e prenotare</text>
+      <text x="400" y="930" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${P.soft}">${APP}</text></svg>`;
+  };
+  IM.A.qrShare = async () => {
+    const s = IM.myStudio(); if (!s) return;
+    const link = QR.link(s.id), text = `${s.name} è su ${APP}: guarda i nostri lavori e prenota da qui ${link}`;
+    const fname = 'qr-' + s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
+    let blob = null;
+    try { blob = await toPng(shareSVG(s), 400, 500); } catch (e) { /* solo il link */ }
+    // telefono: menu di condivisione con immagine e link (WhatsApp, Instagram, email…)
+    if (navigator.share) {
+      try {
+        const file = blob ? new File([blob], fname, { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
+        else await navigator.share({ title: s.name, text });
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    // computer: copio l'immagine del QR (si incolla in WhatsApp Web); se non si può, il link
+    try {
+      if (blob && window.ClipboardItem && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); IM.toast('QR copiato! Incollalo nella chat di WhatsApp.', 'check'); return; }
+    } catch (e) { /* provo con il link */ }
+    try { await navigator.clipboard.writeText(text); IM.toast('Link copiato! Incollalo nella chat di WhatsApp.', 'check'); }
+    catch (e) { IM.toast('Copia il link qui sotto e mandalo su WhatsApp.', 'info'); }
+  };
+
   /* ================= Plancia: classifica dei QR ================= */
   QR.adminTab = () => {
     setTimeout(fillBoard, 0);
@@ -326,7 +360,7 @@
   IM.A.qrShow = () => {
     const s = IM.myStudio(); if (!s) return;
     IM.sfx('pop');
-    IM.modal(`<div class="qr-show"><h2 class="pirate">Inquadra e sali a bordo!</h2><div class="qr-show-code">${QR.svg(QR.link(s.id), 300)}</div><b>${IM.esc(s.name)}</b><small>Apri la fotocamera del telefono e inquadra il codice: entri nella nostra scheda e crei l'account gratis.</small></div>`, { cls: 'narrow qr-modal' });
+    IM.modal(`<div class="qr-show"><h2 class="pirate">Inquadra e sali a bordo!</h2><div class="qr-show-code">${QR.svg(QR.link(s.id), 300)}</div><b>${IM.esc(s.name)}</b><small>Apri la fotocamera del telefono e inquadra il codice: entri nella nostra scheda e crei l'account gratis.</small></div><button class="btn block" data-a="qrShare">${IM.ico('send')} Manda il QR su WhatsApp</button>`, { cls: 'narrow qr-modal' });
   };
 
   /* ================= «Porta un amico»: dobloni per ogni amico iscritto ================= */
