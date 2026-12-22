@@ -68,6 +68,8 @@
     if (!S.data.gifts) S.data.gifts = [];
     // walk-in day di prova (aggiunti dopo; seguono la data di oggi)
     if (IM.wk) IM.wk.migrate(S.data);
+    // posti liberi e flash di prova (aggiunti dopo)
+    if (IM.pl) IM.pl.seed(S.data);
     // tatuatori e mappa degli stand delle convention di prova (aggiunti dopo)
     if (IM.lineup) IM.lineup.migrate(S.data);
     // piercer negli studi della demo (aggiunti dopo)
@@ -491,6 +493,7 @@
     f.tags.forEach((t) => { if (!tags.includes(t)) tags.unshift(t); });
     IM.$('#chips').innerHTML = `<div class="chips-row">
       ${IM.wk ? IM.wk.chip() : ''}
+      ${IM.pl ? IM.pl.chip() : ''}
       ${IM.ct ? IM.ct.chip() : ''}
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>

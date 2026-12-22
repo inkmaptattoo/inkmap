@@ -153,6 +153,7 @@
       </div>
       ${IM.ct ? IM.ct.studioBadge(id) : ''}${IM.qr ? IM.qr.badge(id) : ''}
       ${IM.wk.studioBlock(s)}
+      ${IM.pl ? IM.pl.studioBlock(s) : ''}
       <div class="actions4">
         <button class="act ${s.chatEnabled ? 'go' : 'off'}" data-a="chatStudio" data-id="${id}">${IM.ico('chat')}<span>${s.chatEnabled ? 'Chatta' : 'Chat off'}</span></button>
         <button class="act" data-a="requestStudio" data-id="${id}">${IM.ico('send')}<span>Richiesta</span></button>

@@ -189,6 +189,7 @@
       if (why) items.push({ k: 'w', t: w.t, w, why });
     }
     for (const p of D().posts) if (p.t >= since && saved.has(p.studioId) && ok.has(p.studioId)) items.push({ k: 'p', t: p.t, p });
+    if (IM.pl) items.push(...IM.pl.feedItems(since, saved));
     return items.sort((a, b) => b.t - a.t);
   };
   ID.newCount = () => { if (IM.role() === 'visitor') return 0; const seen = G().feedSeen; return ID.feed(14).filter((x) => x.t > seen).length; };
@@ -201,6 +202,7 @@
     if (!items.length) return html + h().empty('Segui un tatuatore, salva uno studio o scegli degli stili: qui trovi le loro foto nuove e gli sketch da tatuare.', 'bell', `<button class="btn" data-a="styles">${IM.ico('plus')} Scegli gli stili</button>`);
     html += `<div class="feed">${items.map((x) => {
       const fresh = x.t > seen ? '<i class="feed-new">nuovo</i>' : '';
+      if (x.k === 'o') return IM.pl.feedRow(x, fresh);
       if (x.k === 'p') { const s = IM.studio(x.p.studioId); return `<button class="card row-card feed-it" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${esc(s.name)}</b><small>${esc(x.p.text).slice(0, 110)}</small><small class="muted">${IM.timeAgo(x.t)}</small></span>${fresh}</button>`; }
       const w = x.w, a = IM.artist(w.artistId), s = w.studioId ? IM.studio(w.studioId) : null;
       const what = w.sketch ? `nuovo sketch ${esc(w.tag)}${w.price ? ' · ' + esc(w.price) + ' €' : ''}` : `nuovo lavoro ${esc(w.tag)}`;
