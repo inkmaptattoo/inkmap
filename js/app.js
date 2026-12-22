@@ -279,7 +279,7 @@
     if (S.ui.stack.length > 14) S.ui.stack.splice(1, 1);
     IM.renderPanel(true);
     const V = IM.V[v]; V && V.enter && V.enter(p);
-    if (IM.isMobile() && S.ui.sheet === 'peek') IM.setSheet('half');
+    if (IM.isMobile() && (S.ui.sheet === 'peek' || S.ui.sheet === 'clip')) IM.setSheet('half');
   };
   IM.back = () => {
     if (S.ui.stack.length <= 1) return;
@@ -381,7 +381,7 @@
 
   /* ---------- layout: pannello laterale (desktop) / bottom sheet (mobile) ---------- */
   IM.isMobile = () => innerWidth < 900;
-  IM.setSheet = (st) => { S.ui.sheet = st; const sh = IM.$('#sheet'); sh.classList.remove('peek', 'half', 'full'); sh.classList.add(st); IM.layout(); };
+  IM.setSheet = (st) => { S.ui.sheet = st; const sh = IM.$('#sheet'); sh.classList.remove('clip', 'peek', 'half', 'full'); sh.classList.add(st); IM.layout(); };
   // scrive una variabile CSS solo se cambia: cambiare quelle della pagina ricalcola lo stile di tutto
   const setVar = (el, k, v) => { if (el.style.getPropertyValue(k) !== v) el.style.setProperty(k, v); };
   let panelT = 0;
@@ -392,7 +392,7 @@
     if (IM.isMobile()) {
       const navH = nav.offsetHeight;
       const full = innerHeight - topH - navH;
-      const vis = S.ui.sheet === 'peek' ? 132 : S.ui.sheet === 'half' ? Math.round(full * 0.5) : full;
+      const vis = S.ui.sheet === 'clip' ? 36 : S.ui.sheet === 'peek' ? 132 : S.ui.sheet === 'half' ? Math.round(full * 0.5) : full;
       // sul telefono il pannello è sempre alto quanto lo spazio intero e scorre su e giù (vedi #sheet nel CSS):
       // così aprirlo e chiuderlo non ricalcola ogni volta l'impaginazione di tutto il contenuto
       setVar(sh, '--full', full + 'px'); setVar(sh, '--vis', vis + 'px');
@@ -427,7 +427,7 @@
     window.addEventListener('pointermove', (e) => {
       if (!st || e.pointerId !== st.id) return;
       // fin dove arriva il pannello: oltre resterebbe un buco sopra la barra in basso
-      const v = IM.clamp(st.vis - (e.clientY - st.y), 90, st.full + 30);
+      const v = IM.clamp(st.vis - (e.clientY - st.y), 30, st.full + 30);
       sh.style.setProperty('--vis', v + 'px');
     });
     // il sistema può rubare il gesto (notifiche, cambio app): il pannello torna dov'era invece di restare «appeso» al dito
@@ -439,9 +439,10 @@
       if (!st || e.pointerId !== st.id) return;
       sh.classList.remove('dragging');
       const dy = e.clientY - st.y, dt = performance.now() - st.t, v = dy / Math.max(1, dt);
-      const order = ['peek', 'half', 'full']; let i = order.indexOf(S.ui.sheet);
-      if (Math.abs(dy) < 6) i = (i + 1) % 3;
-      else if (v < -0.4 || dy < -80) i = Math.min(2, i + (dy < -260 ? 2 : 1));
+      const order = ['clip', 'peek', 'half', 'full']; let i = order.indexOf(S.ui.sheet);
+      // un tocco sulla linguetta: chiuso → basso → metà → tutto → metà
+      if (Math.abs(dy) < 6) i = i === 3 ? 2 : i + 1;
+      else if (v < -0.4 || dy < -80) i = Math.min(3, i + (dy < -260 ? 2 : 1));
       else if (v > 0.4 || dy > 80) i = Math.max(0, i - (dy > 260 ? 2 : 1));
       st = null; IM.setSheet(order[i]);
     });
@@ -538,7 +539,7 @@
       const v = el.dataset.v; IM.sfx('click');
       IM.root(v);
       if (v === 'explore') { IM.applyFilters(); }
-      if (IM.isMobile() && S.ui.sheet === 'peek') IM.setSheet('half');
+      if (IM.isMobile() && (S.ui.sheet === 'peek' || S.ui.sheet === 'clip')) IM.setSheet('half');
     },
     home: () => { IM.root('explore'); IM.map.home(); IM.pop.hideNearby(); IM.pop.hidePeek(); },
     tag: (el, ev) => IM.toggleTag(el.dataset.t, ev),

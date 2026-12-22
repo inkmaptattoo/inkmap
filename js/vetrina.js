@@ -138,7 +138,7 @@
   setInterval(() => {
     if (document.hidden || reduce.matches || Date.now() - touchedAt < 6000) return;
     const el = document.getElementById('vt-strip'), body = document.getElementById('panel-body');
-    if (!el || !body || !el.firstElementChild || document.documentElement.dataset.sheet === 'peek') return;
+    if (!el || !body || !el.firstElementChild || ['peek', 'clip'].includes(document.documentElement.dataset.sheet)) return;
     const r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
     if (r.bottom < b.top + 40 || r.top > b.bottom - 40) return; // fuori dalla parte visibile del pannello
     const step = el.firstElementChild.offsetWidth + 10;

@@ -84,7 +84,7 @@
     el.innerHTML = `<div class="nb-head">${IM.ico(ico)}<b>${title}</b>${sub ? `<small>${IM.esc(sub)}</small>` : ''}<button class="icon-btn sm" data-a="nbClose" aria-label="Chiudi">${IM.ico('x')}</button></div>
       <div class="nb-row">${list.map(({ s, d }, i) => P.card(s, d, i)).join('')}</div>`;
     el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-    if (IM.isMobile() && S.ui.sheet !== 'peek') IM.setSheet('peek');
+    if (IM.isMobile() && S.ui.sheet !== 'peek' && S.ui.sheet !== 'clip') IM.setSheet('peek');
     if (o.mode !== 'studio') IM.sfx('pop');
   };
   P.hideNearby = () => { const el = IM.$('#nearby'); if (el) el.classList.remove('show'); };
