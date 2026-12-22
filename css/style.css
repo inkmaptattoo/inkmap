@@ -1997,3 +1997,6 @@ html.battle-open, html.battle-open body { overflow: hidden; }
 .inv-ico { font-size: 34px; }
 .inv-count { align-self: center; font-size: 14px; }
 .inv-count b { font-family: var(--f-pirate); font-size: 22px; font-weight: 400; }
+button.qr-big { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); }
+.qr-tap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+.qr-show .btn { margin-top: 6px; }
