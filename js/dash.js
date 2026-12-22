@@ -445,6 +445,7 @@
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
+    if (tab === 'home' && IM.qr) html += IM.qr.appBtn('Il QR di InkMap da condividere');
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
     if (tab === 'home') {
       const vis = IM.visibleStudios();

@@ -405,11 +405,44 @@
     setTimeout(async () => { const el = IM.$('#inv-n'); if (!el) return; try { const n = await friends(); const b = IM.$('#inv-n'); if (b) b.textContent = n; } catch (e) { /* niente */ } }, 0);
     return `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🏴‍☠️</span><span><b class="pirate">Porta un amico</b><small>Per ogni amico che crea l'account con il tuo link ricevi <b>${FRIEND} dobloni</b>. Anche lui ne riceve ${NEWBIE}.</small></span></div>
       <div class="qr-link"><input readonly value="${IM.esc(QR.inviteLink())}" aria-label="Il tuo link di invito"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(QR.inviteLink())}">${IM.ico('send')} Copia</button></div>
-      <div class="row-btns"><button class="btn primary" data-a="invShare">${IM.ico('send')} Invia agli amici</button><span class="inv-count">Amici a bordo: <b id="inv-n">…</b></span></div></div>`;
+      <button class="btn block qr-showbtn" data-a="appQrShow"><span class="qr-mini">${QR.svg(QR.inviteLink(), 40)}</span> Mostra il mio QR</button><div class="row-btns"><button class="btn primary" data-a="invShare">${IM.ico('send')} Invia agli amici</button><span class="inv-count">Amici a bordo: <b id="inv-n">…</b></span></div></div>`;
   };
   IM.A.invShare = async () => {
     const url = QR.inviteLink(), text = `Ti invito su ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account e ricevi ${NEWBIE} dobloni!`;
     if (navigator.share) { try { await navigator.share({ title: APP, text, url }); } catch (e) { /* annullato */ } return; }
     try { await navigator.clipboard.writeText(text + ' ' + url); IM.toast('Invito copiato: incollalo dove vuoi!', 'check'); } catch (e) { IM.toast('Copia il link qui sopra e mandalo agli amici.', 'info'); }
   };
+  /* ================= il QR dell'app: per il Capitano e per chi invita gli amici ================= */
+  const appSVG = (link) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="${P.bg}"/><rect x="24" y="24" width="752" height="952" rx="30" fill="none" stroke="${P.ink}" stroke-width="8"/>
+      <text x="400" y="130" text-anchor="middle" font-family="${FONT}" font-size="96" fill="${P.or}" stroke="${P.ink}" stroke-width="3" paint-order="stroke">${APP}</text>
+      <text x="400" y="200" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">La mappa del tesoro dei tatuatori italiani</text>
+      <rect x="160" y="240" width="480" height="480" rx="18" fill="#fffaf0" stroke="${P.ink}" stroke-width="6"/>${QR.path(link, 170, 250, 460, P.ink)}
+      <text x="400" y="800" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">Inquadra il codice: trovi studi,</text>
+      <text x="400" y="846" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">artisti e guest vicino a te</text>
+      <text x="400" y="930" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${P.soft}">Sali a bordo, è gratis!</text></svg>`;
+  QR.appBtn = (label) => `<button class="btn primary big block qr-showbtn" data-a="appQrShow"><span class="qr-mini">${QR.svg(QR.inviteLink(), 40)}</span> ${label}</button>`;
+  IM.A.appQrShow = () => {
+    IM.sfx('pop');
+    const link = QR.inviteLink();
+    IM.modal(`<div class="qr-show"><h2 class="pirate">Sali a bordo!</h2><button class="qr-show-code qr-tapcode" data-a="appQrShare" aria-label="Condividi il QR">${QR.svg(link, 300)}</button><small>Fallo inquadrare con la fotocamera, oppure tocca il codice per mandarlo su WhatsApp.</small></div><button class="btn primary block" data-a="appQrShare">${IM.ico('send')} Manda il QR su WhatsApp</button><div class="qr-link"><input readonly value="${IM.esc(link)}" aria-label="Link dell'app"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(link)}">${IM.ico('send')} Copia</button></div>`, { cls: 'narrow qr-modal' });
+  };
+  IM.A.appQrShare = async () => {
+    const link = QR.inviteLink(), text = `Sali a bordo di ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account gratis da qui ${link}`;
+    let blob = null;
+    try { blob = await toPng(appSVG(link), 400, 500); } catch (e) { /* solo il link */ }
+    if (navigator.share) {
+      try {
+        const file = blob ? new File([blob], 'qr-' + APP.toLowerCase() + '.png', { type: 'image/png' }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
+        else await navigator.share({ title: APP, text });
+        return;
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try {
+      if (blob && window.ClipboardItem && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); IM.toast('QR copiato! Incollalo nella chat di WhatsApp.', 'check'); return; }
+    } catch (e) { /* provo con il link */ }
+    try { await navigator.clipboard.writeText(text); IM.toast('Link copiato! Incollalo nella chat di WhatsApp.', 'check'); }
+    catch (e) { IM.toast('Copia il link qui sotto e mandalo su WhatsApp.', 'info'); }
+  };
+
 })(window.IM);
