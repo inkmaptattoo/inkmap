@@ -332,18 +332,20 @@
     }
     return null;
   };
+  // due foto con lo stesso disegno (succede solo con i disegni della demo) non si sfidano
+  const look = (e) => { const w = IM.work(e.workId); return w ? (w.img || w.style + '|' + w.motif) : e.id; };
   const pickPair = () => {
     const pool = B.pool;
     let best = null;
     for (let k = 0; k < 60 && !best; k++) {
       const i = Math.floor(Math.random() * pool.length); let j = Math.floor(Math.random() * (pool.length - 1)); if (j >= i) j++;
       const a = pool[i], b = pool[j], key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-      if (!B.voted.has(key)) best = [a, b];
+      if (!B.voted.has(key) && look(a) !== look(b)) best = [a, b];
     }
     if (!best) {
       for (let i = 0; i < pool.length && !best; i++) for (let j = i + 1; j < pool.length && !best; j++) {
         const a = pool[i], b = pool[j], key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-        if (!B.voted.has(key)) best = Math.random() < 0.5 ? [a, b] : [b, a];
+        if (!B.voted.has(key) && look(a) !== look(b)) best = Math.random() < 0.5 ? [a, b] : [b, a];
       }
     }
     return best;
@@ -461,6 +463,8 @@
     B.today = r.n;
     const cnt = w.querySelector('.bt-count'); if (cnt) cnt.textContent = countText();
   };
+
+  CT.closeBattle = () => closeBattle();
 
   /* ---------- dati della demo ---------- */
   CT.seed = (d) => {

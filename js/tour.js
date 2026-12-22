@@ -32,6 +32,9 @@
   const PATH = /[?&]tour=tatuatori\b/.test(location.search) ? 'tatuatori' : 'clienti';
   // modalità video (?tour=...&video): niente bottoni, parte dopo qualche secondo per dare tempo alla registrazione
   const VIDEO = /[?&]video\b/.test(location.search);
+  // nei video ogni passo dura quanto la sua voce (secondi, in ?dur=…); i tempi veri finiscono in IM.tourLog
+  const DUR = ((location.search.match(/[?&]dur=([\d.,]+)/) || [])[1] || '').split(',').map(Number).filter((x) => x > 0);
+  IM.tourLog = [];
   // dati del tour sempre freschi: ogni volta si riparte dalla demo pulita
   IM.store.clear();
   try { localStorage.removeItem('inkmap.tourWkSeen'); } catch (e) { /* niente */ }
@@ -62,6 +65,7 @@
     if (IM.rotta && IM.rotta.render) IM.rotta.render();
     $('#suggest') && $('#suggest').classList.remove('open');
     if (IM.wk && IM.wk.hideAlert) IM.wk.hideAlert();
+    if (IM.ct && IM.ct.closeBattle) IM.ct.closeBattle();
   };
   const clearFilters = () => { Object.assign(S.ui.filters, { tags: [], near: false, chat: false, piercing: false, q: '' }); IM.applyFilters(); IM.renderChips && IM.renderChips(); };
   const root = (v) => IM.root(v);
@@ -98,75 +102,76 @@
 
   /* ---------- i percorsi ---------- */
   const CLIENTI = [
-    { t: 'Benvenuto in InkMap!', s: 'Questa è la mappa dei tatuatori italiani, in stile mappa del tesoro. Ti mostro come si usa, passo per passo. Puoi mettere in pausa quando vuoi.',
+    { t: 'Benvenuto in InkMap!', s: 'La mappa del tesoro dei tatuatori italiani. Ti mostro come si usa. Puoi mettere in pausa quando vuoi.',
       go: () => { role('visitor'); clearFilters(); root('explore'); sheet('peek'); IM.map.home(); } },
-    { t: 'I puntini arancioni', s: 'Ogni puntino arancione è uno studio approvato. Quando sono vicini si raggruppano: toccali e la mappa si avvicina, fino alla via dello studio.',
+    { t: 'I puntini arancioni', s: 'Ogni puntino è uno studio approvato. Toccali e la mappa si avvicina, fino alla via dello studio.',
       go: () => { sheet('peek'); }, at: mapDot },
-    { t: 'Cerca per stile', s: 'Tocca uno stile, per esempio #blackwork, e restano solo gli studi che lo fanno. Nella barra in alto cerchi anche per nome, città o artista.',
+    { t: 'Cerca per stile', s: 'Tocca uno stile, per esempio #blackwork, e restano solo gli studi che lo fanno.',
       go: () => { clearFilters(); root('explore'); sheet('peek'); }, at: () => byText('#chips .chip:not(.spec)', /#/), click: true },
-    { t: 'Vicino a te', s: 'Con «Vicino a me» la mappa ti mostra gli studi intorno a te, con la distanza. Qui facciamo finta di essere a Milano.',
+    { t: 'Vicino a te', s: 'Con «Vicino a me» vedi gli studi intorno a te, con la distanza.',
       go: () => { clearFilters(); root('explore'); sheet('peek'); }, at: () => $('#chips [data-a="near"]'), click: () => IM.setLoc(45.4642, 9.19, 'Milano') },
-    { t: 'Entra in uno studio', s: 'Tocca uno studio per aprire la sua scheda: indirizzo, stili, orari, e se è aperto adesso.',
+    { t: 'Entra in uno studio', s: 'Tocca uno studio per aprire la sua scheda: indirizzo, stili e orari.',
       go: () => { if (!S.loc) IM.setLoc(45.4642, 9.19, 'Milano'); root('explore'); sheet('half'); }, at: () => $(`#panel [data-a="studio"][data-id="${SID}"], #panel [data-id="${SID}"]`), click: () => IM.openStudio(SID) },
-    { t: 'Chi ci lavora', s: 'Nella scheda Artisti vedi i tatuatori dello studio, e anche i piercer, ognuno con il suo profilo e le sue foto.',
+    { t: 'Chi ci lavora', s: 'Qui vedi i tatuatori e i piercer dello studio, ognuno con il suo profilo.',
       go: () => { studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel .tab-body .grid3 > *') || $('#panel [data-t="artisti"]') },
     { t: 'Le foto dei lavori', s: 'In «Lavori» trovi i tatuaggi dello studio. Tocca una foto per vederla in grande.',
       go: () => { studioAt(SID, 'lavori'); sheet('full'); }, at: () => $('#panel .tab-body .tile'), click: true },
-    { t: 'Salva e dona dobloni', s: 'Sotto la foto puoi salvarla nel tuo Bottino o donare dobloni al tatuatore: è il «mi piace» di InkMap. Per farlo basta un account gratuito.',
-      go: () => { role('client'); studioAt(SID, 'lavori'); openWork(); }, at: () => byText('#modal-root button', /Dona/) },
-    { t: 'A schermo intero', s: 'Tocca di nuovo la foto: si apre a schermo intero. Due dita o un doppio tocco per ingrandire i dettagli.',
-      go: () => { role('client'); studioAt(SID, 'lavori'); openWork(); }, at: () => $('#modal-root .lb-img'), click: true, after: async (tk) => { await wait(1300, tk); dblTapZoom(); } },
-    { t: 'Prenota un appuntamento', s: 'Con «Prenota» vedi subito i giorni liberi e quelli occupati, scegli l\'artista e l\'orario, e lo studio ti conferma.',
+    { t: 'Dobloni e schermo intero', s: 'Puoi donare dobloni al tatuatore: è il «mi piace» di InkMap. Tocca di nuovo la foto per vederla a schermo intero.',
+      go: () => { role('client'); studioAt(SID, 'lavori'); openWork(); }, at: () => $('#modal-root .lb-img'), click: true, after: async (tk) => { await wait(1200, tk); dblTapZoom(); } },
+    { t: 'Prenota un appuntamento', s: 'Con «Prenota» vedi i giorni liberi e quelli occupati, scegli artista e orario.',
       go: () => { role('client'); studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel .book-cta'), click: true },
-    { t: 'Chatta con lo studio', s: 'Se lo studio ha la chat attiva puoi scrivergli subito. Se è spenta, mandi una richiesta e ti rispondono appena possono.',
+    { t: 'Chatta con lo studio', s: 'Se la chat è attiva scrivi subito allo studio. Se è spenta mandi una richiesta.',
       go: () => { role('client'); studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel [data-a="chatStudio"]') },
-    { t: 'Lavori appena pubblicati', s: 'Nella pagina Mappa scorrono da sole le ultime foto pubblicate dai tatuatori. «Vedi tutti» apre la Vetrina con tutti i lavori.',
+    { t: 'Lavori appena pubblicati', s: 'Sulla mappa scorrono le ultime foto dei tatuatori. «Vedi tutti» apre la Vetrina.',
       go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#vt-strip') },
-    { t: 'Walk-in: entra senza appuntamento', s: 'Quando uno studio organizza un walk-in, il suo puntino lampeggia sulla mappa e ti arriva un avviso. Qui li trovi tutti.',
+    { t: 'Walk-in e convention', s: 'Quando c\'è un walk-in o una tattoo convention, sulla mappa lampeggia e ti arriva un avviso.',
       go: () => { root('explore'); sheet('peek'); }, at: () => $('#chips [data-a="walkins"]'), click: true },
-    { t: 'Le tattoo convention', s: 'In basso a destra ci sono le tattoo convention. Nei giorni della fiera la città lampeggia sulla mappa.',
-      go: () => { root('explore'); sheet('peek'); }, at: () => $('.cv-fab') || $('[data-a="cvOpen"]'), click: true },
-    { t: 'Segui i guest artist', s: 'I guest artist girano l\'Italia. Apri il loro tour e vedi le tappe sulla mappa, unite da una rotta tratteggiata.',
-      go: () => { root('guests'); sheet('half'); }, at: () => $('#panel [data-a="tour"]'), click: true },
-    { t: 'Dobloni e forziere', s: 'Ogni giorno apri il forziere, raccogli dobloni, timbri e tesori nascosti nella mappa. Più esplori, più sali di grado.',
-      go: () => { root('explore'); sheet('half'); }, at: () => $('#nav [data-v="log"]') || $('#nav [data-v="loot"]') },
-    { t: 'Crea il tuo account', s: 'Per prenotare, chattare e donare dobloni basta un account gratuito da cliente. Buon viaggio, marinaio! ⚓',
+    { t: 'Segui i guest artist', s: 'Apri il tour di un guest artist e vedi le sue tappe, unite da una rotta tratteggiata.',
+      go: () => { role('client'); root('guests'); sheet('half'); }, at: () => $('#panel [data-a="tour"]'), click: true },
+    { t: 'Il contest della settimana', s: 'Ogni contest ha uno stile. I tatuatori iscrivono le foto, e tu scegli il tatuaggio più bello.',
+      go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#panel .ct-banner .btn'), click: true },
+    { t: 'Battaglia navale!', s: 'Due navi, due tatuaggi anonimi. Tocca la vela che ti piace: la tua nave spara e l\'altra affonda!',
+      go: () => { role('client'); IM.go('contest', { id: 'ct-demo-black' }); sheet('full'); }, at: () => $('#panel [data-a="ctBattle"]'), click: true,
+      after: async (tk) => { await wait(1500, tk); const s = $('#battle .bt-ship.s0 .bt-sail'); if (s) { cur = s; follow(); await wait(900, tk); tap(); cur = null; s.click(); } } },
+    { t: 'Il vincitore', s: 'A fine contest c\'è il podio. Il vincitore ha la corona sulla mappa per una settimana.',
+      go: () => { role('client'); IM.go('contest', { id: 'ct-demo-fine' }); sheet('full'); }, at: () => $('#panel .ct-podium') },
+    { t: 'Crea il tuo account', s: 'Con un account gratuito prenoti, chatti, voti e raccogli dobloni. Buon viaggio, marinaio! ⚓',
       go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="auth"]') }
   ];
 
   const TATUATORI = [
-    { t: 'InkMap per i tatuatori', s: 'Ti mostro come metti il tuo studio sulla mappa e come lo gestisci ogni giorno. Puoi mettere in pausa quando vuoi.',
+    { t: 'InkMap per i tatuatori', s: 'Ti mostro come metti il tuo studio sulla mappa e come lo gestisci. Puoi mettere in pausa quando vuoi.',
       go: () => { role('visitor'); clearFilters(); root('explore'); sheet('peek'); IM.map.home(); } },
-    { t: 'Registra il tuo studio', s: 'Crei un account da Tatuatore e mandi la richiesta per il tuo studio: nome, indirizzo, stili e contatti.',
+    { t: 'Registra il tuo studio', s: 'Crei un account da Tatuatore e mandi la richiesta: nome, indirizzo, stili e contatti.',
       go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="wizard"]'), click: true },
-    { t: 'L\'approvazione', s: 'Chi gestisce InkMap controlla la richiesta e la approva. Da quel momento il tuo studio compare sulla mappa con il puntino arancione.',
+    { t: 'L\'approvazione', s: 'Chi gestisce InkMap approva la richiesta, e il tuo studio compare sulla mappa.',
       go: () => { role('admin'); mtab('req'); sheet('full'); }, at: () => byText('#panel button', /Approva/) || $('#panel [data-t="req"]') },
-    { t: 'La tua Bottega', s: 'Quando entri col tuo account trovi la Bottega: tutto il tuo studio in un posto solo.',
+    { t: 'La tua Bottega', s: 'Col tuo account trovi la Bottega: tutto il tuo studio in un posto solo.',
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => $('#panel .tabs') },
-    { t: 'Chat accesa o spenta', s: 'Con un tocco attivi o spegni la chat con i clienti. Quando è spenta ricevi solo le richieste.',
+    { t: 'Chat accesa o spenta', s: 'Con un tocco accendi o spegni la chat con i clienti.',
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => { const i = $('#panel [data-ch="chatToggle"]'); return i && i.closest('label'); } },
-    { t: 'Organizza un walk-in', s: 'Scegli il giorno e gli orari del walk-in. Il tuo puntino lampeggia sulla mappa e i clienti della zona ricevono un avviso.',
+    { t: 'Organizza un walk-in', s: 'Scegli giorno e orari: il tuo puntino lampeggia e i clienti della zona ricevono un avviso.',
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => $('#panel .wk-new'), click: true },
-    { t: 'L\'agenda', s: 'Nell\'Agenda gestisci appuntamenti, giorni chiusi e guest. I clienti vedono subito i giorni liberi e quelli occupati.',
+    { t: 'Agenda e richieste', s: 'Nell\'agenda gestisci appuntamenti, giorni chiusi e guest. Le richieste dei clienti arrivano qui.',
       go: () => { role('studio'); mtab('agenda'); sheet('full'); }, at: () => $('#panel [data-t="agenda"]') },
-    { t: 'Richieste e messaggi', s: 'Qui arrivano le richieste e le chat dei clienti: rispondi, conferma o proponi un\'altra data.',
-      go: () => { role('studio'); mtab('req'); sheet('full'); }, at: () => $('#panel [data-t="req"]') },
-    { t: 'Pubblica le foto', s: 'Pubblica le foto dei tuoi lavori, con artista e stile. Finiscono nella tua scheda e nella striscia che tutti vedono sulla mappa.',
+    { t: 'Pubblica le foto', s: 'Pubblica i tuoi lavori con artista e stile: finiscono nella tua scheda e sulla mappa.',
       go: () => { role('studio'); mtab('pub'); sheet('full'); }, at: () => $('#panel .drop') },
-    { t: 'Tatuatori e piercer', s: 'Aggiungi i tatuatori resident e i piercer che lavorano con te, ognuno con il suo profilo e le sue foto.',
+    { t: 'Tatuatori e piercer', s: 'Aggiungi i resident e i piercer che lavorano con te, ognuno con il suo profilo.',
       go: () => { role('studio'); mtab('art'); sheet('full'); }, at: () => $('#panel form[data-form="addArtist"]') },
-    { t: 'La tua scheda', s: 'Nella Scheda scrivi la descrizione, gli hashtag dei tuoi stili (#dotwork, #blackwork…) e gli orari di apertura.',
+    { t: 'La tua scheda', s: 'Scrivi la descrizione, gli hashtag dei tuoi stili e gli orari di apertura.',
       go: () => { role('studio'); mtab('card'); sheet('full'); }, at: () => $('#panel input[name="tags"]') },
-    { t: 'I dobloni dei clienti', s: 'I clienti ti regalano dobloni sulle foto dei tuoi lavori. Qui vedi quanti ne hai ricevuti, e i cuori.',
+    { t: 'Il contest', s: 'Quando si apre un contest il bottone lampeggia. Tocca una foto per iscriverla: fino a due per tatuatore.',
+      go: () => { role('studio'); IM.go('contest', { id: 'ct-demo-jap' }); sheet('full'); }, at: () => $('#panel [data-a="ctToggle"]'), click: true },
+    { t: 'Battaglie e corona', s: 'I clienti votano con le battaglie navali, a foto anonime. Chi vince ha la corona sulla mappa.',
+      go: () => { role('studio'); IM.go('contest', { id: 'ct-demo-fine' }); sheet('full'); }, at: () => $('#panel .ct-podium') },
+    { t: 'I dobloni dei clienti', s: 'I clienti ti regalano dobloni sulle foto. Qui vedi quanti ne hai ricevuti.',
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => $('#panel .kpis') },
-    { t: 'I fornitori', s: 'Solo voi tatuatori vedete i negozi di materiale: li trovi in «Fornitori». I clienti non li vedono.',
+    { t: 'I fornitori', s: 'Solo voi tatuatori vedete i negozi di materiale, in «Fornitori».',
       go: () => { role('studio'); root('explore'); sheet('peek'); }, at: () => $('#chips .shops-chip'), click: true },
-    { t: 'Il diario del guest', s: 'Se lavori come guest hai il Diario di rotta: il calendario di dove sei, in quale studio o convention, giorno per giorno.',
+    { t: 'Il diario del guest', s: 'Se fai il guest hai il Diario di rotta: dove sei, giorno per giorno.',
       go: () => { role('guest'); root('explore'); sheet('peek'); }, at: () => $('.rt-pill'), click: true },
-    { t: 'Serve aiuto?', s: 'Se qualcosa non funziona apri un ticket: arriva direttamente a chi gestisce l\'app.',
-      go: () => { role('studio'); mtab('tk'); sheet('full'); }, at: () => $('#panel [data-a="newTicket"]') },
-    { t: 'Pronto a salpare?', s: 'Registrati come Tatuatore e manda la richiesta per il tuo studio. Ci vediamo sulla mappa! ⚓',
-      go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="wizard"]') }
+    { t: 'Serve aiuto?', s: 'Se qualcosa non funziona apri un ticket. Registrati come Tatuatore: ci vediamo sulla mappa! ⚓',
+      go: () => { role('studio'); mtab('tk'); sheet('full'); }, at: () => $('#panel [data-a="newTicket"]') }
   ];
 
   // doppio tocco simulato sulla foto a schermo intero
@@ -251,6 +256,7 @@
   };
 
   const runStep = async (st, i, tk) => {
+    const t0 = Date.now(); IM.tourLog[i] = t0;
     cur = null; ring.classList.remove('on');
     closeAll();
     caption(st, i);
@@ -275,7 +281,8 @@
       await wait(400, tk);
     }
     if (st.after) await st.after(tk);
-    await wait(Math.max(4200, st.s.length * 62), tk);
+    if (VIDEO && DUR[i]) await wait(Math.max(300, t0 + DUR[i] * 1000 - Date.now()), tk);
+    else await wait(Math.max(4200, st.s.length * 62), tk);
   };
   const play = async (i) => {
     const tk = ++token;
@@ -295,6 +302,8 @@
     cap.classList.add('end'); cap.classList.remove('at-top');
     cap.querySelector('.tr-badge').textContent = 'Fine del tour';
     cap.querySelector('.tr-t').textContent = 'Tutto qui! ⚓';
+    IM.tourLog.end = Date.now();
+    if (VIDEO) document.title = 'LOG:' + IM.tourLog.join(',') + ',' + IM.tourLog.end; // per sincronizzare la voce del video
     cap.querySelector('.tr-s').innerHTML = VIDEO ? 'Provala sul telefono: <b>inkmaptattoo.github.io/inkmap</b>' : `<span class="tr-endbtns"><button class="btn primary sm" data-tr="again">↺ Rivedilo</button><button class="btn sm" data-tr="other">Guarda il tour ${PATH === 'clienti' ? 'per i tatuatori' : 'per i clienti'}</button><button class="btn sm" data-tr="close">Chiudi</button></span>`;
     cap.querySelector('.tr-prog i').style.width = '100%';
   };
@@ -302,6 +311,9 @@
   // per le prove: a che passo siamo e saltare a un passo
   IM.tourState = () => ({ idx, n: steps.length, t: steps[idx] && steps[idx].t, target: found, paused });
   IM.tourGo = (i) => play(i);
+  // il testo che la voce legge in ogni passo
+  const SAY = (st) => (st.t + (/[.!?]$/.test(st.t) ? ' ' : '. ') + st.s.replace(' Puoi mettere in pausa quando vuoi.', '')).replace(/[«»#⚓]/g, '').replace(/\s+/g, ' ').trim();
+  IM.tourVoice = () => (PATH === 'clienti' ? CLIENTI : TATUATORI).map(SAY);
 
   document.addEventListener('DOMContentLoaded', () => {
     // parte dopo IM.start (registrato prima di questo): la demo è già pronta
