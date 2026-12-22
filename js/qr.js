@@ -367,7 +367,7 @@
   const FRIEND = 25, NEWBIE = 10, MAXF = 50; // dobloni a chi invita, a chi arriva, amici premiati al massimo
   QR.FRIEND = FRIEND;
   const myCode = () => (IM.cloud && IM.cloud.on ? IM.cloud.uid() : IM.userId());
-  QR.inviteLink = () => location.origin + location.pathname + '?a=' + encodeURIComponent(myCode() || '');
+  QR.inviteLink = () => { const c = myCode(); return location.origin + location.pathname + (c ? '?a=' + encodeURIComponent(c) : ''); };
   // chi mi ha invitato (vale 60 giorni), da mandare al database quando creo l'account
   QR.inviter = () => { const r = store.get('inkmap.inv'); return r && Date.now() - r.t < REF_DAYS * DAY ? r.uid : null; };
   const takeInvite = () => {
