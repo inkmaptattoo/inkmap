@@ -140,7 +140,7 @@
       if (!s) return { title: 'Studio', html: h.empty('Questo studio non è più sulla mappa.') };
       const arts = IM.artistsOf(id), works = IM.worksOf(id), posts = IM.postsOf(id), guests = IM.guestsAt(id);
       const saved = S.game.saved.includes(id), d = IM.dist(s), rg = G.regionById(s.region), tab = S.ui.stab;
-      let html = `<div class="cover-wrap">${IM.art.cover(s)}
+      let html = `${IM.qr ? IM.qr.welcome(id) : ''}<div class="cover-wrap">${IM.art.cover(s)}
         <span class="cover-badges">${IM.wk.openNow(s) ? h.pill('🔥 Walk-in aperto', 'red') : IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}${IM.pc.has(id) ? IM.pc.pill() : ''}${IM.pro.coinsOfStudio(id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfStudio(id)), 'white') : ''}</span>
         ${s.isNew ? '<span class="ribbon">Nuovo!</span>' : ''}${s.suspended ? '<span class="ribbon red">Sospeso</span>' : ''}</div>
       <div class="studio-head">
@@ -149,7 +149,7 @@
         <p class="tagline">${IM.esc(s.tagline)}</p>
         ${h.tags(IM.studioTags(s).filter((t) => !t.includes('_')), 9)}
       </div>
-      ${IM.ct ? IM.ct.studioBadge(id) : ''}
+      ${IM.ct ? IM.ct.studioBadge(id) : ''}${IM.qr ? IM.qr.badge(id) : ''}
       ${IM.wk.studioBlock(s)}
       <div class="actions4">
         <button class="act ${s.chatEnabled ? 'go' : 'off'}" data-a="chatStudio" data-id="${id}">${IM.ico('chat')}<span>${s.chatEnabled ? 'Chatta' : 'Chat off'}</span></button>
@@ -192,7 +192,7 @@
       html += '</div>';
       // su telefono il carosello della mappa resterebbe sotto il pannello: gli studi vicini li mostro qui
       if (IM.isMobile()) {
-        const near = IM.visibleStudios().filter((x) => x.id !== id).map((x) => ({ x, d: IM.haversine(s.lat, s.lon, x.lat, x.lon) })).filter((o) => o.d < 160).sort((a, b) => a.d - b.d).slice(0, 6);
+        const near = IM.visibleStudios().filter((x) => x.id !== id).map((x) => ({ x, d: IM.haversine(s.lat, s.lon, x.lat, x.lon) })).filter((o) => o.d < 160).sort((a, b) => (IM.qr ? IM.qr.near(a.x.id, a.d) - IM.qr.near(b.x.id, b.d) : a.d - b.d)).slice(0, 6);
         if (near.length) html += h.sec('Qui vicino') + `<div class="hscroll nb-scroll">${near.map((o, i) => IM.pop.card(o.x, o.d, i)).join('')}</div>`;
       }
       return { title: s.name, icon: 'door', html };

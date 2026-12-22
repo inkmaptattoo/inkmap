@@ -45,6 +45,7 @@
   const isStaff = () => !!C.profile && (C.profile.role === 'admin' || C.profile.role === 'mod');
   C.isOwner = () => !!C.profile && C.profile.role === 'admin';
   C.isMod = () => !!C.profile && C.profile.role === 'mod';
+  C.uid = () => me;
 
   const ERRS = [
     [/invalid login|invalid credentials/i, 'Email o password sbagliate.'],
@@ -536,6 +537,29 @@
     return error ? { ok: false, msg: ctMsg(error) } : { ok: true, n: data };
   };
   C.ctPairs = async (cid) => { if (!me) return []; const { data, error } = await sb.rpc('contest_my_pairs', { p_contest: cid }); return error ? [] : data; };
+  /* ---------- QR degli studi e «porta un amico» ---------- */
+  C.qrHit = (sid) => { sb.rpc('qr_hit', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkMap: scansione QR non contata', error.message); }); };
+  C.qrRanks = async () => {
+    const { data, error } = await sb.rpc('qr_ranks');
+    if (error) { console.warn('InkMap: classifica QR', error.message); return new Map(); }
+    return new Map((data || []).map((r) => [r.studio_id, r.n]));
+  };
+  C.qrStats = async (sid) => {
+    const { data, error } = await sb.rpc('qr_stats', { p_sid: sid });
+    if (error) { console.warn('InkMap: numeri del QR', error.message); return null; }
+    const r = (data || [])[0] || {}; return { scans30: r.scans30 || 0, scans: r.scans || 0, signups: r.signups || 0, signups90: r.signups90 || 0 };
+  };
+  C.qrBoard = async () => {
+    const { data, error } = await sb.rpc('qr_board');
+    if (error) throw error;
+    return (data || []).map((r) => ({ sid: r.studio_id, scans: r.scans || 0, signups: r.signups || 0 }));
+  };
+  C.myInvites = async () => {
+    const { data, error } = await sb.rpc('my_invites');
+    if (error) throw error;
+    return data || 0;
+  };
+
   C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkMap: classifica', error.message); return null; } return data; };
   C.convJoin = async (id, join) => {
     settle('conventions', id);
@@ -590,7 +614,7 @@
     if (name.length < 2) return authErr('Scrivi il tuo nome (almeno 2 lettere).');
     if (pw.length < 6) return authErr('La password deve avere almeno 6 caratteri.');
     authBusy(form, true, 'Creo l\'account…');
-    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { name, kind }, emailRedirectTo: here() } });
+    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: Object.assign({ name, kind }, IM.qr && IM.qr.ref() ? { ref: IM.qr.ref() } : {}, IM.qr && IM.qr.inviter() ? { inv: IM.qr.inviter() } : {}), emailRedirectTo: here() } });
     authBusy(form, false);
     if (error) return authErr(errText(error));
     if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) return authErr('C\'è già un account con questa email: prova ad accedere.');
@@ -655,6 +679,7 @@
   };
   const welcome = () => {
     const P = C.profile; if (!P) return;
+    if (IM.qr) IM.qr.welcomeGift();
     IM.sfx('level'); IM.confetti({ n: 140 });
     const pro = P.role === 'tattoo';
     if (P.role === 'piercer') {

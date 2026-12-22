@@ -233,6 +233,7 @@
     const tks = D().tickets.filter((t) => t.userId === uid);
     let html = `<div class="profile-head">${h.av(me.seed, 'xl')}<div><h2 class="pirate">${IM.esc(me.name)}</h2><p class="muted">${rk.emo} ${rk.n} · ${S.game.coins} dobloni</p></div></div>`;
     html += proPending(uid);
+    if (IM.qr) html += IM.qr.inviteBox();
     const appts = IM.cal.mine().filter((b) => b.date >= IM.today() && IM.cal.LIVE(b));
     html += h.sec('I miei appuntamenti', `<button class="link" data-a="nav" data-v="agenda">${IM.ico('calendar', 'tiny')} Agenda</button>`);
     html += appts.length ? appts.slice(0, 2).map((b) => IM.cal.card(b)).join('') + (appts.length > 2 ? `<button class="btn block" data-a="nav" data-v="agenda">Vedi tutti (${appts.length})</button>` : '')
@@ -264,7 +265,9 @@
     const unreadT = threads.filter((t) => t.unreadStudio).length, newR = reqs.filter((r) => r.status === 'nuova').length;
     const tab = S.ui.mtab || 'home';
     let html = `<div class="dash-head"><span class="post-av lg">${IM.art.cover(s)}</span><div><h2 class="pirate">${IM.esc(s.name)}</h2><p class="muted">${IM.esc(IM.me().name)} · ${IM.esc(s.city)} ${h.pill(IM.ico('check', 'tiny') + ' Sulla mappa', 'green')}</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['agenda', 'Agenda', IM.cal.badge()], ['msg', 'Messaggi', unreadT], ['req', 'Richieste', newR], ['pub', 'Pubblica'], ['art', 'Artisti'], ['card', 'Scheda'], ['tk', 'Ticket']], tab);
+    html += tabs([['home', 'Panoramica'], ['agenda', 'Agenda', IM.cal.badge()], ['msg', 'Messaggi', unreadT], ['req', 'Richieste', newR], ['pub', 'Pubblica'], ['art', 'Artisti'], ['card', 'Scheda'], ['qr', 'QR'], ['tk', 'Ticket']], tab);
+    if (tab === 'home' || tab === 'qr') html += `<button class="btn primary big block qr-showbtn" data-a="qrShow"><span class="qr-mini">${IM.qr.svg(IM.qr.link(sid), 40)}</span> Mostra QR al cliente</button>`;
+    if (tab === 'qr') html += IM.qr.studioTab(s);
     if (tab === 'agenda') html += IM.cal.pro({ sid });
     if (tab === 'home') {
       const coins = IM.pro.coinsOfStudio(sid);
@@ -438,9 +441,10 @@
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
     let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
+    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
+    if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
     if (tab === 'home') {
       const vis = IM.visibleStudios();

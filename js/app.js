@@ -241,8 +241,10 @@
     });
   };
   IM.sorted = (list) => {
-    if (S.loc) return list.slice().sort((a, b) => IM.dist(a) - IM.dist(b));
-    return list.slice().sort((a, b) => (b.likes || 0) - (a.likes || 0));
+    // gli studi ambasciatori (portano clienti con il loro QR) salgono un po', senza scavalcare chi è molto più vicino
+    const lv = (s) => (IM.qr ? IM.qr.lvl(s.id) : 0), nd = (s) => (IM.qr ? IM.qr.near(s.id, IM.dist(s)) : IM.dist(s));
+    if (S.loc) return list.slice().sort((a, b) => nd(a) - nd(b));
+    return list.slice().sort((a, b) => ((b.likes || 0) * (1 + 0.1 * lv(b))) - ((a.likes || 0) * (1 + 0.1 * lv(a))));
   };
   IM.applyFilters = () => {
     const list = IM.filtered();
@@ -686,6 +688,7 @@
     IM.map.home();
     IM.splash();
     if (IM.cloud && IM.cloud.on) IM.cloud.afterStart();
+    if (IM.qr) { IM.qr.init(); IM.qr.loadRanks().then(() => IM.applyFilters()).catch(() => {}); }
   };
   document.addEventListener('DOMContentLoaded', IM.start);
 })(window.IM);

@@ -76,7 +76,7 @@
     else if (o.mode === 'studio') { const s = IM.studio(o.id); if (!s) return; c = s; ex = s.id; title = 'Qui vicino'; sub = 'a ' + s.name; ico = 'pin'; }
     else { c = IM.map.centerLatLon(); title = 'In questa zona'; }
     let pool = IM.filtered(); if (pool.length < 4) pool = IM.visibleStudios();
-    let list = pool.filter((s) => s.id !== ex).map((s) => ({ s, d: IM.haversine(c.lat, c.lon, s.lat, s.lon) })).sort((a, b) => a.d - b.d);
+    let list = pool.filter((s) => s.id !== ex).map((s) => ({ s, d: IM.haversine(c.lat, c.lon, s.lat, s.lon) })).sort((a, b) => (IM.qr ? IM.qr.near(a.s.id, a.d) - IM.qr.near(b.s.id, b.d) : a.d - b.d));
     if (o.mode === 'studio') list = list.filter((x) => x.d < 160);
     list = list.slice(0, 8);
     const el = IM.$('#nearby');

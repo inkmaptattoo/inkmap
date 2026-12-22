@@ -28,12 +28,17 @@
     if (!c || c.status === 'cancelled') return 'off';
     const t = today();
     if (t <= c.submitUntil) return 'iscrizioni';
+    // iscrizioni chiuse con meno tatuatori del minimo: niente battaglie finché lo staff non allunga o annulla
+    if ((c.minArtists || 0) > CT.artistsIn(c)) return 'pochi';
     if (t < c.voteFrom) return 'attesa';
     if (t <= c.voteUntil) return 'voto';
     return 'finito';
   };
   CT.all = () => list().filter((c) => c.status !== 'cancelled').sort((a, b) => (b.voteFrom || '').localeCompare(a.voteFrom || ''));
   CT.entriesOf = (cid, approvedOnly) => entries().filter((e) => e.contestId === cid && (!approvedOnly || e.status === 'approved') && IM.work(e.workId));
+  // quanti tatuatori diversi hanno almeno una foto approvata
+  CT.artistsIn = (c) => new Set(CT.entriesOf(c.id, true).map((e) => e.artistId || e.studioId || e.uid)).size;
+  CT.MIN = 6;
   // il contest da mostrare adesso: prima uno in votazione, poi uno con le iscrizioni aperte, poi l'ultimo finito da meno di 7 giorni
   CT.current = () => {
     const all = CT.all();
@@ -170,7 +175,7 @@
   };
 
   /* ---------- pagina del contest ---------- */
-  const PH = { iscrizioni: ['Iscrizioni aperte', 'orange'], attesa: ['Si vota presto', 'blue'], voto: ['Si vota!', 'red'], finito: ['Concluso', 'grey'], off: ['Annullato', 'grey'] };
+  const PH = { iscrizioni: ['Iscrizioni aperte', 'orange'], attesa: ['Si vota presto', 'blue'], voto: ['Si vota!', 'red'], finito: ['Concluso', 'grey'], pochi: ['Pochi iscritti', 'grey'], off: ['Annullato', 'grey'] };
   const tile = (w, extra = '', attrs = '') => `<span class="ct-tile" ${attrs} style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${extra}</span>`;
   const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? s.name + ' · ' + s.city : 'Guest artist' }; };
 
@@ -197,6 +202,11 @@
         html += h.sec('🏆 Il podio');
         html += pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${IM.esc(x.name)}</b><small>${IM.esc(x.place)}</small><small class="ct-pct">${p.pct}% delle battaglie vinte</small></button>`; }).join('')}</div>`
           : (isStaff() || !online() ? h.empty('Sto calcolando il podio…', 'trophy') : h.empty('Il podio arriva a breve: lo staff lo sta proclamando.', 'trophy'));
+      }
+      if (c.minArtists) {
+        const na = CT.artistsIn(c);
+        if (ph === 'pochi') html += `<div class="note orange">${IM.ico('info')} <span><b>Servono almeno ${c.minArtists} tatuatori</b>: per ora ne sono in gara ${na}. Le battaglie partono quando si arriva al minimo.</span></div>` + (isStaff() ? `<div class="row-btns"><button class="btn primary" data-a="ctExtend" data-id="${c.id}">${IM.ico('calendar')} Allunga le iscrizioni di 4 giorni</button></div>` : '');
+        else if (ph === 'iscrizioni') html += `<p class="muted small">Si parte con almeno <b>${c.minArtists} tatuatori</b> in gara (ora ${na}).</p>`;
       }
       if ((ph === 'iscrizioni' || ph === 'attesa') && !CT.canEnter()) html += `<div class="note blue">${IM.ico('calendar')} <span>Le battaglie navali iniziano <b>${dayW(c.voteFrom)}</b>: torna a votare il tatuaggio più bello!</span></div>`;
 
@@ -280,6 +290,14 @@
   };
   IM.A.ctApprove = (el) => setStatus(el.dataset.id, 'approved');
   IM.A.ctReject = (el) => setStatus(el.dataset.id, 'rejected');
+  IM.A.ctExtend = (el) => {
+    const c = CT.get(el.dataset.id); if (!c) return;
+    const span = Math.max(0, Math.round((new Date(c.voteUntil + 'T12:00:00') - new Date(c.voteFrom + 'T12:00:00')) / 864e5));
+    c.submitUntil = add(today(), 4); c.voteFrom = add(c.submitUntil, 1); c.voteUntil = add(c.voteFrom, span);
+    notifyCrew(`🏆 Contest ${c.tag}: iscrizioni prolungate fino a ${dayW(c.submitUntil)}! Servono almeno ${c.minArtists} tatuatori: iscrivi le tue foto.`);
+    IM.save(); IM.renderChips(); IM.sfx('pop'); IM.refresh();
+    IM.toast(`Iscrizioni allungate fino a <b>${dayW(c.submitUntil)}</b>. Ho avvisato i tatuatori.`, 'trophy');
+  };
   IM.A.ctReproclaim = (el) => { const c = CT.get(el.dataset.id); if (!c) return; c.podium = null; proclaim(c); };
   IM.A.ctCancelAsk = (el) => IM.modal(`<h3>Annullare il contest?</h3><p class="muted">Sparisce dall'app per tutti, con le foto iscritte. Non si può annullare.</p><div class="row-btns"><button class="btn" data-a="closeModal">Tienilo</button><button class="btn primary danger" data-a="ctCancel" data-id="${el.dataset.id}">${IM.ico('trash')} Annulla il contest</button></div>`, { cls: 'narrow' });
   IM.A.ctCancel = (el) => {
@@ -300,6 +318,7 @@
       <label class="fld"><span>Stile</span><select name="tag">${tags.map((t) => `<option>${t}</option>`).join('')}</select></label>
       <label class="fld"><span>Iscrizioni fino al</span><input type="date" name="sub" value="${fri}" min="${today()}" required></label>
       <div class="two"><label class="fld"><span>Battaglie dal</span><input type="date" name="from" value="${sat}" required></label><label class="fld"><span>al</span><input type="date" name="to" value="${sun}" required></label></div>
+      <label class="fld"><span>Minimo di tatuatori in gara</span><input type="number" name="min" value="${CT.MIN}" min="2" max="60" required></label>
       <button class="btn primary big" type="submit">${IM.ico('trophy')} Lancia il contest</button></form>`;
     const all = CT.all();
     html += h.sec('Contest', `<small class="muted">${all.length}</small>`);
@@ -307,15 +326,15 @@
     return html;
   };
   IM.F.ctNew = (f) => {
-    const tag = f.tag.value, sub = f.sub.value, from = f.from.value, to = f.to.value;
+    const tag = f.tag.value, sub = f.sub.value, from = f.from.value, to = f.to.value, min = Math.max(2, Math.min(60, parseInt(f.min.value, 10) || CT.MIN));
     if (!sub || !from || !to) return IM.toast('Scegli le date.', 'info');
     if (sub < today()) return IM.toast('Le iscrizioni non possono chiudersi nel passato.', 'info');
     if (from <= sub) return IM.toast('Le battaglie iniziano dopo la chiusura delle iscrizioni.', 'info');
     if (to < from) return IM.toast('L\'ultimo giorno di battaglie viene dopo il primo.', 'info');
     if (CT.all().some((c) => c.tag === tag && CT.phase(c) !== 'finito')) return IM.toast(`C'è già un contest ${tag} in corso.`, 'info');
-    const c = { id: IM.uid('ct'), tag, submitUntil: sub, voteFrom: from, voteUntil: to, status: 'active', createdAt: Date.now(), podium: null };
+    const c = { id: IM.uid('ct'), tag, submitUntil: sub, voteFrom: from, voteUntil: to, status: 'active', createdAt: Date.now(), podium: null, minArtists: min };
     list().push(c);
-    notifyCrew(`🏆 Contest ${tag} aperto! Iscrivi fino a ${MAX_ENTRIES} foto entro ${dayW(sub)}: le battaglie navali iniziano ${dayW(from)}.`);
+    notifyCrew(`🏆 Contest ${tag} aperto! Iscrivi fino a ${MAX_ENTRIES} foto entro ${dayW(sub)}: le battaglie navali iniziano ${dayW(from)} (si parte con almeno ${min} tatuatori).`);
     IM.save(); IM.renderChips(); IM.sfx('pop');
     IM.toast(`Contest <b>${IM.esc(tag)}</b> lanciato! Ho avvisato tutti i tatuatori.`, 'trophy');
     IM.go('contest', { id: c.id });

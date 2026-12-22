@@ -450,7 +450,8 @@
     const p = proj.get(s.id);
     // walk-in: oggi il puntino lampeggia con i cerchi rossi e la bandierina; nei prossimi giorni solo la bandierina
     const wk = IM.wk ? IM.wk.mark(s) : null;
-    const cls = 'pin mk' + (sel ? ' sel' : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '') + (wk ? ' wk-' + wk.state : '');
+    const amb = IM.qr ? IM.qr.lvl(s.id) : 0;
+    const cls = 'pin mk' + (sel ? ' sel' : '') + (amb ? ' amb amb-' + amb : '') + (sel && fresh ? ' fresh' : '') + (s.id === flashId ? ' new' : '') + (s.chatEnabled ? ' chat' : '') + (bub ? ' has-bub' : '') + (wk ? ' wk-' + wk.state : '');
     const wkRings = wk && wk.state === 'now' ? `<g class="wk-rings"${sel ? ' transform="translate(0 -26)"' : ''}><circle class="wk-ring r1" r="12"/><circle class="wk-ring r2" r="12"/><circle class="wk-ring r3" r="12"/></g>` : '';
     const wkW = wk ? Math.round(wk.label.length * 6.3 + 30) : 0;
     const wkFlag = wk ? `<g class="wk-flag" transform="translate(${sel ? 15 : 13} ${sel ? -26 : 0})"><rect x="0" y="-9.5" width="${wkW}" height="19" rx="9.5"/><g transform="translate(11 0) scale(.56)">${IM.art.flame()}</g><text x="20" y="3.8">${IM.esc(wk.label)}</text></g>` : '';
@@ -459,7 +460,9 @@
       : `<g class="mk-b"><circle class="mk-halo" r="14"/><circle class="mk-dot" r="8.5"/><circle cx="-2.8" cy="-2.8" r="2.4" fill="#fff" opacity=".85"/></g>${bub ? `<g transform="translate(0 -13)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl" y="-17">${IM.esc(s.name)}</text>`}`;
     // corona: lo studio ha vinto un contest negli ultimi 7 giorni
     const crown = IM.ct && IM.ct.crownOf(s.id) ? `<g class="mk-crown" transform="translate(${sel ? -13 : -10} ${sel ? -38 : -10})"><path d="M-8 5 L-6.5 -5 L-2.6 0 L0 -7 L2.6 0 L6.5 -5 L8 5 Z" fill="#ffd23f" stroke="#2b1a10" stroke-width="2.2" stroke-linejoin="round"/></g>` : '';
-    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${wkRings}${wkFlag}${inner}${crown}</g></g>`;
+    // stellina: studio ambasciatore (porta clienti nell'app con il suo QR)
+    const star = amb && !crown ? `<g class="mk-amb" transform="translate(${sel ? 12 : 9} ${sel ? -38 : -9})"><path d="M0 -7 L2 -2.3 7 -2 3.1 1.3 4.3 6.3 0 3.6 -4.3 6.3 -3.1 1.3 -7 -2 -2 -2.3Z"/></g>` : '';
+    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${wkRings}${wkFlag}${inner}${crown}${star}</g></g>`;
   };
   const clusterHTML = (list) => {
     const x = list.reduce((a, s) => a + proj.get(s.id).x, 0) / list.length;
