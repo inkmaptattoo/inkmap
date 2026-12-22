@@ -86,6 +86,7 @@
         ${d.chest ? `<button class="btn gold block wobble" data-a="chest">${IM.ico('chest')} Apri il forziere del giorno!</button>` : ''}
       </div>`;
       if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Trova gli studi vicino a te</button>`;
+      if (!active && IM.ct) html += IM.ct.banner();
       if (!active && IM.vt) html += IM.vt.strip();
       if (!active && IM.tourCta) html += IM.tourCta();
       html += h.sec(`${list.length} ${list.length === 1 ? 'studio' : 'studi'} ${active ? 'trovati' : 'sulla mappa'}`, active ? '<button class="link" data-a="clearFilters">Azzera filtri</button>' : '');
@@ -148,6 +149,7 @@
         <p class="tagline">${IM.esc(s.tagline)}</p>
         ${h.tags(IM.studioTags(s).filter((t) => !t.includes('_')), 9)}
       </div>
+      ${IM.ct ? IM.ct.studioBadge(id) : ''}
       ${IM.wk.studioBlock(s)}
       <div class="actions4">
         <button class="act ${s.chatEnabled ? 'go' : 'off'}" data-a="chatStudio" data-id="${id}">${IM.ico('chat')}<span>${s.chatEnabled ? 'Chatta' : 'Chat off'}</span></button>

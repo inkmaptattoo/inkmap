@@ -457,7 +457,9 @@
     const inner = sel
       ? `<g class="mk-b"><ellipse cx="0" cy="1" rx="8" ry="3" fill="#000" opacity=".25"/><path class="pin-shape" d="M0 0 C-4 -10 -14 -15 -14 -26 A14 14 0 1 1 14 -26 C14 -15 4 -10 0 0Z"/><path d="M-5.5 -31.5 L5.5 -20.5 M5.5 -31.5 L-5.5 -20.5" stroke="${O}" stroke-width="3.4" stroke-linecap="round"/></g>${bub ? `<g transform="translate(0 -44)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl sel-lbl" y="-48">${IM.esc(s.name)}</text>`}`
       : `<g class="mk-b"><circle class="mk-halo" r="14"/><circle class="mk-dot" r="8.5"/><circle cx="-2.8" cy="-2.8" r="2.4" fill="#fff" opacity=".85"/></g>${bub ? `<g transform="translate(0 -13)">${bubbleHTML(bub, fresh)}</g>` : `<text class="mk-lbl" y="-17">${IM.esc(s.name)}</text>`}`;
-    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${wkRings}${wkFlag}${inner}</g></g>`;
+    // corona: lo studio ha vinto un contest negli ultimi 7 giorni
+    const crown = IM.ct && IM.ct.crownOf(s.id) ? `<g class="mk-crown" transform="translate(${sel ? -13 : -10} ${sel ? -38 : -10})"><path d="M-8 5 L-6.5 -5 L-2.6 0 L0 -7 L2.6 0 L6.5 -5 L8 5 Z" fill="#ffd23f" stroke="#2b1a10" stroke-width="2.2" stroke-linejoin="round"/></g>` : '';
+    return `<g class="${cls}" data-act="studio" data-id="${s.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${wkRings}${wkFlag}${inner}${crown}</g></g>`;
   };
   const clusterHTML = (list) => {
     const x = list.reduce((a, s) => a + proj.get(s.id).x, 0) / list.length;

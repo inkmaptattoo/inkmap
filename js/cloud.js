@@ -11,7 +11,7 @@
   const CFG = IM.CLOUD || {};
   const S = IM.S, h = IM.h;
   const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js';
-  const COLS = ['studios', 'artists', 'works', 'posts', 'requests', 'threads', 'clientReqs', 'tickets', 'reports', 'log', 'notifs', 'bookings', 'closures', 'conventions', 'shops', 'gifts'];
+  const COLS = ['studios', 'artists', 'works', 'posts', 'requests', 'threads', 'clientReqs', 'tickets', 'reports', 'log', 'notifs', 'bookings', 'closures', 'conventions', 'shops', 'gifts', 'contests', 'entries'];
   const DEMO_COLS = ['studios', 'artists', 'works', 'posts', 'bookings', 'closures', 'conventions'];
   const APPEND = { threads: 'messages', tickets: 'replies' }; // liste a cui scrivono in due: si uniscono, non si sovrascrivono
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -94,7 +94,9 @@
     log: () => ({}),
     conventions: (r) => ({ uid: uu(r.ownerId), status: r.status || 'approved' }),
     shops: (r) => ({ uid: uu(r.ownerId), status: r.status || 'pending' }),
-    gifts: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null })
+    gifts: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null }),
+    contests: (r) => ({ status: r.status || 'active' }),
+    entries: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null, status: r.status || 'pending' })
   };
   const clean = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k && k[0] === '_' ? undefined : v)));
   const rowOf = (col, r) => Object.assign({ col, id: r.id, data: clean(r), uid: null, studio_id: null, artist_id: null, status: null }, ROW[col](r));
@@ -117,6 +119,7 @@
       case 'notifs': return isNew || r.userId === me;
       case 'shops': return C.profile.role === 'shop' && r.ownerId === me;
       case 'conventions': return C.profile.role === 'organizer' && r.ownerId === me;
+      case 'entries': return isNew && ((!!st && r.studioId === st) || (!!ar && r.artistId === ar));
       default: return false; // i dobloni donati (gifts) li scrive solo il database
     }
   };
@@ -126,6 +129,7 @@
     const st = myStudioId(), ar = myArtistId();
     if (['artists', 'works', 'posts', 'closures'].includes(col) && st && r.studioId === st) return true;
     if (col === 'works' && ar && r.artistId === ar) return true;
+    if (col === 'entries' && ((st && r.studioId === st) || (ar && r.artistId === ar))) return true;
     if ((col === 'shops' || col === 'conventions') && r.ownerId === me) return true;
     return col === 'notifs' && r.userId === me;
   };
@@ -410,7 +414,7 @@
     C.softRefresh();
   };
   const kick = (col) => {
-    if (['studios', 'artists', 'conventions'].includes(col)) kickMap = true;
+    if (['studios', 'artists', 'conventions', 'contests', 'entries'].includes(col)) kickMap = true;
     clearTimeout(kickT);
     kickT = setTimeout(flush, 220);
   };
@@ -525,6 +529,14 @@
     const w = IM.work(g.workId); if (w) { w.coins = data; settle('works', g.workId); }
     return { ok: true, total: data };
   };
+  // contest: i voti delle battaglie e la classifica li tiene il database (vedi supabase/contest.sql)
+  const ctMsg = (error) => (/votare|voti|contest|sfida|foto|battaglie|account|classifica/i.test(error.message || '') ? error.message : errText(error));
+  C.ctVote = async (cid, win, lose) => {
+    const { data, error } = await sb.rpc('contest_vote', { p_contest: cid, p_win: win, p_lose: lose });
+    return error ? { ok: false, msg: ctMsg(error) } : { ok: true, n: data };
+  };
+  C.ctPairs = async (cid) => { if (!me) return []; const { data, error } = await sb.rpc('contest_my_pairs', { p_contest: cid }); return error ? [] : data; };
+  C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkMap: classifica', error.message); return null; } return data; };
   C.convJoin = async (id, join) => {
     settle('conventions', id);
     const { data, error } = await sb.rpc('conv_join', { p_id: id, p_join: join });

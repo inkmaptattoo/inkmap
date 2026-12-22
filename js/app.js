@@ -72,6 +72,8 @@
     if (IM.lineup) IM.lineup.migrate(S.data);
     // piercer negli studi della demo (aggiunti dopo)
     if (IM.pc) IM.pc.seed(S.data);
+    // contest con battaglie navali (aggiunti dopo)
+    if (IM.ct) IM.ct.seed(S.data);
     const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
     IM.initUI();
   };
@@ -486,6 +488,7 @@
     f.tags.forEach((t) => { if (!tags.includes(t)) tags.unshift(t); });
     IM.$('#chips').innerHTML = `<div class="chips-row">
       ${IM.wk ? IM.wk.chip() : ''}
+      ${IM.ct ? IM.ct.chip() : ''}
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
       ${IM.pc ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : ''}
@@ -677,6 +680,7 @@
     IM.conv.init();
     IM.rotta.init();
     IM.wk.init();
+    if (IM.ct) IM.ct.init();
     IM.setSheet(IM.isMobile() ? 'peek' : 'half');
     IM.root('explore');
     IM.map.home();

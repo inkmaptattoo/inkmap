@@ -438,8 +438,9 @@
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
     let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
+    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
+    if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
     if (tab === 'home') {
       const vis = IM.visibleStudios();

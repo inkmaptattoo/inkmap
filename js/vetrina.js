@@ -25,7 +25,7 @@
   const card = (w) => {
     const { a, name, place } = who(w);
     return `<button class="vt-card" data-a="work" data-id="${w.id}">
-      <span class="vt-img" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</span>
+      <span class="vt-img" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${IM.ct && IM.ct.crownWork(w.id) ? '<i class="vt-crown" title="Vincitore del contest">👑</i>' : ''}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</span>
       <span class="vt-meta">${a ? h.av(a.seed, 'vt-av') : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span></span>
     </button>`;
   };

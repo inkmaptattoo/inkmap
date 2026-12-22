@@ -30,6 +30,8 @@
   /* ---------- dentro il tour ---------- */
   const S = IM.S;
   const PATH = /[?&]tour=tatuatori\b/.test(location.search) ? 'tatuatori' : 'clienti';
+  // modalità video (?tour=...&video): niente bottoni, parte dopo qualche secondo per dare tempo alla registrazione
+  const VIDEO = /[?&]video\b/.test(location.search);
   // dati del tour sempre freschi: ogni volta si riparte dalla demo pulita
   IM.store.clear();
   try { localStorage.removeItem('inkmap.tourWkSeen'); } catch (e) { /* niente */ }
@@ -220,7 +222,7 @@
     cap.classList.remove('end');
     cap.querySelector('.tr-badge').textContent = `Tour ${PATH === 'clienti' ? 'per i clienti' : 'per i tatuatori'} · ${i + 1} di ${steps.length}`;
     cap.querySelector('.tr-t').textContent = st.t;
-    cap.querySelector('.tr-s').textContent = st.s;
+    cap.querySelector('.tr-s').textContent = VIDEO ? st.s.replace(' Puoi mettere in pausa quando vuoi.', '') : st.s;
     cap.querySelector('.tr-prog i').style.width = ((i + 1) / steps.length * 100) + '%';
     cap.querySelector('[data-tr="prev"]').disabled = i === 0;
     cap.classList.remove('pop'); void cap.offsetWidth; cap.classList.add('pop');
@@ -293,7 +295,7 @@
     cap.classList.add('end'); cap.classList.remove('at-top');
     cap.querySelector('.tr-badge').textContent = 'Fine del tour';
     cap.querySelector('.tr-t').textContent = 'Tutto qui! ⚓';
-    cap.querySelector('.tr-s').innerHTML = `<span class="tr-endbtns"><button class="btn primary sm" data-tr="again">↺ Rivedilo</button><button class="btn sm" data-tr="other">Guarda il tour ${PATH === 'clienti' ? 'per i tatuatori' : 'per i clienti'}</button><button class="btn sm" data-tr="close">Chiudi</button></span>`;
+    cap.querySelector('.tr-s').innerHTML = VIDEO ? 'Provala sul telefono: <b>inkmaptattoo.github.io/inkmap</b>' : `<span class="tr-endbtns"><button class="btn primary sm" data-tr="again">↺ Rivedilo</button><button class="btn sm" data-tr="other">Guarda il tour ${PATH === 'clienti' ? 'per i tatuatori' : 'per i clienti'}</button><button class="btn sm" data-tr="close">Chiudi</button></span>`;
     cap.querySelector('.tr-prog i').style.width = '100%';
   };
 
@@ -309,7 +311,8 @@
       steps = PATH === 'clienti' ? CLIENTI : TATUATORI;
       pickStudio();
       build();
-      play(0);
+      if (VIDEO) document.documentElement.classList.add('tour-video');
+      if (VIDEO) { caption(steps[0], 0); setTimeout(() => play(0), 4000); } else play(0);
     }, 600);
   });
 })();
