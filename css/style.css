@@ -2000,3 +2000,5 @@ html.battle-open, html.battle-open body { overflow: hidden; }
 button.qr-big { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ink); }
 .qr-tap { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
 .qr-show .btn { margin-top: 6px; }
+button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
+.qr-modal .qr-link { margin-top: 8px; }
