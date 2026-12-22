@@ -86,6 +86,7 @@
         ${d.chest ? `<button class="btn gold block wobble" data-a="chest">${IM.ico('chest')} Apri il forziere del giorno!</button>` : ''}
       </div>`;
       if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Trova gli studi vicino a te</button>`;
+      if (!active && IM.vt) html += IM.vt.strip();
       html += h.sec(`${list.length} ${list.length === 1 ? 'studio' : 'studi'} ${active ? 'trovati' : 'sulla mappa'}`, active ? '<button class="link" data-a="clearFilters">Azzera filtri</button>' : '');
       if (active) html += `<div class="active-f">${f.q ? h.pill('«' + IM.esc(f.q) + '»') : ''}${f.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}${f.chat ? h.pill('Chat attiva', 'green') : ''}${f.near && S.loc ? h.pill('Vicino a ' + IM.esc(S.loc.label), 'blue') : ''}</div>`;
       if (f.near && S.loc) html += `<div class="seg">${[15, 30, 60, 120, 9999].map((r) => `<button class="${f.radius === r ? 'on' : ''}" data-a="radius" data-r="${r}">${r === 9999 ? 'Italia' : r + ' km'}</button>`).join('')}</div><button class="link small" data-a="chooseLoc">${IM.ico('pin', 'tiny')} Cambia posizione (${IM.esc(S.loc.label)})</button>`;
@@ -105,7 +106,8 @@
       html += `<div class="pro-cta"><b>Sei un tatuatore?</b><span>Metti il tuo studio sulla mappa: l'owner approva e appari con il tuo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra il tuo studio</button></div>`;
       return { title: 'Esplora', icon: 'compass', html };
     },
-    enter() { IM.map.select(null); }
+    enter() { IM.map.select(null); },
+    after() { if (IM.vt) IM.vt.restore(); }
   };
 
   /* ---------- REGIONE ---------- */
@@ -227,7 +229,7 @@
     const a = IM.artist(w.artistId), s = w.studioId ? IM.studio(w.studioId) : null;
     const liked = S.game.likes.includes(w.id);
     IM.modal(`<div class="lb">
-      <div class="lb-img" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}</div>
+      <div class="lb-img" data-a="zoomWork" data-id="${w.id}" role="button" aria-label="Ingrandisci a schermo intero" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}</div>
       <div class="lb-info">
         <button class="row-card plain" data-a="lbArtist" data-id="${a ? a.id : ''}">${a ? h.av(a.seed) : ''}<span><b>${a ? IM.esc(a.name) : 'Artista'}</b><small>${s ? IM.esc(s.name) + ' · ' + IM.esc(s.city) : 'Guest artist'}</small></span>${IM.ico('chevron')}</button>
         <div class="tags">${h.pill(IM.esc(w.tag), 'orange')}${h.pill(IM.timeAgo(w.t))}</div>
@@ -243,7 +245,8 @@
   IM.A.lbArtist = (el, ev) => { IM.closeModal(); if (el.dataset.id) IM.openArtist(el.dataset.id, ev); };
   IM.A.likeWork = (el, ev) => {
     if (!IM.requireAccount('Per salvare i tatuaggi nel tuo Bottino serve un account.')) return;
-    const w = IM.work(el.dataset.id), g = S.game, i = g.likes.indexOf(w.id);
+    const w = IM.work(el.dataset.id); if (!w) { IM.closeModal(); return; }
+    const g = S.game, i = g.likes.indexOf(w.id);
     if (i >= 0) { g.likes.splice(i, 1); w.likes = Math.max(0, w.likes - 1); el.classList.remove('on'); el.querySelector('span').textContent = 'Salva'; IM.sfx('click'); }
     else { g.likes.push(w.id); w.likes++; el.classList.add('on'); el.querySelector('span').textContent = 'Nel Bottino'; heartBurst(el); IM.sfx('pop'); IM.earn(1, ev); }
     el.querySelector('b').textContent = IM.fmtNum(w.likes);
