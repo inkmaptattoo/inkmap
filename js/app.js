@@ -96,8 +96,8 @@
   IM.artist = (id) => S.data.artists.find((a) => a.id === id);
   IM.work = (id) => S.data.works.find((w) => w.id === id);
   IM.artistsOf = (sid) => S.data.artists.filter((a) => a.studioId === sid && a.status === 'approved');
-  IM.worksOf = (sid) => S.data.works.filter((w) => w.studioId === sid).sort((a, b) => b.t - a.t);
-  IM.worksOfArtist = (aid) => S.data.works.filter((w) => w.artistId === aid).sort((a, b) => b.t - a.t);
+  IM.worksOf = (sid) => S.data.works.filter((w) => w.studioId === sid && !w.sketch).sort((a, b) => b.t - a.t);
+  IM.worksOfArtist = (aid) => S.data.works.filter((w) => w.artistId === aid && !w.sketch).sort((a, b) => b.t - a.t);
   IM.postsOf = (sid) => S.data.posts.filter((p) => p.studioId === sid).sort((a, b) => b.t - a.t);
   IM.guests = () => S.data.artists.filter((a) => a.guest && a.status === 'approved');
   IM.visibleStudios = () => S.data.studios.filter((s) => s.status === 'approved' && !s.suspended);
@@ -483,7 +483,7 @@
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
-    IM.$('#nav').innerHTML = item('explore', 'map', 'Mappa') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : 0) + item('me', meIco, meLabel, b);
+    IM.$('#nav').innerHTML = item('explore', 'map', 'Mappa') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
   };
   IM.renderChips = () => {
     const f = S.ui.filters;

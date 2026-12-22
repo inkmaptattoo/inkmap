@@ -51,7 +51,7 @@
     (c.artistIds || []).map((x) => d.artists.find((a) => a.id === x)).filter(Boolean).forEach((a) => {
       const s = a.studioId ? d.studios.find((x) => x.id === a.studioId) : null;
       lineup.push({ id: 'lu-' + a.id, name: a.name, studio: s ? s.name : 'Guest artist', city: s ? s.city : (a.from || ''), tags: a.tags.slice(0, 3), ig: '', seed: a.seed, photo: null, artistId: a.id,
-        works: d.works.filter((w) => w.artistId === a.id).slice(0, 3).map((w) => ({ id: w.id, tag: w.tag, style: w.style, motif: w.motif, seed: w.seed })) });
+        works: d.works.filter((w) => w.artistId === a.id && !w.sketch).slice(0, 3).map((w) => ({ id: w.id, tag: w.tag, style: w.style, motif: w.motif, seed: w.seed })) });
     });
     const extra = 9 + Math.floor(r() * 6);
     for (let i = 0; i < extra; i++) {

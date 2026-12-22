@@ -13,7 +13,7 @@
   VT.works = () => {
     const ok = new Set(IM.visibleStudios().map((s) => s.id));
     return S.data.works
-      .filter((w) => (w.studioId ? ok.has(w.studioId) : !!IM.artist(w.artistId)))
+      .filter((w) => !w.sketch && (w.studioId ? ok.has(w.studioId) : !!IM.artist(w.artistId)))
       .sort((a, b) => (b.t || 0) - (a.t || 0));
   };
   const isNew = (w) => Date.now() - (w.t || 0) < DAY;

@@ -359,7 +359,7 @@
         <div class="row-btns"><button class="btn primary" type="submit">${IM.ico('upload')} Pubblica</button><button class="btn" type="button" data-a="pubDemo" data-sid="${sid || ''}">${IM.ico('sparkle')} Genera un flash di prova</button></div></form>
       ${sid ? `<form data-form="pubPost" class="form card pad"><b>${IM.ico('edit')} Scrivi un post</b><input type="hidden" name="sid" value="${sid}">
         <textarea name="text" rows="3" maxlength="400" required placeholder="Es. Flash day sabato! Disegni pronti a prezzo fisso."></textarea>
-        <button class="btn primary" type="submit">${IM.ico('send')} Pubblica il post</button></form>` : ''}`;
+        <button class="btn primary" type="submit">${IM.ico('send')} Pubblica il post</button></form>` : ''}${IM.idee ? IM.idee.pubForm(sid, arts) : ''}`;
   }
   IM.IN.previewImg = async (el) => { const src = await IM.readImage(el.files[0], 300).catch(() => null); if (src) IM.$('#img-prev').innerHTML = `<img src="${src}" alt="Anteprima">`; };
   const addWork = (artistId, sid, tag, img) => {

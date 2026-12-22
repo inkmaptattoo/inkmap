@@ -494,7 +494,7 @@
     const used = new Set();
     const pickWorks = (tag, n) => {
       const per = {}, out = [];
-      const ws = d.works.filter((w) => !used.has(w.id) && w.studioId && w.studioId !== 's01');
+      const ws = d.works.filter((w) => !w.sketch && !used.has(w.id) && w.studioId && w.studioId !== 's01');
       const pref = ws.filter((w) => w.tag === tag).concat(ws.filter((w) => w.tag !== tag));
       for (const w of pref) { const k = w.artistId || w.studioId; if ((per[k] || 0) >= 1) continue; per[k] = 1; used.add(w.id); out.push(w); if (out.length >= n) break; }
       return out;

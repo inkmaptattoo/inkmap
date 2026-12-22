@@ -23,7 +23,7 @@
         <span class="sc-foot">${h.chatPill(s)}${IM.isOpen(s) ? h.pill('Aperto', 'orange') : ''}${IM.pc && IM.pc.has(s.id) ? IM.pc.pill() : ''}<span class="likes">${IM.ico('heart')} ${IM.fmtNum(s.likes)}</span></span>
       </span>${s.isNew ? '<span class="ribbon sm">Nuovo</span>' : ''}</button>`;
   };
-  h.workTile = (w) => `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}${w.coins ? `<i class="coins-b">${IM.art.coin()}${IM.fmtNum(w.coins)}</i>` : ''}</button>`;
+  h.workTile = (w) => (w.sketch && IM.idee) ? IM.idee.tile(w) : `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}${w.coins ? `<i class="coins-b">${IM.art.coin()}${IM.fmtNum(w.coins)}</i>` : ''}</button>`;
   h.artistCard = (a) => `<button class="artist-card${a.kind === 'piercer' ? ' pc' : ''}" data-a="artist" data-id="${a.id}">${a.kind === 'piercer' ? '<span class="pc-badge">💎 Piercer</span>' : ''}${h.av(a.seed, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
   h.route = (a) => (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1)).map((s) => IM.esc(s.city)).join(' → ');
   h.guestCard = (a) => {
@@ -87,6 +87,7 @@
       </div>`;
       if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Trova gli studi vicino a te</button>`;
       if (!active && IM.ct) html += IM.ct.banner();
+      if (!active && IM.idee && IM.role() !== 'studio' && IM.role() !== 'admin') html += IM.idee.forYou();
       if (!active && IM.vt) html += IM.vt.strip();
       if (!active && IM.tourCta) html += IM.tourCta();
       html += h.sec(`${list.length} ${list.length === 1 ? 'studio' : 'studi'} ${active ? 'trovati' : 'sulla mappa'}`, active ? '<button class="link" data-a="clearFilters">Azzera filtri</button>' : '');
@@ -139,6 +140,7 @@
       const s = IM.studio(id);
       if (!s) return { title: 'Studio', html: h.empty('Questo studio non è più sulla mappa.') };
       const arts = IM.artistsOf(id), works = IM.worksOf(id), posts = IM.postsOf(id), guests = IM.guestsAt(id);
+      const sks = IM.idee ? IM.idee.sketchesOf(id) : [];
       const saved = S.game.saved.includes(id), d = IM.dist(s), rg = G.regionById(s.region), tab = S.ui.stab;
       let html = `${IM.qr ? IM.qr.welcome(id) : ''}<div class="cover-wrap">${IM.art.cover(s)}
         <span class="cover-badges">${IM.wk.openNow(s) ? h.pill('🔥 Walk-in aperto', 'red') : IM.isOpen(s) ? h.pill('Aperto ora', 'orange') : h.pill('Chiuso ora', 'grey')}${h.pill(IM.ico('heart') + ' ' + IM.fmtNum(s.likes), 'white')}${IM.pc.has(id) ? IM.pc.pill() : ''}${IM.pro.coinsOfStudio(id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfStudio(id)), 'white') : ''}</span>
@@ -165,7 +167,7 @@
         html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${a.tags.join(' ')}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
       }
       const T = (k, label, n) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="stab" data-t="${k}">${label}${n != null ? ` <i>${n}</i>` : ''}</button>`;
-      html += `<div class="tabs scroll">${T('artisti', 'Artisti', arts.length)}${T('agenda', 'Agenda')}${T('lavori', 'Lavori', works.length)}${T('post', 'Post', posts.length)}${T('info', 'Info')}</div><div class="tab-body">`;
+      html += `<div class="tabs scroll">${T('artisti', 'Artisti', arts.length)}${T('agenda', 'Agenda')}${T('lavori', 'Lavori', works.length)}${sks.length ? T('sketch', '✏️ Sketch', sks.length) : ''}${T('post', 'Post', posts.length)}${T('info', 'Info')}</div><div class="tab-body">`;
       if (tab === 'artisti') {
         const tat = arts.filter((a) => a.kind !== 'piercer'), pcs = arts.filter((a) => a.kind === 'piercer');
         html += tat.length ? `<div class="grid3">${tat.map(h.artistCard).join('')}</div>` : h.empty('Nessun tatuatore ancora.');
@@ -178,6 +180,7 @@
         html += `<div class="tags">${['all'].concat(arts.map((a) => a.id)).map((k) => `<button class="tag ${wf === k ? 'on' : ''}" data-a="wf" data-f="${k}">${k === 'all' ? 'Tutti' : IM.esc(IM.artist(k).name.split(' ')[0])}</button>`).join('')}</div>`;
         html += shown.length ? `<div class="gallery">${shown.map(h.workTile).join('')}</div>` : h.empty('Nessun lavoro pubblicato.');
       }
+      if (tab === 'sketch') html += sks.length ? `<p class="muted small">Disegni originali che gli artisti vorrebbero tatuare. Toccane uno e premi «Lo voglio tatuare!».</p><div class="gallery">${sks.map(IM.idee.tile).join('')}</div>` : h.empty('Nessuno sketch libero in questo momento.');
       if (tab === 'post') html += posts.length ? posts.map((p) => `<div class="post"><div class="post-h"><span class="post-av">${IM.art.cover(s)}</span><b>${IM.esc(s.name)}</b><small>${IM.timeAgo(p.t)}</small></div><p>${IM.esc(p.text)}</p></div>`).join('') : h.empty('Nessun post ancora.');
       if (tab === 'info') {
         const wd = new Date().getDay() === 0 ? 7 : new Date().getDay();
@@ -236,11 +239,13 @@
       <div class="lb-info">
         <button class="row-card plain" data-a="lbArtist" data-id="${a ? a.id : ''}">${a ? h.av(a.seed) : ''}<span><b>${a ? IM.esc(a.name) : 'Artista'}</b><small>${s ? IM.esc(s.name) + ' · ' + IM.esc(s.city) : 'Guest artist'}</small></span>${IM.ico('chevron')}</button>
         <div class="tags">${h.pill(IM.esc(w.tag), 'orange')}${h.pill(IM.timeAgo(w.t))}</div>
+        ${IM.idee ? IM.idee.lbExtra(w) : ''}
         <div class="lb-acts">
           <button class="btn heart-btn ${liked ? 'on' : ''}" data-a="likeWork" data-id="${w.id}">${IM.ico('heart')} <span>${liked ? 'Nel Bottino' : 'Salva'}</span> <b>${IM.fmtNum(w.likes)}</b></button>
           <button class="btn coin-btn" data-a="giftWork" data-id="${w.id}">${IM.art.coinSpin()} <span>Dona</span> <b>${IM.fmtNum(w.coins || 0)}</b></button>
         </div>
         <div class="lb-acts lb-more">
+          ${IM.idee ? `<button class="btn" data-a="pin" data-id="${w.id}">📌 Bacheca</button>` : ''}
           <button class="btn ghost" data-a="reportWork" data-id="${w.id}">${IM.ico('flag')} Segnala</button>
         </div>
       </div></div>`, { cls: 'lightbox' });
@@ -282,6 +287,8 @@
         <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
         <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>`;
+      const mine = IM.role() === 'guest' && IM.myArtist() && IM.myArtist().id === a.id;
+      if (IM.idee && !mine && a.kind !== 'piercer') html += IM.idee.followBtn(a);
       const canBook = a.guest ? IM.cal.futureStops(a).some((st) => st.studioId) : !!s;
       const ff = canBook && !a.guest ? IM.cal.firstFreeFor(a) : null;
       if (canBook) html += `<button class="btn ${a.guest ? '' : 'primary'} block big book-cta" data-a="book" data-aid="${a.id}"${s ? ` data-sid="${s.id}"` : ''}>${IM.ico('calendar')}<span><b>Prenota con ${IM.esc(a.name.split(' ')[0])}</b><small>${a.guest ? 'Solo nei giorni del tour' : ff ? 'Primo posto libero: ' + IM.fmtDay(ff) : 'Guarda i giorni liberi'}</small></span>${IM.ico('chevron')}</button>`;
@@ -290,6 +297,8 @@
           <button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta sulla mappa</button>`;
       }
       html += h.sec(a.kind === 'piercer' ? 'Piercing' : 'Lavori', `<small class="muted">${works.length}</small>`);
+      const sks = IM.idee ? IM.idee.sketchesOfArtist(id) : [];
+      if (sks.length) html += h.sec('✏️ Sketch da tatuare', `<small class="muted">${sks.length}</small>`) + `<div class="gallery">${sks.map(IM.idee.tile).join('')}</div>`;
       html += works.length ? `<div class="gallery">${works.map(h.workTile).join('')}</div>` : h.empty('Nessun lavoro pubblicato.');
       return { title: a.name, icon: 'user', html };
     }
@@ -365,6 +374,7 @@
       const g = S.game;
       const studios = g.saved.map(IM.studio).filter(Boolean), works = g.likes.map(IM.work).filter(Boolean);
       let html = `<div class="loot-stats"><div><b>${studios.length}</b><small>studi</small></div><div><b>${works.length}</b><small>tatuaggi</small></div><div><b>${g.coins}</b><small>dobloni</small></div></div>`;
+      if (IM.idee) html += IM.idee.boardsBlock();
       html += h.sec('Studi salvati');
       html += studios.length ? `<div class="list">${studios.map(h.studioCard).join('')}</div>` : h.empty('Tocca il cuore nella scheda di uno studio per salvarlo qui.', 'heart');
       html += h.sec('Tatuaggi salvati');
@@ -388,6 +398,7 @@
         : `<div class="card chest-card done"><span class="chest-mini">${IM.art.chest()}</span><span><b>Forziere già aperto oggi</b><small>Torna domani: ce n'è uno nuovo ogni giorno.</small></span></div>`;
       html += `<div class="daily"><div class="${bottlesToday === 3 ? 'ok' : ''}">${IM.ico('sparkle')}<span><b>${bottlesToday}/3</b> bottiglie di oggi</span><small>Galleggiano in mare: toccale!</small></div>
         <div class="${d.treasure ? '' : 'ok'}">${IM.ico('flagX')}<span><b>${d.treasure ? 'Da trovare' : 'Trovata!'}</b> la X di oggi</span><small>Si vede solo zoomando sulla terraferma.</small></div></div>`;
+      if (IM.idee) html += IM.idee.feedBlock();
       html += h.sec('Timbri delle regioni', `<small class="muted">${g.regions.length}/20</small>`);
       html += `<div class="stamps">${G.REGIONS.map((rg) => { const on = g.regions.includes(rg.id); return `<button class="stamp-cell ${on ? 'on' : ''}" data-a="region" data-id="${rg.id}"><span class="stamp" style="--h:${IM.hash(rg.id) % 360}">${IM.esc(rg.name.split(/[ '-]/)[0].slice(0, 2).toUpperCase())}</span><small>${IM.esc(rg.name)}</small></button>`; }).join('')}</div>`;
       html += h.sec('Imprese', `<small class="muted">${g.ach.length}/${IM.ACH.length}</small>`);
@@ -412,7 +423,7 @@
       const reward = 20 + Math.floor(Math.random() * 9) * 5;
       // il tatuaggio del giorno: prima un disegno, altrimenti una foto vera (online ci sono solo quelle),
       // e se non c'è ancora nessun lavoro solo i dobloni. Prima, senza disegni, il forziere andava in errore.
-      const drawn = S.data.works.filter((x) => !x.img), pool = drawn.length ? drawn : S.data.works;
+      const done = S.data.works.filter((x) => !x.sketch), drawn = done.filter((x) => !x.img), pool = drawn.length ? drawn : done;
       const w = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
       const s = w && w.studioId ? IM.studio(w.studioId) : null;
       const r = el.getBoundingClientRect();
