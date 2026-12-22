@@ -192,6 +192,7 @@
     const html = `<div class="intro-card">${IM.ico('user', 'big')}<div><b>Navighi senza account</b><span>Puoi esplorare tutto. Per chattare, mandare richieste, salvare preferiti e aprire ticket serve un account gratuito.</span></div></div>
       <button class="btn primary big block" data-a="auth">${IM.ico('user')} Registrati gratis</button>
       ${(IM.cloud && IM.cloud.on) ? `<button class="btn block" data-a="login">${IM.ico('anchor')} Ho già un account: accedi</button>` : '<button class="btn block" data-a="demoClient">Entra come Giulia (cliente demo)</button>'}
+      ${IM.tourCta ? IM.tourCta() : ""}
       ${h.sec('Sei un tatuatore?')}
       <div class="pro-grid">
         <button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Mandi la richiesta, l'owner la approva e compari sulla mappa.</small></button>

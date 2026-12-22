@@ -248,7 +248,7 @@
   /* ---------- avviso ai clienti della zona ---------- */
   // Zona: entro 80 km dalla posizione (se l'ha data), altrimenti le regioni degli studi salvati;
   // senza nessuna delle due avvisa comunque, col nome della città. Una volta al giorno per walk-in.
-  const SEEN = 'inkmap.wkSeen';
+  const SEEN = IM.tourMode ? 'inkmap.tourWkSeen' : 'inkmap.wkSeen';
   const readSeen = () => { try { const v = JSON.parse(localStorage.getItem(SEEN) || 'null'); return v && v.day === IM.today() ? v : { day: IM.today(), ids: [] }; } catch (e) { return { day: IM.today(), ids: [] }; } };
   const writeSeen = (v) => { try { localStorage.setItem(SEEN, JSON.stringify(v)); } catch (e) { /* niente */ } };
   const inZone = (o) => {

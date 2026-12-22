@@ -9,7 +9,9 @@
    NON incollare MAI la chiave «secret» o «service_role». */
 window.IM = window.IM || {};
 (function () {
-  var online = /\.github\.io$/.test(location.hostname) || /[?&]online\b/.test(location.search);
+  // il tour guidato (?tour=...) gira sempre sulla demo con dati di fantasia, mai sul database vero
+  var tour = window.IM.tourMode = /[?&]tour\b/.test(location.search);
+  var online = !tour && (/\.github\.io$/.test(location.hostname) || /[?&]online\b/.test(location.search));
   window.IM.CLOUD = online ? {
     url: 'https://ffhhkregehhyqfvfotgj.supabase.co',
     key: 'sb_publishable_gAqrI7k53zHNDn1gNmzaEw_VLUvUhFh'

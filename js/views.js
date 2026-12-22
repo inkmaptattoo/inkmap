@@ -87,6 +87,7 @@
       </div>`;
       if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Trova gli studi vicino a te</button>`;
       if (!active && IM.vt) html += IM.vt.strip();
+      if (!active && IM.tourCta) html += IM.tourCta();
       html += h.sec(`${list.length} ${list.length === 1 ? 'studio' : 'studi'} ${active ? 'trovati' : 'sulla mappa'}`, active ? '<button class="link" data-a="clearFilters">Azzera filtri</button>' : '');
       if (active) html += `<div class="active-f">${f.q ? h.pill('«' + IM.esc(f.q) + '»') : ''}${f.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}${f.chat ? h.pill('Chat attiva', 'green') : ''}${f.near && S.loc ? h.pill('Vicino a ' + IM.esc(S.loc.label), 'blue') : ''}</div>`;
       if (f.near && S.loc) html += `<div class="seg">${[15, 30, 60, 120, 9999].map((r) => `<button class="${f.radius === r ? 'on' : ''}" data-a="radius" data-r="${r}">${r === 9999 ? 'Italia' : r + ' km'}</button>`).join('')}</div><button class="link small" data-a="chooseLoc">${IM.ico('pin', 'tiny')} Cambia posizione (${IM.esc(S.loc.label)})</button>`;

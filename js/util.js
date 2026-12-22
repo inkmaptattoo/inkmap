@@ -103,7 +103,7 @@ window.IM = window.IM || {};
   });
 
   IM.store = {
-    key: 'inkmap.v1',
+    key: IM.tourMode ? 'inkmap.tour' : 'inkmap.v1', // il tour guidato ha i suoi dati, separati dalla demo
     load() { try { const s = localStorage.getItem(this.key); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
     save(obj) {
       try { localStorage.setItem(this.key, JSON.stringify(obj)); return true; }
