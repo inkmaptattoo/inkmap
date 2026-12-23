@@ -34,7 +34,7 @@
   AL.badge = (l) => (l && l.status === 'approved' && l.level !== 'interest' ? `<span class="pill ${l.level === 'cert' ? 'green' : 'orange'}">${LV[l.level][0]} ${l.level === 'cert' ? 'Attestato verificato' : 'Allievo verificato'}</span>` : '');
   const regName = (id) => { const r = (IM.geo.REGIONS || []).find((x) => x.id === id); return r ? r.name : ''; };
   const details = (l) => (l.level === 'student'
-    ? [l.school, l.city, l.year ? 'corso ' + l.year : ''].filter(Boolean).map(esc).join(' · ')
+    ? [l.alumni ? 'Ex allievo' : '', l.school, l.className || l.city, l.className ? '' : (l.year ? 'corso ' + l.year : ''), l.via === 'qr' ? '✔︎ dalla scuola' : ''].filter(Boolean).map(esc).join(' · ')
     : l.level === 'cert' ? ['Regione ' + regName(l.region), l.year ? 'attestato ' + l.year : ''].filter(Boolean).map(esc).join(' · ') : '');
   const logIt = (text) => { D().log = D().log || []; D().log.push({ id: IM.uid('l'), t: Date.now(), by: IM.byWho(), text }); };
 

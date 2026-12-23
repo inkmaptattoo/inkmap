@@ -317,27 +317,47 @@
       <text x="400" y="846" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">i nostri lavori e prenotare</text>
       <text x="400" y="930" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${P.soft}">${APP}</text></svg>`;
   };
-  IM.A.qrShare = async () => {
-    const s = IM.myStudio(); if (!s) return;
-    const link = QR.link(s.id), text = `${s.name} è su ${APP}: guarda i nostri lavori e prenota da qui ${link}`;
-    const fname = 'qr-' + s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
+  /* ---------- condividere un QR: parte SEMPRE anche il link scritto ---------- */
+  // telefono: menu di condivisione con l'immagine del QR e il messaggio con il link;
+  // computer (o se il telefono non lo permette): finestra con WhatsApp (messaggio con il link),
+  // «Copia il link» e «Scarica il QR»
+  let shareCur = null;
+  QR.share = async ({ text, link, svg, w = 400, h = 500, fname = 'qr.png', title = APP }) => {
+    const full = text.includes(link) ? text : `${text} ${link}`;
     let blob = null;
-    try { blob = await toPng(shareSVG(s), 400, 500); } catch (e) { /* solo il link */ }
-    // telefono: menu di condivisione con immagine e link (WhatsApp, Instagram, email…)
-    if (navigator.share) {
+    if (svg) { try { blob = await toPng(svg, w, h); } catch (e) { /* solo il link */ } }
+    if (IM.isMobile() && navigator.share) {
       try {
         const file = blob ? new File([blob], fname, { type: 'image/png' }) : null;
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
-        else await navigator.share({ title: s.name, text });
+        if (file && navigator.canShare && navigator.canShare({ files: [file], text: full })) await navigator.share({ files: [file], text: full, title });
+        else await navigator.share({ title, text: full });
         return;
       } catch (e) { if (e && e.name === 'AbortError') return; }
     }
-    // computer: copio l'immagine del QR (si incolla in WhatsApp Web); se non si può, il link
-    try {
-      if (blob && window.ClipboardItem && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); IM.toast('QR copiato! Incollalo nella chat di WhatsApp.', 'check'); return; }
-    } catch (e) { /* provo con il link */ }
-    try { await navigator.clipboard.writeText(text); IM.toast('Link copiato! Incollalo nella chat di WhatsApp.', 'check'); }
-    catch (e) { IM.toast('Copia il link qui sotto e mandalo su WhatsApp.', 'info'); }
+    shareCur = { blob, fname, link, full };
+    IM.sfx('pop');
+    IM.modal(`<h3>${IM.ico('send')} Condividi</h3>
+      <p class="small">Il messaggio parte con il link:</p><p class="qr-linkbox">${esc(link)}</p>
+      <div class="row-btns"><a class="btn primary" href="https://wa.me/?text=${encodeURIComponent(full)}" target="_blank" rel="noopener">${IM.ico('chat')} Manda su WhatsApp</a>
+        <button class="btn" data-a="qrCopyLink">${IM.ico('send')} Copia il link</button>${blob ? `<button class="btn" data-a="qrDlImg">${IM.ico('image')} Scarica il QR</button>` : ''}</div>
+      ${blob ? '<p class="tiny muted">Vuoi mandare anche l\'immagine del QR? Scaricala e allegala al messaggio.</p>' : ''}`, { cls: 'narrow' });
+  };
+  IM.A.qrCopyLink = async () => {
+    if (!shareCur) return;
+    try { await navigator.clipboard.writeText(shareCur.full); IM.toast('Messaggio con il link copiato! Incollalo su WhatsApp.', 'check'); }
+    catch (e) { IM.toast('Seleziona il link e copialo a mano.', 'info'); }
+  };
+  IM.A.qrDlImg = () => {
+    if (!shareCur || !shareCur.blob) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(shareCur.blob); a.download = shareCur.fname; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    IM.toast('QR scaricato.', 'check');
+  };
+  IM.A.qrShare = () => {
+    const s = IM.myStudio(); if (!s) return;
+    const link = QR.link(s.id);
+    return QR.share({ text: `${s.name} è su ${APP}: guarda i nostri lavori e prenota da qui ${link}`, link, svg: shareSVG(s), title: s.name,
+      fname: 'qr-' + s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png' });
   };
 
   /* ================= Plancia: classifica dei QR ================= */
@@ -426,23 +446,9 @@
     const link = QR.inviteLink();
     IM.modal(`<div class="qr-show"><h2 class="pirate">Sali a bordo!</h2><button class="qr-show-code qr-tapcode" data-a="appQrShare" aria-label="Condividi il QR">${QR.svg(link, 300)}</button><small>Fallo inquadrare con la fotocamera, oppure tocca il codice per mandarlo su WhatsApp.</small></div><button class="btn primary block" data-a="appQrShare">${IM.ico('send')} Manda il QR su WhatsApp</button><div class="qr-link"><input readonly value="${IM.esc(link)}" aria-label="Link dell'app"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(link)}">${IM.ico('send')} Copia</button></div>`, { cls: 'narrow qr-modal' });
   };
-  IM.A.appQrShare = async () => {
-    const link = QR.inviteLink(), text = `Sali a bordo di ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account gratis da qui ${link}`;
-    let blob = null;
-    try { blob = await toPng(appSVG(link), 400, 500); } catch (e) { /* solo il link */ }
-    if (navigator.share) {
-      try {
-        const file = blob ? new File([blob], 'qr-' + APP.toLowerCase() + '.png', { type: 'image/png' }) : null;
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], text });
-        else await navigator.share({ title: APP, text });
-        return;
-      } catch (e) { if (e && e.name === 'AbortError') return; }
-    }
-    try {
-      if (blob && window.ClipboardItem && navigator.clipboard.write) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); IM.toast('QR copiato! Incollalo nella chat di WhatsApp.', 'check'); return; }
-    } catch (e) { /* provo con il link */ }
-    try { await navigator.clipboard.writeText(text); IM.toast('Link copiato! Incollalo nella chat di WhatsApp.', 'check'); }
-    catch (e) { IM.toast('Copia il link qui sotto e mandalo su WhatsApp.', 'info'); }
+  IM.A.appQrShare = () => {
+    const link = QR.inviteLink();
+    return QR.share({ text: `Sali a bordo di ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account gratis da qui ${link}`, link, svg: appSVG(link), fname: 'qr-' + APP.toLowerCase() + '.png' });
   };
 
 })(window.IM);

@@ -267,8 +267,8 @@
     if (recovering) setTimeout(() => newPwModal(true), 500);
     else if (urlAuth.error) setTimeout(linkBad, 500);
     if (me && isStaff()) C.loadCrew().catch(() => {});
-    if (me && isStaff()) Promise.all([C.loadLearners(), C.loadSchoolInvites()]).then(() => { IM.renderChrome && IM.renderChrome(); IM.refresh(); }).catch((e) => console.warn('InkMap: allievi e scuole', e.message));
-    if (me && C.profile && C.profile.role === 'school') C.loadSchoolStudents().then(() => IM.refresh()).catch(() => {});
+    if (me && isStaff()) Promise.all([C.loadLearners(), C.loadSchoolInvites(), C.loadSchoolBiz()]).then(() => { IM.renderChrome && IM.renderChrome(); IM.refresh(); }).catch((e) => console.warn('InkMap: allievi e scuole', e.message));
+    if (me && C.profile && C.profile.role === 'school') Promise.all([C.loadSchoolStudents().catch(() => null), C.loadSchoolCodes(), C.loadSchoolBiz()]).then(() => IM.refresh()).catch(() => {});
   };
 
   /* ---------- salvataggio: mando solo quello che è cambiato ---------- */
@@ -630,7 +630,17 @@
   };
   C.schoolInvite = async (name, req) => { const code = await rpcOrThrow('school_invite', { p_name: name, p_req: req || null }); await C.loadSchoolInvites(); return code; };
   C.schoolInviteDel = async (code) => { const { error } = await sb.from('school_invites').delete().eq('code', code); if (error) throw error; await C.loadSchoolInvites(); };
-  C.schoolJoin = (code) => rpcOrThrow('school_join', { p_code: code });
+  C.schoolJoin = (code, p) => rpcOrThrow('school_join', { p_code: code, p });
+  // dati aziendali (privati): la scuola vede i suoi, lo staff tutti
+  C.schoolBiz = null;
+  C.loadSchoolBiz = async () => { const { data, error } = await sb.from('school_biz').select('school_id,data'); if (error) throw error; C.schoolBiz = new Map((data || []).map((r) => [r.school_id, r.data])); return C.schoolBiz; };
+  // QR delle classi
+  C.schoolCodes = null;
+  C.loadSchoolCodes = async () => { const { data, error } = await sb.from('school_codes').select('code,class_id,kind,uses'); if (error) throw error; C.schoolCodes = data || []; return C.schoolCodes; };
+  C.schoolCodeNew = async (cls, kind) => { const c = await rpcOrThrow('school_code_new', { p_class: cls, p_kind: kind }); await C.loadSchoolCodes(); return c; };
+  C.schoolCodeDel = async (cls) => { const { error } = await sb.from('school_codes').delete().eq('class_id', cls); if (error) throw error; await C.loadSchoolCodes(); };
+  C.schoolCodeInfo = async (code) => { const { data, error } = await sb.rpc('school_code_info', { p_code: code }); if (error) throw new Error(errText(error)); return (data || [])[0] || null; };
+  C.schoolCodeJoin = async (code) => { const l = await rpcOrThrow('school_code_join', { p_code: code }); const u = meUser(); if (u) u.learn = l; C.profile.learn = l; return l; };
   C.schoolContact = (r) => rpcOrThrow('school_contact', { p_name: r.name, p_city: r.city, p_contact: r.contact, p_msg: r.msg });
   C.schoolStudents = null;
   C.loadSchoolStudents = async () => {
