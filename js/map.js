@@ -110,9 +110,11 @@
           <g id="L-creatures">${creatures}</g>
           <g id="L-labels">${seaLabels}${foreignLabels}</g>
           <g id="L-cities">${cities}</g>
+          <g id="L-towns"></g>
           <g id="L-regions">${regions}</g>
           <g id="L-tour"></g>
           <g id="L-wake"></g>
+          <g id="L-isle"></g>
           <g id="L-extras"></g>
           <g id="L-conv"></g>
           <g id="L-user"></g>
@@ -126,7 +128,7 @@
     stage = host.firstElementChild;
     svg = stage.querySelector('svg');
     world = svg.querySelector('#world');
-    ['tour', 'wake', 'extras', 'conv', 'user', 'markers', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
+    ['tour', 'wake', 'isle', 'extras', 'conv', 'user', 'markers', 'towns', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
 
     L.ship.innerHTML = `<g id="ship" data-act="ship" transform="translate(${shipPos.x} ${shipPos.y})"><g class="inv"><g transform="translate(34 12)"><g class="ship-flip">${IM.art.ship()}</g></g></g></g>`;
     ship = L.ship.firstChild;
@@ -477,6 +479,23 @@
     const wkB = wk ? `<g class="wk-badge" transform="translate(${(r * 0.78).toFixed(1)} ${(-r * 0.92).toFixed(1)}) scale(.62)"><circle r="14" fill="#fff4dc" stroke="#2b1a10" stroke-width="3"/><g transform="translate(0 1) scale(.78)">${IM.art.flame()}</g></g>` : '';
     return `<g class="pin cl${wk ? ' wk' : ''}" data-act="cluster" data-id="${list.map((s) => s.id).join(',')}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="inv">${wkR}<g class="cl-b"><circle r="${r + 5}" class="cl-ring"/><circle r="${r}" class="cl-dot"/><text class="cl-n" y="5">${list.length}</text></g>${wkB}</g></g>`;
   };
+  // nome del paese sotto gli studi che stanno in paesi non disegnati sulla mappa (es. Grezzago):
+  // uno per paese, al centro dei suoi studi; compare solo da vicino
+  const KNOWN = new Set(G.CITIES.map((c) => IM.norm(c.name)));
+  let townsKey = '';
+  function renderTowns() {
+    if (!L.towns) return;
+    const by = new Map();
+    studios.forEach((s) => {
+      const n = String(s.city || '').trim(); if (!n || KNOWN.has(IM.norm(n))) return;
+      const key = IM.norm(n), p = proj.get(s.id); if (!p) return;
+      const t = by.get(key) || { name: n, x: 0, y: 0, c: 0 }; t.x += p.x; t.y += p.y; t.c++; by.set(key, t);
+    });
+    const list = Array.from(by.values());
+    const k = list.map((t) => t.name + t.x.toFixed(1) + t.y.toFixed(1)).join('|');
+    if (k === townsKey) return; townsKey = k;
+    L.towns.innerHTML = list.map((t) => `<g class="pin town" transform="translate(${(t.x / t.c).toFixed(1)} ${(t.y / t.c).toFixed(1)})"><g class="inv"><text class="town-lbl" y="25">${IM.esc(t.name)}</text></g></g>`).join('');
+  }
   function renderMarkers() {
     if (!L.markers) return;
     lastClusterK = cam.k; lastCX = cam.x; lastCY = cam.y;
@@ -526,6 +545,7 @@
   M.setStudios = (list, sel) => {
     studios = list.slice().sort((a, b) => a.lat - b.lat);
     studios.forEach((s) => { if (!proj.has(s.id) || proj.get(s.id)._k !== s.lat + ',' + s.lon) { const p = G.project(s.lat, s.lon); p._k = s.lat + ',' + s.lon; proj.set(s.id, p); } });
+    renderTowns();
     if (sel !== undefined) selectedId = sel;
     renderMarkers();
   };
@@ -651,6 +671,20 @@
     bottles.forEach((b) => { const p = G.project(b.lat, b.lon); h += `<g class="pin bottle" data-act="bottle" data-id="${b.id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g class="bob">${IM.art.bottle()}</g></g></g>`; });
     if (treasure) { const p = G.project(treasure.lat, treasure.lon); h += `<g class="pin tx" data-act="treasure" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv">${IM.art.treasureX()}</g></g>`; }
     L.extras.innerHTML = h;
+  };
+
+  /* ---------- l'Isola del Tesoro: isoletta ferma nel Tirreno (solo per i tatuatori), senza animazioni ---------- */
+  M.setIsle = (show) => {
+    if (!L.isle) return;
+    if (!show) { if (L.isle.firstChild) L.isle.innerHTML = ''; return; }
+    if (L.isle.firstChild) return;
+    const p = G.project(40.05, 12.35);
+    L.isle.innerHTML = `<g class="pin isle" data-act="isle" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-40 -46) scale(1.25)">
+      <ellipse cx="32" cy="40" rx="30" ry="6" fill="#8cc6ee" stroke="#2b1d14" stroke-width="2.5"/><path d="M8 40c4-10 12-14 24-14s20 4 24 14z" fill="#f2d48a" stroke="#2b1d14" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M30 28c0-8 1-14 3-20" fill="none" stroke="#6b3f1d" stroke-width="3" stroke-linecap="round"/>
+      <path d="M33 8c-6-2-12 0-14 4 5-1 9-1 14-4zm0 0c6-3 12-2 15 2-5 0-10-1-15-2zm0 0c-3 4-4 8-3 12 2-4 3-8 3-12z" fill="#7cc576" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/>
+      <rect x="38" y="31" width="11" height="7" rx="1.5" fill="#b8742f" stroke="#2b1d14" stroke-width="2"/><path d="M38 33.5h11" stroke="#2b1d14" stroke-width="1.5"/><rect x="42.5" y="32.5" width="2.5" height="2.5" fill="#f5c542" stroke="#2b1d14" stroke-width="1"/></g>
+      <text class="isle-lbl" y="22">Isola del Tesoro</text></g></g>`;
   };
 
   /* ---------- tattoo convention: tendone sulla città, che lampeggia nei giorni della fiera ---------- */
