@@ -2206,3 +2206,8 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .social-row .btn { flex: 1; justify-content: center; }
 .wa-btn { background: #25d366; color: #fff; border-color: #1a9e4b; }
 .ig-btn { background: linear-gradient(45deg, #f9a03f, #e1306c 55%, #833ab4); color: #fff; border-color: #8a2a6a; }
+.qr-linkbox { word-break: break-all; background: #fffaf0; border: 1px dashed var(--ink, #3b2a1a); border-radius: 8px; padding: 8px 10px; font-size: 13px; user-select: all; }
+.sc-biz { margin: 8px 0; display: grid; gap: 3px; }
+.sc-det summary { cursor: pointer; margin-top: 6px; }
+.sc-invqr { margin: 8px auto; display: block; }
+.sc-class .kpis { margin: 8px 0; }
