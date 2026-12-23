@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · Staff dello studio (demo e online: supabase/staff.sql)
+   InkyRoad · Staff dello studio (demo e online: supabase/staff.sql)
    Shop manager e assistenti: il titolare li invita con un codice e decide cosa possono fare.
    - Permessi a scelta: agenda e appuntamenti · chat e richieste · walk-in, posti liberi e flash · foto e post.
    - Mai: dati e scheda dello studio, artisti, staff, nuovi studi, Isola del Tesoro, chiudere l'account.
@@ -114,7 +114,7 @@
     s.staffInvites.unshift(i); IM.save(); IM.sfx('coin'); IM.refresh();
     showCode(s, i);
   };
-  const shareText = (s, i) => `Ciao! Ti aspetto nella Bottega di ${s.name} su InkMap come ${KINDS[i.kind].toLowerCase()}. Apri InkMap, entra con il tuo account e inserisci il codice staff ${i.code} (vale ${INVITE_DAYS} giorni).`;
+  const shareText = (s, i) => `Ciao! Ti aspetto nella Bottega di ${s.name} su InkyRoad come ${KINDS[i.kind].toLowerCase()}. Apri InkyRoad, entra con il tuo account e inserisci il codice staff ${i.code} (vale ${INVITE_DAYS} giorni).`;
   const showCode = (s, i) => IM.modal(`<h3>🗝️ Codice per ${esc(KINDS[i.kind].toLowerCase())}</h3>
       <p class="st-big">${esc(i.code)}</p>
       <p class="small muted center">Vale ${INVITE_DAYS} giorni e si usa una volta sola. Chi lo riceve entra con il <b>suo</b> account (niente password condivise) e lo scrive nel suo profilo.</p>

@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · L'Isola del Tesoro (demo e online)
+   InkyRoad · L'Isola del Tesoro (demo e online)
    Mercatino tra tatuatori verificati: attrezzatura usata e materiale sigillato.
    - Lo vedono e lo usano solo tatuatori, guest, piercer, negozi (outlet) e staff: i clienti no.
    - Regole d'igiene da accettare prima di pubblicare: niente aghi o cartucce aperte,
@@ -23,8 +23,8 @@
     'Sì: macchinette, alimentatori, pedali, lettini, lampade, stampanti, arredamento.',
     'Sì: materiale <b>sigillato e non scaduto</b> (scatole di cartucce chiuse, inchiostri mai aperti).',
     '<b>Mai</b> aghi o cartucce aperte, inchiostri aperti o scaduti, niente di già usato sulla pelle.',
-    'I soldi non passano da InkMap: vi accordate tra voi. Diffida di chi chiede anticipi strani.',
-    '<b>InkMap non è responsabile di ciò che si vende</b>: chi pubblica l\'annuncio se ne assume ogni responsabilità (stato, igiene, provenienza, consegna).',
+    'I soldi non passano da InkyRoad: vi accordate tra voi. Diffida di chi chiede anticipi strani.',
+    '<b>InkyRoad non è responsabile di ciò che si vende</b>: chi pubblica l\'annuncio se ne assume ogni responsabilità (stato, igiene, provenienza, consegna).',
     'Ogni annuncio viene controllato e approvato dal Capitano o da un moderatore prima di comparire.'
   ];
 
@@ -153,12 +153,12 @@
         : mine ? `<p class="small muted center">È un tuo annuncio.</p><div class="row-btns">${x.sold ? '' : `<button class="btn primary" data-a="isSold" data-id="${x.id}">Segna venduto</button>`}<button class="btn" data-a="isDel" data-id="${x.id}">${IM.ico('trash')} Elimina</button></div>`
         : x.sold ? '<div class="note grey">Questo oggetto è già stato venduto.</div>'
         : `<div class="row-btns"><button class="btn primary" data-a="isWant" data-id="${x.id}" ${asked ? 'disabled' : ''}>${asked ? '✔︎ Venditore avvisato' : '🙋 Mi interessa'}</button>${x.phone ? `<a class="btn" href="https://wa.me/${waOf(x.phone)}?text=${encodeURIComponent(wantText(x))}" target="_blank" rel="noopener">${IM.ico('chat')} WhatsApp</a>` : ''}</div>
-          <p class="tiny muted">Vi accordate tra voi su prezzo, ritiro o spedizione: i soldi non passano da InkMap. InkMap non è responsabile di ciò che si vende: ne risponde chi ha pubblicato l'annuncio.</p>
+          <p class="tiny muted">Vi accordate tra voi su prezzo, ritiro o spedizione: i soldi non passano da InkyRoad. InkyRoad non è responsabile di ciò che si vende: ne risponde chi ha pubblicato l'annuncio.</p>
           <button class="btn ghost small" data-a="isReport" data-id="${x.id}">🚩 Segnala l'annuncio</button>`}
       ${isAdmin() && !mine ? `<button class="btn ghost danger small" data-a="isRemove" data-id="${x.id}">${IM.ico('crown')} Togli l'annuncio (Capitano)</button>` : ''}`, { cls: 'narrow' });
   };
   const waOf = (p) => { let t = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, ''); if (t.startsWith('00')) t = t.slice(2); if (t && !t.startsWith('39')) t = '39' + t; return t; };
-  const wantText = (x) => `Ciao! Ho visto il tuo annuncio sull'Isola del Tesoro di InkMap: «${x.title}» a ${eur(x.price)}. È ancora disponibile?`;
+  const wantText = (x) => `Ciao! Ho visto il tuo annuncio sull'Isola del Tesoro di InkyRoad: «${x.title}» a ${eur(x.price)}. È ancora disponibile?`;
   IM.A.isWant = (el) => {
     const x = D_().find((y) => y.id === el.dataset.id); if (!x || x.sold) return;
     if (ON()) { el.disabled = true; IM.cloud.marketWant(x.id).then(() => { IM.sfx('coin'); IM.closeModal(); IM.toast(`Il venditore è stato avvisato${x.phone ? ': puoi anche scrivergli su WhatsApp' : ''}. 🏝️`, 'check', 'gold'); IM.refresh(); }).catch((e) => { el.disabled = false; IM.toast(e.message, 'info'); }); return; }
@@ -238,7 +238,7 @@
           <label class="fld"><span>Città</span><select name="city">${cities.map((c) => `<option ${c.name === s.city ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div>
         <label class="fld"><span>Descrizione (facoltativa)</span><textarea name="note" rows="2" maxlength="200" placeholder="Stato, cosa è incluso, ritiro a mano o spedizione"></textarea></label>
         <label class="fld"><span>WhatsApp per essere contattato (facoltativo)</span><input name="phone" type="tel" maxlength="20" placeholder="Lo vedono solo i tatuatori"></label>
-        <p class="tiny muted">L'annuncio dura ${DAYS} giorni e lo vedono solo tatuatori e studi di InkMap. Prima di comparire lo controlla il Capitano o un moderatore. Pubblicando ti assumi ogni responsabilità su ciò che vendi: InkMap non ne risponde. Materiale per la pelle solo se sigillato e non scaduto.</p>
+        <p class="tiny muted">L'annuncio dura ${DAYS} giorni e lo vedono solo tatuatori e studi di InkyRoad. Prima di comparire lo controlla il Capitano o un moderatore. Pubblicando ti assumi ogni responsabilità su ciò che vendi: InkyRoad non ne risponde. Materiale per la pelle solo se sigillato e non scaduto.</p>
         <div class="row-btns"><button type="button" class="btn" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">🏝️ Pubblica</button></div>
       </form>`, { cls: 'narrow' });
   };

@@ -1,4 +1,4 @@
-/* InkMap — walk-in day
+/* InkyRoad — walk-in day
    Giornate in cui uno studio tatua senza appuntamento: chi passa entra, sceglie e si tatua.
    Il titolare (o lo staff) le crea dalla pagina dello studio o dalla Bottega; il giorno del walk-in
    il puntino dello studio lampeggia sulla mappa e i clienti della zona ricevono un avviso.
@@ -203,10 +203,10 @@
     const esc = (x) => String(x).replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
     const dt = w.date.replace(/-/g, ''), hm = (x) => x.replace(':', '') + '00';
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkMap//Walk-in//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkyRoad//Walk-in//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
       'UID:' + w.id + '@inkmap', 'DTSTAMP:' + stamp, `DTSTART:${dt}T${hm(w.from)}`, `DTEND:${dt}T${hm(w.to)}`,
       'SUMMARY:' + esc(`Walk-in da ${s.name}`), 'LOCATION:' + esc(`${s.address}, ${s.cap} ${s.city}`),
-      'DESCRIPTION:' + esc(`Tatuaggi senza appuntamento. ${w.note || ''} Visto su InkMap.`),
+      'DESCRIPTION:' + esc(`Tatuaggi senza appuntamento. ${w.note || ''} Visto su InkyRoad.`),
       'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Tra un\'ora apre il walk-in!'), 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));

@@ -1,4 +1,4 @@
-/* InkMap — tattoo convention
+/* InkyRoad — tattoo convention
    Dati di prova, tendone che lampeggia sulla città nei giorni della fiera, pop-up in basso a destra,
    scheda della convention, giorni segnati in Agenda e gestione dalla Plancia dell'owner.
    TODO PRODUZIONE: le convention arriveranno dal database (tabella conventions), inserite e verificate dall'admin. */
@@ -144,11 +144,11 @@
       html += IM.lineup.section(c);
       const lineupIds = new Set(IM.lineup.list(c).map((a) => a.artistId).filter(Boolean));
       const arts = (c.artistIds || []).map((x) => IM.artist(x)).filter((a) => a && !lineupIds.has(a.id));
-      if (arts.length) html += H.sec('Chi c\'è da InkMap', `<small class="muted">${arts.length} artisti</small>`) + `<div class="grid3">${arts.map(H.artistCard).join('')}</div>`;
+      if (arts.length) html += H.sec('Chi c\'è da InkyRoad', `<small class="muted">${arts.length} artisti</small>`) + `<div class="grid3">${arts.map(H.artistCard).join('')}</div>`;
       const city = IM.visibleStudios().filter((s) => s.city === c.city);
       html += H.sec(`Studi a ${IM.esc(c.city)}`, city.length ? `<button class="link" data-a="cvNearby" data-id="${c.id}">Sulla mappa</button>` : '');
-      html += city.length ? city.slice(0, 4).map(H.studioCard).join('') : H.empty(`Ancora nessuno studio a ${IM.esc(c.city)} su InkMap.`, 'door');
-      html += `<p class="muted small">Le convention sono inserite e verificate dall'owner di InkMap. Orari e prezzi possono cambiare: controlla sempre il sito ufficiale della fiera.</p>`;
+      html += city.length ? city.slice(0, 4).map(H.studioCard).join('') : H.empty(`Ancora nessuno studio a ${IM.esc(c.city)} su InkyRoad.`, 'door');
+      html += `<p class="muted small">Le convention sono inserite e verificate dall'owner di InkyRoad. Orari e prezzi possono cambiare: controlla sempre il sito ufficiale della fiera.</p>`;
       return { title: 'Convention', icon: 'tent', html };
     },
     enter({ id }) {
@@ -222,10 +222,10 @@
     const c = CV.get(el.dataset.id); if (!c) return;
     const esc = (t) => String(t).replace(/[\\,;]/g, (x) => '\\' + x).replace(/\n/g, '\\n');
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkMap//Convention//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkyRoad//Convention//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
       'UID:' + c.id + '@inkmap', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + c.start.replace(/-/g, ''), 'DTEND;VALUE=DATE:' + IM.addDays(c.end, 1).replace(/-/g, ''),
       'SUMMARY:' + esc(`${c.name} (tattoo convention)`), 'LOCATION:' + esc(`${c.venue}, ${c.address}, ${c.city}`),
-      'DESCRIPTION:' + esc(`${c.desc} Orari ${c.hours}. Ingresso ${c.price}. Trovata con InkMap.`),
+      'DESCRIPTION:' + esc(`${c.desc} Orari ${c.hours}. Ingresso ${c.price}. Trovata con InkyRoad.`),
       'BEGIN:VALARM', 'TRIGGER:-P1D', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(`Domani apre ${c.name}!`), 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));

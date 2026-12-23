@@ -1,4 +1,4 @@
-/* InkMap — viste pubbliche: esplora, regione, studio, artista, guest, rotta, bottino, diario
+/* InkyRoad — viste pubbliche: esplora, regione, studio, artista, guest, rotta, bottino, diario
    + modali di gioco (forziere, bottiglie, tesoro, promozioni) e accesso */
 'use strict';
 (function (IM) {
@@ -10,7 +10,7 @@
   h.tags = (tags, max = 99) => `<div class="tags">${tags.slice(0, max).map((t) => `<button class="tag ${S.ui.filters.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>`;
   h.av = (seed, cls = '') => `<span class="av ${cls}">${IM.art.avatarImg(seed)}</span>`;
   h.pill = (txt, kind = '') => `<span class="pill ${kind}">${txt}</span>`;
-  h.empty = (txt, ico = 'compass', extra = '') => `<div class="empty">${IM.ico(ico, 'big')}<p>${txt}</p>${extra}</div>`;
+  h.empty = (txt, ico = 'compass', extra = '') => `<div class="empty">${ico ? IM.ico(ico, 'big') : ''}<p>${txt}</p>${extra}</div>`;
   h.chatPill = (s) => (s.chatEnabled ? h.pill(IM.ico('chat') + ' Chat attiva', 'green') : h.pill(IM.ico('chat') + ' Chat off', 'grey'));
   h.sec = (title, extra = '') => `<div class="sec-head"><h3>${title}</h3>${extra}</div>`;
   h.studioCard = (s) => {
@@ -151,9 +151,7 @@
         <p class="tagline">${IM.esc(s.tagline)}</p>
         ${h.tags(IM.studioTags(s).filter((t) => !t.includes('_')), 9)}
       </div>
-      ${IM.ct ? IM.ct.studioBadge(id) : ''}${IM.qr ? IM.qr.badge(id) : ''}
-      ${IM.wk.studioBlock(s)}
-      ${IM.pl ? IM.pl.studioBlock(s) : ''}
+      ${(() => { const ff = IM.cal.firstFree(id); return `<button class="btn primary block book-cta" data-a="book" data-sid="${id}">${IM.ico('calendar')}<span><b>Prenota un appuntamento</b><small>${ff ? 'Primo posto libero: ' + IM.fmtDay(ff) : 'Agenda piena: guarda i prossimi mesi'}</small></span>${IM.ico('chevron')}</button>`; })()}
       <div class="actions4">
         <button class="act ${s.chatEnabled ? 'go' : 'off'}" data-a="chatStudio" data-id="${id}">${IM.ico('chat')}<span>${s.chatEnabled ? 'Chatta' : 'Chat off'}</span></button>
         <button class="act" data-a="requestStudio" data-id="${id}">${IM.ico('send')}<span>Richiesta</span></button>
@@ -161,9 +159,12 @@
         <a class="act" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}" target="_blank" rel="noopener">${IM.ico('map')}<span>Indicazioni</span></a>
       </div>
       ${IM.socialRow ? IM.socialRow(s) : ''}
-      ${(() => { const ff = IM.cal.firstFree(id); return `<button class="btn primary block book-cta" data-a="book" data-sid="${id}">${IM.ico('calendar')}<span><b>Prenota un appuntamento</b><small>${ff ? 'Primo posto libero: ' + IM.fmtDay(ff) : 'Agenda piena: guarda i prossimi mesi'}</small></span>${IM.ico('chevron')}</button>`; })()}
       ${s.chatEnabled ? `<div class="note green">${IM.ico('chat')} <span>Chat attiva: di solito risponde <b>${IM.esc(s.reply)}</b>.</span></div>`
-        : `<div class="note grey">${IM.ico('info')} <span>La chat di questo studio è <b>disattivata</b>. Manda una richiesta: ti rispondono appena possibile.</span></div>`}`;
+        : `<div class="note grey">${IM.ico('info')} <span>La chat di questo studio è <b>disattivata</b>. Manda una richiesta: ti rispondono appena possibile.</span></div>`}
+      ${IM.ct ? IM.ct.studioBadge(id) : ''}${IM.qr ? IM.qr.badge(id) : ''}
+      ${IM.wk.studioBlock(s)}
+      ${IM.pl ? IM.pl.studioBlock(s) : ''}
+`;
       if (guests.length) {
         html += h.sec('Guest in arrivo qui');
         html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${a.tags.join(' ')}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
@@ -191,7 +192,7 @@
           <div class="hours">${DAYS.map((dn, i) => `<div class="${i + 1 === wd ? 'today' : ''}"><span>${dn}</span><b>${s.hours.days.includes(i + 1) ? s.hours.from + '–' + s.hours.to : 'Chiuso'}</b></div>`).join('')}</div>
           <div class="kv"><span>${IM.ico('mail')} Email</span><b>${IM.esc(s.email)}</b></div>
           <div class="kv"><span>${IM.ico('calendar')} Dal</span><b>${s.founded}</b></div>
-          <div class="kv"><span>${IM.ico('shield')} Verifica</span><b>Studio approvato da InkMap</b></div>
+          <div class="kv"><span>${IM.ico('shield')} Verifica</span><b>Studio approvato da InkyRoad</b></div>
           <button class="link small" data-a="newTicket">${IM.ico('bug', 'tiny')} Qualcosa non va in questa pagina? Segnala un bug</button>`;
       }
       html += '</div>';
@@ -267,7 +268,7 @@
   IM.A.reportWork = (el) => {
     if ((IM.cloud && IM.cloud.on) && !IM.requireAccount('Per segnalare una foto serve un account.')) return;
     const id = el.dataset.id;
-    IM.modal(`<h3>Segnala questa foto</h3><p class="muted">L'owner di InkMap la controllerà. Grazie per tenere pulita la mappa!</p>
+    IM.modal(`<h3>Segnala questa foto</h3><p class="muted">L'owner di InkyRoad la controllerà. Grazie per tenere pulita la mappa!</p>
       <form data-form="report" class="form"><input type="hidden" name="wid" value="${IM.esc(id)}">
       <label class="fld"><span>Motivo</span><select name="reason"><option>Non è un tatuaggio fatto in questo studio</option><option>Contenuto inappropriato</option><option>Foto rubata a un altro artista</option><option>Altro</option></select></label>
       <button class="btn primary big" type="submit">${IM.ico('flag')} Invia segnalazione</button></form>`, { cls: 'narrow' });
@@ -371,7 +372,7 @@
   IM.V.loot = {
     render() {
       if (IM.role() === 'visitor') {
-        return { title: 'Il tuo bottino', icon: 'chest', html: `<div class="chest-hero">${IM.art.chest()}</div>` + h.empty('Il Bottino raccoglie gli studi e i tatuaggi che ami. Crea un account gratuito per iniziare a collezionarli.', 'heart', `<button class="btn primary big" data-a="auth">${IM.ico('user')} Crea il tuo account</button>`) };
+        return { title: 'Il tuo bottino', icon: 'chest', html: `<div class="chest-hero">${IM.art.chest()}</div>` + h.empty('Il Bottino raccoglie gli studi e i tatuaggi che ami. Crea un account gratuito per iniziare a collezionarli.', '', `<button class="btn primary big" data-a="auth">${IM.ico('user')} Crea il tuo account</button>`) };
       }
       const g = S.game;
       const studios = g.saved.map(IM.studio).filter(Boolean), works = g.likes.map(IM.work).filter(Boolean);
@@ -547,7 +548,7 @@
   IM.socialRow = (s) => {
     const ig = insta(s.insta), w = s.waOn ? wa(s.wa) : '';
     if (!ig && !w) return '';
-    const text = encodeURIComponent(`Ciao ${s.name}! Ti ho trovato su InkMap e vorrei informazioni per un tatuaggio.`);
+    const text = encodeURIComponent(`Ciao ${s.name}! Ti ho trovato su InkyRoad e vorrei informazioni per un tatuaggio.`);
     const waBtn = !w ? '' : IM.me()
       ? `<a class="btn wa-btn" href="https://wa.me/${w}?text=${text}" target="_blank" rel="noopener">${IM.ico('chat')} Scrivi su WhatsApp</a>`
       : `<button class="btn wa-btn" data-a="waLogin">${IM.ico('chat')} Accedi per scrivere su WhatsApp</button>`;

@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · «Sto imparando a tatuare» (demo e online: vedi supabase/novita.sql)
+   InkyRoad · «Sto imparando a tatuare» (demo e online: vedi supabase/novita.sql)
    Tre livelli, scelti dal cliente nel suo profilo:
    - Interessato a un corso: nessuna verifica, resta un cliente.
    - Allievo: scuola, città e anno. Se il Capitano lo verifica vede i negozi
@@ -88,7 +88,7 @@
           <label class="fld"><span>Anno</span><input name="cyear" inputmode="numeric" maxlength="4" value="${esc(l.level === 'cert' ? l.year || '' : '')}" placeholder="2025"></label></div>
           <label class="fld"><span>Foto dell'attestato *</span><input name="photo" type="file" accept="image/*"></label>
           <p class="tiny muted">🔒 La foto la vede solo il Capitano per controllare. Dopo la decisione viene cancellata.</p></div>
-        <div class="al-nv"><label class="check"><input type="checkbox" name="ok"><span>Dichiaro che i dati sono veri. So che InkMap non controlla l'uso del materiale che compro: chi compra se ne assume la responsabilità.</span></label></div>
+        <div class="al-nv"><label class="check"><input type="checkbox" name="ok"><span>Dichiaro che i dati sono veri. So che InkyRoad non controlla l'uso del materiale che compro: chi compra se ne assume la responsabilità.</span></label></div>
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva</button>
       </form>`, { cls: 'narrow' });
   };

@@ -1,4 +1,4 @@
-/* InkMap — area personale: chat, richieste, ticket, Bottega dello studio, tour del guest,
+/* InkyRoad — area personale: chat, richieste, ticket, Bottega dello studio, tour del guest,
    Plancia dell'admin (approvazioni, studi, hashtag, segnalazioni) e registrazione degli studi */
 'use strict';
 (function (IM) {
@@ -120,7 +120,7 @@
   /* ================= TICKET ================= */
   IM.A.newTicket = () => {
     if (!IM.requireAccount('Per aprire un ticket di supporto serve un account: così ti rispondiamo.')) return;
-    IM.modal(`<h3>${IM.ico('bug')} Segnala un problema</h3><p class="muted">Il ticket arriva all'owner di InkMap. Ti rispondiamo qui, nel tuo profilo.</p>
+    IM.modal(`<h3>${IM.ico('bug')} Segnala un problema</h3><p class="muted">Il ticket arriva all'owner di InkyRoad. Ti rispondiamo qui, nel tuo profilo.</p>
       <form data-form="ticket" class="form">
         <label class="fld"><span>Oggetto *</span><input name="subject" required maxlength="80" placeholder="Es. La chat non si apre"></label>
         <label class="fld"><span>Categoria</span><select name="cat"><option>Mappa</option><option>Chat</option><option>Foto</option><option>Account</option><option>Tour</option><option>Altro</option></select></label>
@@ -145,7 +145,7 @@
     return `<details class="card ticket" ${admin && t.status === 'aperto' ? 'open' : ''}>
       <summary><span class="tk-ico">${IM.ico('bug')}</span><span><b>${IM.esc(t.subject)}</b><small>${admin ? IM.esc(t.userName) + ' · ' : ''}${IM.esc(t.category)} · ${IM.timeAgo(t.t)}</small></span>${h.pill(lbl, kind)}</summary>
       <div class="tk-body"><p>${IM.esc(t.body)}</p>${t.shot ? `<img class="tk-shot" src="${t.shot}" alt="Screenshot allegato">` : ''}
-      ${t.replies.map((r) => `<div class="msg ${r.from === 'admin' ? 'them' : 'me'} small"><p>${IM.esc(r.text)}</p><small>${r.from === 'admin' ? 'Owner InkMap' : 'Tu'} · ${IM.timeAgo(r.t)}</small></div>`).join('')}
+      ${t.replies.map((r) => `<div class="msg ${r.from === 'admin' ? 'them' : 'me'} small"><p>${IM.esc(r.text)}</p><small>${r.from === 'admin' ? 'Owner InkyRoad' : 'Tu'} · ${IM.timeAgo(r.t)}</small></div>`).join('')}
       ${admin ? `<form data-form="tkReply" class="form inline"><input type="hidden" name="id" value="${t.id}"><textarea name="text" rows="2" placeholder="Rispondi all'utente…"></textarea>
         <div class="row-btns"><select name="status">${Object.entries(TK_STATUS).map(([k, [l]]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn primary" type="submit">${IM.ico('send')} Salva</button></div></form>` : ''}
       </div></details>`;
@@ -456,7 +456,7 @@
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
-    if (tab === 'home' && IM.qr) html += IM.qr.appBtn('Il QR di InkMap da condividere');
+    if (tab === 'home' && IM.qr) html += IM.qr.appBtn('Il QR di InkyRoad da condividere');
     if (tab === 'home' && (IM.cloud && IM.cloud.on)) html += IM.cloud.adminHome();
     if (tab === 'home') {
       const vis = IM.visibleStudios();
@@ -603,7 +603,7 @@
       D().artists.push(a);
       // lavori disegnati di esempio solo nella demo: online lo studio parte con le sue foto vere
       if (!(IM.cloud && IM.cloud.on)) for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
-      D().posts.push({ id: IM.uid('p'), studioId: id, text: '🏴‍☠️ Siamo sbarcati su InkMap! Scriveteci per le prime date.', t: now() });
+      D().posts.push({ id: IM.uid('p'), studioId: id, text: '🏴‍☠️ Siamo sbarcati su InkyRoad! Scriveteci per le prime date.', t: now() });
       D().log.push({ id: IM.uid('l'), t: now(), text: `Approvato lo studio «${s.name}» (${s.city})`, by: IM.byWho() });
       IM.notify(who, `🎉 «${s.name}» è stato approvato ed è sulla mappa!`);
       IM.save(); IM.applyFilters(); IM.refresh(); IM.renderNav();

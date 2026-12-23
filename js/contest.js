@@ -1,4 +1,4 @@
-/* InkMap · Contest tra tatuatori con battaglie navali.
+/* InkyRoad · Contest tra tatuatori con battaglie navali.
    - Lo staff lancia un contest su uno stile (es. #blackwork) dalla Plancia: iscrizioni, poi voto, poi vincitore.
    - I tatuatori ricevono l'avviso (un bottone lampeggia) e iscrivono fino a 2 foto; lo staff le approva.
    - Si vota con le battaglie navali: due navi, due tatuaggi anonimi sulle vele. Tocchi la vela più bella,
@@ -106,8 +106,8 @@
   CT.chip = () => {
     const c = CT.current(); if (!c) return '';
     const ph = CT.phase(c);
-    if (ph === 'voto') return `<button class="chip spec ct-chip hot" data-a="ctOpen" data-id="${c.id}">🏆 Vota ${IM.esc(c.tag)}</button>`;
-    if (ph === 'iscrizioni' && CT.canEnter()) return `<button class="chip spec ct-chip ${CT.myEntries(c.id).length ? '' : 'hot'}" data-a="ctOpen" data-id="${c.id}">🏆 Contest ${IM.esc(c.tag)}</button>`;
+    if (ph === 'voto') return `<button class="chip spec ct-chip hot" data-a="ctOpen" data-id="${c.id}">${IM.ico('trophy')} Vota ${IM.esc(c.tag)}</button>`;
+    if (ph === 'iscrizioni' && CT.canEnter()) return `<button class="chip spec ct-chip ${CT.myEntries(c.id).length ? '' : 'hot'}" data-a="ctOpen" data-id="${c.id}">${IM.ico('trophy')} Contest ${IM.esc(c.tag)}</button>`;
     if (ph === 'finito') return `<button class="chip spec ct-chip" data-a="ctOpen" data-id="${c.id}">👑 Vincitore ${IM.esc(c.tag)}</button>`;
     return '';
   };
@@ -199,7 +199,7 @@
       }
       if (ph === 'finito') {
         const pod = c.podium || [];
-        html += h.sec('🏆 Il podio');
+        html += h.sec(IM.ico('trophy') + ' Il podio');
         html += pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${IM.esc(x.name)}</b><small>${IM.esc(x.place)}</small><small class="ct-pct">${p.pct}% delle battaglie vinte</small></button>`; }).join('')}</div>`
           : (isStaff() || !online() ? h.empty('Sto calcolando il podio…', 'trophy') : h.empty('Il podio arriva a breve: lo staff lo sta proclamando.', 'trophy'));
       }

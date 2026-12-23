@@ -1,9 +1,9 @@
 /* =====================================================================
-   InkMap · Catalogo dei negozi di materiale (demo e online)
+   InkyRoad · Catalogo dei negozi di materiale (demo e online)
    - Prodotti già impostati per categoria: il negozio tocca «Cartucce RL», mette foto e prezzo, fatto.
    - Offerte: prezzo di prima + prezzo scontato. Dal -25% in su è un «Prezzo bomba» e lampeggia
      ai tatuatori (bottone in cima alla mappa, avviso, badge sul prodotto).
-   - «Ordina»: WhatsApp o email al negozio con il messaggio già scritto e il codice INKMAP.
+   - «Ordina»: WhatsApp o email al negozio con il messaggio già scritto e il codice INKYROAD.
    I prodotti stanno dentro la scheda del negozio (shop.products).
    ===================================================================== */
 'use strict';
@@ -13,7 +13,7 @@
   const D = () => S.data;
   const h = () => IM.h;
   const esc = (x) => IM.esc(x == null ? '' : String(x));
-  const MAX = 120, HOT = 25, CODE = 'INKMAP';
+  const MAX = 120, HOT = 25, CODE = 'INKYROAD';
 
   /* ---------- prodotti già impostati ---------- */
   // [nome, disegno, prezzo indicativo]
@@ -123,7 +123,7 @@
     const cats = CT.CATS.filter((c) => list.some((p) => p.cat === c));
     const sel = S.ui.prCat && cats.includes(S.ui.prCat) ? S.ui.prCat : '';
     let html = h().sec('🛒 Catalogo', `<small class="muted">${list.length} prodotti</small>`);
-    html += `<div class="note orange pr-code">${IM.ico('sparkle')} <span>Ordini da InkMap: scrivi il codice <b>${CODE}</b>${s.promo ? ' · ' + esc(s.promo) : ''}</span></div>`;
+    html += `<div class="note orange pr-code">${IM.ico('sparkle')} <span>Ordini da InkyRoad: scrivi il codice <b>${CODE}</b>${s.promo ? ' · ' + esc(s.promo) : ''}</span></div>`;
     if (deals.length) html += `<h4 class="pr-h">🔥 In offerta</h4>` + grid(deals.map((p) => CT.tile(s, p)));
     if (cats.length > 1) html += `<div class="tags pr-cats">${[''].concat(cats).map((c) => `<button class="tag ${sel === c ? 'on' : ''}" data-a="prCat" data-c="${esc(c)}">${c ? esc(c) : 'Tutto'}</button>`).join('')}</div>`;
     html += grid(list.filter((p) => !sel || p.cat === sel).map((p) => CT.tile(s, p)));
@@ -133,14 +133,14 @@
 
   /* ---------- scheda del prodotto ---------- */
   const tel = (p) => { let t = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, ''); if (t.startsWith('00')) t = t.slice(2); if (t && !t.startsWith('39')) t = '39' + t; return t; };
-  const orderText = (s, p) => `Ciao ${s.name}! Vi ho trovato su InkMap. Vorrei ordinare: ${p.name} a ${eur(p.price)}${CT.isDeal(p) ? ' (offerta -' + CT.pct(p) + '%)' : ''}. Codice ${CODE}.`;
+  const orderText = (s, p) => `Ciao ${s.name}! Vi ho trovato su InkyRoad. Vorrei ordinare: ${p.name} a ${eur(p.price)}${CT.isDeal(p) ? ' (offerta -' + CT.pct(p) + '%)' : ''}. Codice ${CODE}.`;
   IM.A.prOpen = (el) => {
     const s = IM.pro.get(el.dataset.sid), p = prods(s).find((x) => x.id === el.dataset.id); if (!s || !p) return;
     const pct = CT.pct(p), mine = s.ownerId && s.ownerId === IM.userId();
     const msg = encodeURIComponent(orderText(s, p));
     const btns = [];
     if (s.phone) btns.push(`<a class="btn primary" href="https://wa.me/${tel(s.phone)}?text=${msg}" target="_blank" rel="noopener" data-a="prOrder" data-sid="${s.id}">${IM.ico('chat')} Ordina su WhatsApp</a>`);
-    if (s.email) btns.push(`<a class="btn ${s.phone ? '' : 'primary'}" href="mailto:${esc(s.email)}?subject=${encodeURIComponent('Ordine da InkMap · ' + CODE)}&body=${msg}" data-a="prOrder" data-sid="${s.id}">${IM.ico('mail')} Ordina per email</a>`);
+    if (s.email) btns.push(`<a class="btn ${s.phone ? '' : 'primary'}" href="mailto:${esc(s.email)}?subject=${encodeURIComponent('Ordine da InkyRoad · ' + CODE)}&body=${msg}" data-a="prOrder" data-sid="${s.id}">${IM.ico('mail')} Ordina per email</a>`);
     IM.sfx('pop');
     IM.modal(`<div class="pr-big ${pct >= HOT ? 'hot' : ''}">${CT.art(p)}${pct ? `<i class="pr-badge big">-${pct}%</i>` : ''}</div>
       ${p.brand ? `<p class="pr-brand big">${esc(p.brand)}</p>` : ''}<h3>${esc(p.name)}</h3>
@@ -148,10 +148,10 @@
       ${pct && p.until ? `<p class="small muted">Offerta valida fino a ${esc(IM.cal.long(p.until))}</p>` : ''}
       ${p.note ? `<p>${esc(p.note)}</p>` : ''}
       <button class="card row-card shop-row" data-a="shop" data-id="${s.id}"><span class="shop-ico">${IM.pro.logo(s)}</span><span><b>${esc(s.name)}</b><small>${IM.ico('pin', 'tiny')} ${esc(s.city)}${IM.dist(s) != null ? ' · ' + IM.fmtKm(IM.dist(s)) : ''}${s.ships ? ' · spedisce in Italia' : ''}</small></span>${IM.ico('chevron')}</button>
-      <div class="note orange">${IM.ico('sparkle')} <span>Il messaggio è già scritto, con il codice <b>${CODE}</b>: così il negozio sa che arrivi da InkMap.</span></div>
+      <div class="note orange">${IM.ico('sparkle')} <span>Il messaggio è già scritto, con il codice <b>${CODE}</b>: così il negozio sa che arrivi da InkyRoad.</span></div>
       ${mine ? '<p class="small muted center">È un tuo prodotto: così lo vedono i tatuatori.</p>' : `<div class="row-btns">${btns.join('') || '<span class="muted small">Il negozio non ha ancora messo un contatto.</span>'}</div>`}`, { cls: 'narrow' });
   };
-  // conta i contatti che il negozio riceve da InkMap (nella demo: sul telefono di chi prova)
+  // conta i contatti che il negozio riceve da InkyRoad (nella demo: sul telefono di chi prova)
   IM.A.prOrder = (el, ev) => { const s = IM.pro.get(el.dataset.sid); if (s) { s.orders = (s.orders || 0) + 1; if (IM.cloud && IM.cloud.on) IM.cloud.shopOrder(s.id); else IM.save(); } IM.sfx('coin'); };
 
   /* ---------- tutte le offerte (per i tatuatori) ---------- */
@@ -166,7 +166,7 @@
       if (!canSee()) return { title: 'Offerte', icon: 'box', html: h().empty('Le offerte dei fornitori sono riservate a tatuatori e studi.', 'box') };
       const all = CT.deals(), cat = S.ui.dlCat || '';
       const cats = CT.CATS.filter((c) => all.some((x) => x.p.cat === c));
-      let html = `<div class="wk-hero dl-hero"><span class="pl-ico big">🔥</span><p><b>Offerte dei fornitori</b>: prezzi scontati dei negozi di materiale verificati da InkMap. Dal -${HOT}% in su è un <b>prezzo bomba</b>. Ordina con il codice <b>${CODE}</b>.</p></div>`;
+      let html = `<div class="wk-hero dl-hero"><span class="pl-ico big">🔥</span><p><b>Offerte dei fornitori</b>: prezzi scontati dei negozi di materiale verificati da InkyRoad. Dal -${HOT}% in su è un <b>prezzo bomba</b>. Ordina con il codice <b>${CODE}</b>.</p></div>`;
       if (!all.length) return { title: 'Offerte fornitori', icon: 'box', html: html + h().empty('Nessuna offerta in questo momento: torna presto!', 'box') };
       if (cats.length > 1) html += `<div class="tags pr-cats">${[''].concat(cats).map((c) => `<button class="tag ${cat === c ? 'on' : ''}" data-a="dlCat" data-c="${esc(c)}">${c ? esc(c) : 'Tutto'}</button>`).join('')}</div>`;
       html += grid(all.filter((x) => !cat || x.p.cat === cat).map((x) => CT.tile(x.s, x.p, true)));
@@ -214,7 +214,7 @@
     const list = prods(s).slice().sort((a, b) => (CT.isDeal(b) - CT.isDeal(a)) || (b.t - a.t));
     const deals = list.filter(CT.isDeal).length;
     let html = h().sec('🛒 Il tuo catalogo', `<small class="muted">${list.length}/${MAX}</small>`);
-    html += `<div class="kpis"><div><b>${list.length}</b><small>prodotti</small></div><div class="${deals ? 'gold' : ''}"><b>${deals}</b><small>in offerta</small></div><div><b>${s.orders || 0}</b><small>contatti da InkMap</small></div></div>`;
+    html += `<div class="kpis"><div><b>${list.length}</b><small>prodotti</small></div><div class="${deals ? 'gold' : ''}"><b>${deals}</b><small>in offerta</small></div><div><b>${s.orders || 0}</b><small>contatti da InkyRoad</small></div></div>`;
     html += `<button class="btn primary big block" data-a="prNew" data-sid="${s.id}">${IM.ico('plus')} Aggiungi un prodotto</button>`;
     html += `<p class="tiny muted">Scegli il prodotto già pronto, scatta la foto e metti il prezzo: è fatto. Metti un prezzo scontato e, dal -${HOT}% in su, l'offerta <b>lampeggia</b> a tutti i tatuatori.</p>`;
     html += list.length ? `<div class="pr-rows">${list.map((p) => {
@@ -302,7 +302,7 @@
     IM.sfx('pop');
     IM.modal(`<h3>🔥 Metti in offerta</h3><p><b>${esc(p.name)}</b> · prezzo pieno ${eur(base)}</p>
       <div class="pr-sales">${[10, 20, 30, 50].map((n) => `<button class="pr-sale ${n >= HOT ? 'hot' : ''}" data-a="prSaleGo" data-sid="${s.id}" data-id="${p.id}" data-n="${n}"><b>-${n}%</b><small>${eur(Math.round(base * (100 - n)) / 100)}</small>${n >= HOT ? '<i>💥 lampeggia</i>' : ''}</button>`).join('')}</div>
-      <p class="tiny muted">L'offerta dura 7 giorni. Dal -${HOT}% in su è un prezzo bomba: compare lampeggiando a tutti i tatuatori di InkMap.</p>
+      <p class="tiny muted">L'offerta dura 7 giorni. Dal -${HOT}% in su è un prezzo bomba: compare lampeggiando a tutti i tatuatori di InkyRoad.</p>
       <div class="row-btns">${CT.isDeal(p) ? `<button class="btn" data-a="prSaleGo" data-sid="${s.id}" data-id="${p.id}" data-n="0">Togli l'offerta</button>` : ''}<button class="btn" data-a="prEdit" data-sid="${s.id}" data-id="${p.id}">Prezzo a mano</button></div>`, { cls: 'narrow' });
   };
   IM.A.prSaleGo = (el) => {

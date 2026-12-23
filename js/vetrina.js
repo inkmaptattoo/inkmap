@@ -1,4 +1,4 @@
-/* InkMap · Vetrina: i lavori appena pubblicati dai tatuatori.
+/* InkyRoad · Vetrina: i lavori appena pubblicati dai tatuatori.
    La vedono tutti quelli che entrano nell'app, tatuatori compresi.
    - in Esplora una striscia di foto che scorre da sola (si ferma quando la tocchi);
    - la pagina «Vetrina» con tutti i lavori, dal più nuovo, da sfogliare scorrendo. */

@@ -1,4 +1,4 @@
-/* InkMap — tatuatori e mappa degli stand della convention
+/* InkyRoad — tatuatori e mappa degli stand della convention
    L'organizzatore (o lo staff) pubblica chi tatua alla sua fiera, con foto del tatuatore e dei lavori,
    e disegna la mappa degli stand: padiglioni, stand numerati e punti utili (palco, bar, bagni…).
    Nella scheda della convention i visitatori sfogliano i tatuatori, li cercano e trovano il loro stand.
@@ -139,7 +139,7 @@
       ${works.length ? `<div class="lu-works">${works.map((w, i) => `<button class="lu-w" data-a="luZoom" aria-label="Ingrandisci il lavoro ${i + 1}">${workHTML(w)}</button>`).join('')}</div>` : '<p class="muted small">Nessuna foto dei lavori, per ora.</p>'}
       <div class="row-btns">${a.stand && LU.zones(c).length ? `<button class="btn primary" data-a="luShow" data-id="${c.id}" data-st="${IM.esc(a.stand)}">${IM.ico('map')} Trova lo stand</button>` : ''}
         ${ig && /^[\w.]{1,30}$/.test(ig) ? `<a class="btn" href="https://www.instagram.com/${encodeURIComponent(ig)}/" target="_blank" rel="noopener">${IM.ico('camera')} @${IM.esc(ig)}</a>` : ''}
-        ${linked ? `<button class="btn" data-a="artist" data-id="${a.artistId}">${IM.ico('user')} Profilo su InkMap</button>` : ''}</div>
+        ${linked ? `<button class="btn" data-a="artist" data-id="${a.artistId}">${IM.ico('user')} Profilo su InkyRoad</button>` : ''}</div>
     </div>`, { cls: 'narrow' });
   };
   IM.A.luZoom = (el) => { el.classList.toggle('big'); IM.sfx('click'); };

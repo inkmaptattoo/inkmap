@@ -1,4 +1,4 @@
-/* InkMap — negozi di materiale, organizzatori di convention e dobloni donati ai tatuatori.
+/* InkyRoad — negozi di materiale, organizzatori di convention e dobloni donati ai tatuatori.
    - Negozi: chi si registra come negozio crea la sua scheda; il Capitano (o un moderatore) la approva.
      Le schede le vedono solo tatuatori, titolari di studio, guest e staff: i clienti no
      (nella versione online lo decide il database, non solo l'app).
@@ -17,7 +17,7 @@
 
   /* ---------- chi vede cosa ---------- */
   // i negozi li vedono tatuatori (anche senza studio), titolari, guest e staff
-  P.canSeeShops = IM.canSeeShops = () => { const r = IM.role(); return r === 'studio' || r === 'guest' || r === 'piercer' || r === 'admin' || !!S.session.pro || !!S.session.pierc; };
+  P.canSeeShops = IM.canSeeShops = () => { const r = IM.role(); return r === 'studio' || r === 'guest' || r === 'piercer' || r === 'admin' || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
   P.get = (id) => (D().shops || []).find((s) => s.id === id);
   P.list = () => (D().shops || []).filter((s) => s.status === 'approved');
   P.mine = () => (D().shops || []).find((s) => s.ownerId && s.ownerId === IM.userId());
@@ -31,7 +31,7 @@
 
   /* ---------- dati di prova (nomi di fantasia) ---------- */
   const SEED = [
-    ['sh1', 'Ago & Ancora Forniture', 'Milano', 'Via dei Cordai 18', 'u-shop', ['Aghi e cartucce', 'Inchiostri', 'Igiene e monouso'], true, '-10% sul primo ordine per i tatuatori InkMap', 'Cartucce, inchiostri vegani e tutto il monouso per lo studio. Ritiro in negozio o spedizione in 24 ore.', 'approved'],
+    ['sh1', 'Ago & Ancora Forniture', 'Milano', 'Via dei Cordai 18', 'u-shop', ['Aghi e cartucce', 'Inchiostri', 'Igiene e monouso'], true, '-10% sul primo ordine per i tatuatori InkyRoad', 'Cartucce, inchiostri vegani e tutto il monouso per lo studio. Ritiro in negozio o spedizione in 24 ore.', 'approved'],
     ['sh2', "Bottega dell'Inchiostro", 'Napoli', 'Vico delle Reti 7', null, ['Inchiostri', 'Macchinette', 'Alimentatori'], true, 'Spedizione gratis sopra 80 €', 'Macchinette rotative e pen, alimentatori e inchiostri delle marche più usate. Assistenza e riparazioni in negozio.', 'approved'],
     ['sh3', 'Polena Supply', 'Bologna', 'Via della Canapa 31', null, ['Stencil e stampa', 'Aftercare', 'Igiene e monouso'], false, '', 'Carta stencil, stampanti termiche, pellicole e creme per la guarigione. Prodotti testati da tatuatori.', 'approved'],
     ['sh4', 'Rosa dei Venti Supply', 'Torino', 'Corso dei Velieri 12', null, ['Arredamento studio', 'Alimentatori', 'Macchinette'], true, 'Consulenza gratuita per arredare lo studio', 'Lettini, poltrone, lampade e carrelli: tutto per aprire o rinnovare lo studio.', 'approved'],
@@ -68,10 +68,11 @@
         && (!q || IM.norm([s.name, s.city, s.desc, (s.cats || []).join(' ')].join(' ')).includes(q)));
       list = S.loc ? list.sort((a, b) => IM.dist(a) - IM.dist(b)) : list.sort((a, b) => a.name.localeCompare(b.name));
       const regs = [...new Set(all.map((s) => s.region))].map(G.regionById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-      let html = `<div class="note blue">${IM.ico('shield')} <span><b>Solo per tatuatori e studi.</b> Negozi di materiale verificati da InkMap: i clienti non li vedono.</span></div>`;
+      let html = `<div class="note blue">${IM.ico('shield')} <span><b>Solo per tatuatori e studi.</b> Negozi di materiale verificati da InkyRoad: i clienti non li vedono.</span></div>`;
       html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca negozio, città o prodotto…" value="${IM.esc(S.ui.shq || '')}" data-in="shq"></label>`;
       html += `<div class="tags shop-filter">${[''].concat(CATS).map((c) => `<button class="tag ${cat === c ? 'on' : ''}" data-a="shCat" data-c="${IM.esc(c)}">${c ? IM.esc(c) : 'Tutto'}</button>`).join('')}</div>`;
       if (regs.length > 1) html += `<label class="fld shop-reg"><span>Regione</span><select data-ch="shReg"><option value="">Tutta Italia</option>${regs.map((rg) => `<option value="${rg.id}" ${rg.id === reg ? 'selected' : ''}>${IM.esc(rg.name)}</option>`).join('')}</select></label>`;
+      if (IM.isola) html += IM.isola.btn();
       html += '<div id="shq-res">' + (list.length ? `<div class="list">${list.map(P.card).join('')}</div>` : h.empty(all.length ? 'Nessun negozio con questi filtri.' : 'Ancora nessun negozio approvato: torna presto!', 'box')) + '</div>';
       return { title: 'Fornitori', icon: 'box', html };
     }
@@ -94,9 +95,10 @@
       const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address + ', ' + s.city)}`;
       let html = `<div class="shop-hero"><span class="shop-logo">${P.logo(s)}</span><div><h1 class="pirate">${IM.esc(s.name)}</h1><p class="addr">${IM.ico('pin', 'tiny')} ${IM.esc(s.address)}, ${IM.esc(s.city)}${rg ? ' · ' + IM.esc(rg.name) : ''}${d != null ? ` · <b>${IM.fmtKm(d)}</b> da te` : ''}</p></div></div>`;
       if (s.status !== 'approved') { const [l, k] = ST[s.status] || ST.pending; html += `<div class="note ${k === 'green' ? 'green' : 'orange'}">${IM.ico('info')} <span>Stato della scheda: <b>${l}</b>. I tatuatori la vedono solo dopo l'approvazione del Capitano.</span></div>`; }
-      if (s.promo) html += `<div class="note orange shop-promo">${IM.ico('sparkle')} <span><b>Per i tatuatori InkMap:</b> ${IM.esc(s.promo)}</span></div>`;
+      if (s.promo) html += `<div class="note orange shop-promo">${IM.ico('sparkle')} <span><b>Per i tatuatori InkyRoad:</b> ${IM.esc(s.promo)}</span></div>`;
       html += `<div class="tags">${(s.cats || []).map((c) => h.pill(IM.esc(c), 'white')).join('')}${s.ships ? h.pill('📦 Spedisce in tutta Italia', 'blue') : ''}</div>`;
       if (s.desc) html += `<p>${IM.esc(s.desc)}</p>`;
+      if (IM.cat) html += IM.cat.shopBlock(s);
       const L = [];
       if (s.phone) L.push(`<a class="act" href="tel:${IM.esc(telOf(s.phone))}">${IM.ico('phone')}<span>Chiama</span></a>`, `<a class="act" href="https://wa.me/${waOf(s.phone)}" target="_blank" rel="noopener">${IM.ico('chat')}<span>WhatsApp</span></a>`);
       if (s.email) L.push(`<a class="act" href="mailto:${IM.esc(s.email)}">${IM.ico('mail')}<span>Email</span></a>`);
@@ -107,7 +109,7 @@
       html += `<div class="street">${IM.art.streetMap(s)}<button class="btn small street-btn" data-a="shopSail" data-id="${s.id}">${IM.ico('ship')} Vedi la città sulla mappa</button></div>`;
       if (s.phone) html += `<div class="kv"><span>${IM.ico('phone')} Telefono</span><b>${IM.esc(s.phone)}</b></div>`;
       if (s.email) html += `<div class="kv"><span>${IM.ico('mail')} Email</span><b>${IM.esc(s.email)}</b></div>`;
-      html += `<div class="kv"><span>${IM.ico('shield')} Verifica</span><b>${s.status === 'approved' ? 'Negozio approvato da InkMap' : 'In attesa di approvazione'}</b></div>`;
+      html += `<div class="kv"><span>${IM.ico('shield')} Verifica</span><b>${s.status === 'approved' ? 'Negozio approvato da InkyRoad' : 'In attesa di approvazione'}</b></div>`;
       if (mine) html += `<button class="btn primary block" data-a="shopEdit">${IM.ico('edit')} Modifica la scheda</button>`;
       if (IM.role() === 'admin') html += `<button class="btn block" data-a="shopAdm" data-id="${s.id}">${IM.ico('crown')} Gestisci dalla Plancia</button>`;
       return { title: s.name, icon: 'box', html };
@@ -132,14 +134,14 @@
         <label class="fld"><span>Indirizzo</span><input name="address" required maxlength="60" value="${v('address')}" placeholder="Via e civico"></label></div>
         <div class="fld"><span>Cosa vendi</span><div class="tags shop-cats-pick">${CATS.map((c) => `<label class="tag-check"><input type="checkbox" name="cats" value="${IM.esc(c)}" ${s && (s.cats || []).includes(c) ? 'checked' : ''}><span>${IM.esc(c)}</span></label>`).join('')}</div></div>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="3" maxlength="400" placeholder="Marche, servizi, orari, ritiro in negozio…">${v('desc')}</textarea></label>
-        <label class="fld"><span>Offerta per i tatuatori InkMap (facoltativa)</span><input name="promo" maxlength="70" value="${v('promo')}" placeholder="Es. -10% sul primo ordine"></label>
+        <label class="fld"><span>Offerta per i tatuatori InkyRoad (facoltativa)</span><input name="promo" maxlength="70" value="${v('promo')}" placeholder="Es. -10% sul primo ordine"></label>
         <div class="two"><label class="fld"><span>Telefono o WhatsApp</span><input name="phone" type="tel" maxlength="20" value="${v('phone')}" autocomplete="tel"></label>
         <label class="fld"><span>Email</span><input name="email" type="email" maxlength="60" value="${v('email')}" autocomplete="email"></label></div>
         <div class="two"><label class="fld"><span>Sito web</span><input name="web" maxlength="80" value="${v('web')}" placeholder="www.…" autocapitalize="off"></label>
         <label class="fld"><span>Instagram</span><input name="insta" maxlength="40" value="${v('insta')}" placeholder="@nomenegozio" autocapitalize="off"></label></div>
         <label class="check"><input type="checkbox" name="ships" ${s && s.ships ? 'checked' : ''}><span>Spedisco in tutta Italia</span></label>
         <label class="drop"><input type="file" name="img" accept="image/*" data-ch="previewImg"><span id="img-prev">${s && s.img ? `<img src="${IM.esc(s.img)}" alt="">` : IM.ico('upload', 'big') + '<small>Logo o foto del negozio (facoltativa)</small>'}</span></label>
-        <p class="tiny muted">La scheda la vedono solo tatuatori, studi e guest di InkMap: i clienti no.${s && s.status === 'approved' ? '' : ' Prima di comparire la controlla il Capitano.'}</p>
+        <p class="tiny muted">La scheda la vedono solo tatuatori, studi e guest di InkyRoad: i clienti no.${s && s.status === 'approved' ? '' : ' Prima di comparire la controlla il Capitano.'}</p>
         <div class="row-btns"><button type="button" class="btn" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${IM.ico('check')} ${s ? 'Salva' : 'Invia al Capitano'}</button></div>
       </form>`;
   };
@@ -172,21 +174,23 @@
     const me = IM.me() || { name: '' }, s = P.mine();
     let html = `<div class="dash-head"><span class="shop-logo lg">${P.logo(s || { palette: 0 })}</span><div><h2 class="pirate">${s ? IM.esc(s.name) : 'Il tuo negozio'}</h2><p class="muted">${IM.esc(me.name)} · Negozio di materiale ${s ? h.pill(...(ST[s.status] || ST.pending)) : ''}</p></div></div>`;
     if (!s) {
-      html += `<div class="intro-card">${IM.ico('box', 'big')}<div><b>Fatti trovare dai tatuatori</b><span>Crea la scheda del negozio: cosa vendi, dove sei e come contattarti. Il Capitano la controlla e poi la vedono tutti i tatuatori e gli studi di InkMap. I clienti no.</span></div></div>
+      html += `<div class="intro-card">${IM.ico('box', 'big')}<div><b>Fatti trovare dai tatuatori</b><span>Crea la scheda del negozio: cosa vendi, dove sei e come contattarti. Il Capitano la controlla e poi la vedono tutti i tatuatori e gli studi di InkyRoad. I clienti no.</span></div></div>
         <button class="btn primary big block" data-a="shopEdit">${IM.ico('plus')} Crea la scheda del negozio</button>`;
     } else {
       const msg = {
         pending: 'La scheda è in attesa: il Capitano la controlla e ti avvisa appena è visibile ai tatuatori.',
         changes: `Il Capitano chiede qualche correzione${s.note ? ': <b>' + IM.esc(s.note) + '</b>' : ''}. Modifica la scheda e salvala di nuovo.`,
-        approved: 'La tua scheda è visibile a tutti i tatuatori, gli studi e i guest di InkMap. I clienti non la vedono.',
+        approved: 'La tua scheda è visibile a tutti i tatuatori, gli studi e i guest di InkyRoad. I clienti non la vedono.',
         rejected: `La scheda non è stata approvata${s.note ? ': <b>' + IM.esc(s.note) + '</b>' : ''}. Correggila e salvala: torna in attesa.`,
         suspended: 'La scheda è sospesa. Per informazioni apri un ticket dal tuo profilo.'
       }[s.status] || '';
       html += `<div class="note ${s.status === 'approved' ? 'green' : s.status === 'pending' ? 'orange' : 'grey'}">${IM.ico(s.status === 'approved' ? 'check' : 'info')} <span>${msg}</span></div>`;
       html += `<div class="row-btns"><button class="btn primary" data-a="shopEdit">${IM.ico('edit')} Modifica la scheda</button><button class="btn" data-a="shop" data-id="${s.id}">${IM.ico('eye')} Come la vedono i tatuatori</button></div>`;
-      html += `<div class="kpis"><div><b>${IM.visibleStudios().length}</b><small>studi su InkMap</small></div><div><b>${(s.cats || []).length}</b><small>categorie</small></div><div><b>${s.ships ? 'Sì' : 'No'}</b><small>spedizioni</small></div><div><b>${s.promo ? 'Sì' : 'No'}</b><small>offerta</small></div></div>`;
+      html += `<div class="kpis"><div><b>${IM.visibleStudios().length}</b><small>studi su InkyRoad</small></div><div><b>${(s.cats || []).length}</b><small>categorie</small></div><div><b>${s.ships ? 'Sì' : 'No'}</b><small>spedizioni</small></div><div><b>${s.promo ? 'Sì' : 'No'}</b><small>offerta</small></div></div>`;
+      if (IM.cat) html += IM.cat.dashBlock(s);
+      if (IM.isola) html += IM.isola.btn();
     }
-    html += h.sec('Gli studi di InkMap') + `<p class="muted small">Come negozio vedi tutti gli studi sulla mappa: toccane uno per conoscere i tatuatori e i loro lavori.</p><button class="btn block" data-a="nav" data-v="explore">${IM.ico('map')} Esplora gli studi sulla mappa</button>`;
+    html += h.sec('Gli studi di InkyRoad') + `<p class="muted small">Come negozio vedi tutti gli studi sulla mappa: toccane uno per conoscere i tatuatori e i loro lavori.</p><button class="btn block" data-a="nav" data-v="explore">${IM.ico('map')} Esplora gli studi sulla mappa</button>`;
     html += notifList(IM.userId());
     html += IM.dashSettings ? IM.dashSettings() : '';
     return { title: 'Il mio negozio', icon: 'box', html };
@@ -222,7 +226,7 @@
     const note = (IM.$('#shop-note') || {}).value || '';
     s.status = st; s.note = st === 'changes' || st === 'rejected' ? note.trim() : '';
     const text = {
-      approved: `🎉 «${s.name}» è approvato: adesso lo vedono tutti i tatuatori di InkMap!`,
+      approved: `🎉 «${s.name}» è approvato: adesso lo vedono tutti i tatuatori di InkyRoad!`,
       changes: `✏️ Il Capitano chiede una correzione per «${s.name}»${s.note ? ': ' + s.note : ''}`,
       rejected: `«${s.name}» non è stato approvato${s.note ? ': ' + s.note : ''}`,
       suspended: `«${s.name}» è stato sospeso: per informazioni apri un ticket.`
@@ -257,7 +261,7 @@
     html += h.sec('Le tue convention', `<small class="muted">${mine.length}</small>`);
     html += mine.length ? mine.map((c) => {
       const [l, k] = P.convStatus(c), st = IM.conv.state(c), n = (c.artistIds || []).length;
-      return `<div class="card row-card plain cv-adm ${st}">${IM.conv.tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))}${n ? ` · ${n} ${n === 1 ? 'artista' : 'artisti'} InkMap` : ''}${c.note && c.status !== 'approved' ? ' · ' + IM.esc(c.note) : ''}</small></span>${h.pill(l, k)}<div class="mini-acts"><button class="icon-btn" data-a="conv" data-id="${c.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="luManage" data-id="${c.id}" data-t="art" aria-label="Tatuatori e stand">${IM.ico('users')}</button><button class="icon-btn" data-a="cvEdit" data-id="${c.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="cvDel" data-id="${c.id}" aria-label="Elimina">${IM.ico('trash')}</button></div></div>`;
+      return `<div class="card row-card plain cv-adm ${st}">${IM.conv.tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))}${n ? ` · ${n} ${n === 1 ? 'artista' : 'artisti'} InkyRoad` : ''}${c.note && c.status !== 'approved' ? ' · ' + IM.esc(c.note) : ''}</small></span>${h.pill(l, k)}<div class="mini-acts"><button class="icon-btn" data-a="conv" data-id="${c.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="luManage" data-id="${c.id}" data-t="art" aria-label="Tatuatori e stand">${IM.ico('users')}</button><button class="icon-btn" data-a="cvEdit" data-id="${c.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="cvDel" data-id="${c.id}" aria-label="Elimina">${IM.ico('trash')}</button></div></div>`;
     }).join('') : h.empty('Non hai ancora creato convention. Premi «Nuova convention» per iniziare.', 'tent');
     html += notifList(uid);
     html += IM.dashSettings ? IM.dashSettings() : '';

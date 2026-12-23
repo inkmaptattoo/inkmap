@@ -1,4 +1,4 @@
-/* InkMap — collegamento al database online (Supabase).
+/* InkyRoad — collegamento al database online (Supabase).
    - Sul sito pubblico (inkmaptattoo.github.io) l'app usa il database vero:
      registrazione, accesso, dati condivisi tra tutti i tester.
    - Aperta dal Mac (doppio clic su index.html o dal Wi-Fi di casa) resta la demo

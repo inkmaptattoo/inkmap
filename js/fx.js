@@ -1,4 +1,4 @@
-/* InkMap — effetti: suoni sintetizzati (nessun file audio), coriandoli, monete volanti, toast */
+/* InkyRoad — effetti: suoni sintetizzati (nessun file audio), coriandoli, monete volanti, toast */
 'use strict';
 (function (IM) {
   let ctx = null;

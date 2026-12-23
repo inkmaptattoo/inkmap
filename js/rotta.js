@@ -1,4 +1,4 @@
-/* InkMap — diario di rotta del guest artist
+/* InkyRoad — diario di rotta del guest artist
    Pop-up in alto a sinistra, solo per chi entra come guest: dove sei oggi, il calendario del mese
    con le tappe colorate (uno studio, un altro, una convention), il dettaglio del giorno e le prossime tappe.
    TODO PRODUZIONE: tappe (tour_stops) e partecipazioni alle convention (convention_artists) dal database. */

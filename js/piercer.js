@@ -1,4 +1,4 @@
-/* InkMap — piercer
+/* InkyRoad — piercer
    I piercer sono una categoria a sé: lavorano dentro gli studi, hanno il loro account, la loro agenda,
    le foto dei loro piercing e il loro profilo. Un artista con kind 'piercer' è un piercer.
    Due strade per entrare: il titolare lo aggiunge dalla Bottega (senza account), oppure il piercer si registra,
@@ -139,6 +139,7 @@
       html += `<div class="kpis"><div class="${pend ? 'hot' : ''}"><b>${pend}</b><small>da confermare</small></div><div><b>${works.length}</b><small>foto pubblicate</small></div><div class="${coins ? 'gold' : ''}"><b>${IM.fmtNum(coins)}</b><small>dobloni ricevuti</small></div><div><b>${a.tags.length}</b><small>specialità</small></div></div>`;
       if (s) html += `<button class="card row-card" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>Il tuo studio · ${IM.esc(s.address)}, ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>`;
       html += `<div class="row-btns"><button class="btn primary" data-a="artist" data-id="${a.id}">${IM.ico('eye')} Il mio profilo pubblico</button><button class="btn" data-a="nav" data-v="agenda">${IM.ico('calendar')} Agenda</button><button class="btn" data-a="shops">${IM.ico('box')} Fornitori</button></div>`;
+      if (IM.isola) html += IM.isola.btn();
       html += `<div class="note">${IM.ico('info')} <span>I clienti ti trovano nella scheda dello studio, con il filtro <b>💎 Piercing</b> sulla mappa, e prenotano con te scegliendo <i>Piercing</i>, <i>Cambio gioiello</i> o <i>Controllo</i>. Le prenotazioni con te le confermi tu (o il titolare dello studio).</span></div>`;
       html += H.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(coins)} in tutto</small>`) + IM.pro.giftList((g) => g.artistId === a.id, 5);
       html += H.sec('Notifiche') + (notifs.length ? notifs.slice(0, 12).map((n) => `<div class="notif ${n.read ? '' : 'unread'}">${IM.ico('bell')}<span>${IM.esc(n.text)}<small>${IM.timeAgo(n.t)}</small></span></div>`).join('') : H.empty('Nessuna notifica.', 'bell'));

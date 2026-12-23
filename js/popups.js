@@ -1,4 +1,4 @@
-/* InkMap — pop-up sulla mappa
+/* InkyRoad — pop-up sulla mappa
    1) anteprima dello studio quando passi col mouse su un puntino (foto dei tatuatori, lavori, Entra/Prenota)
    2) carosello "Nei dintorni": gli studi più vicini con le facce dei tatuatori e il nome dello studio */
 'use strict';

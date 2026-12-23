@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · Idee
+   InkyRoad · Idee
    - Sketch da tatuare: disegni che i tatuatori vorrebbero tatuare, con nota e prezzo.
      Sono «lavori» con sketch: true (online stanno nella stessa raccolta dei lavori,
      quindi valgono le stesse regole del database). Non finiscono tra i lavori fatti.

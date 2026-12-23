@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · Scuole di tatuaggio (demo e online: vedi supabase/novita.sql)
+   InkyRoad · Scuole di tatuaggio (demo e online: vedi supabase/novita.sql)
    - Nessun bottone «Sono una scuola» visibile a tutti.
    - Si entra in due modi: il Capitano crea un invito (link o codice) e lo manda
      alla scuola; oppure la scuola compila «Contatta il Capitano» (dall'elenco delle
@@ -80,7 +80,7 @@
   /* ---------- la scuola contatta il Capitano ---------- */
   IM.A.scContact = () => {
     IM.sfx('pop');
-    IM.modal(`<h3>🏫 Sei una scuola di tatuaggio?</h3><p class="muted">Lascia i tuoi dati: il Capitano ti contatta e ti manda l'invito per entrare in InkMap.</p>
+    IM.modal(`<h3>🏫 Sei una scuola di tatuaggio?</h3><p class="muted">Lascia i tuoi dati: il Capitano ti contatta e ti manda l'invito per entrare in InkyRoad.</p>
       <form data-form="scContactSave" class="form">
         <label class="fld"><span>Nome della scuola *</span><input name="name" required maxlength="60"></label>
         <label class="fld"><span>Città *</span><input name="city" required maxlength="40"></label>
@@ -96,7 +96,7 @@
     if (!r.name || !r.city || !r.contact) { IM.sfx('error'); IM.toast('Scrivi nome, città e un contatto.', 'info'); return; }
     if (ON()) { IM.cloud.schoolContact(r).then(() => { IM.closeModal(); IM.sfx('coin'); IM.toast('Fatto! Il Capitano ti ricontatta presto. 🏫', 'check', 'gold'); }).catch((e) => { IM.sfx('error'); IM.toast(e.message, 'info'); }); return; }
     reqs().push(r);
-    Object.values(D().users).filter((u) => u.role === 'admin').forEach((a) => IM.notify(a.id, `🏫 La scuola «${r.name}» (${r.city}) chiede di entrare in InkMap.`));
+    Object.values(D().users).filter((u) => u.role === 'admin').forEach((a) => IM.notify(a.id, `🏫 La scuola «${r.name}» (${r.city}) chiede di entrare in InkyRoad.`));
     IM.save(); IM.closeModal(); IM.sfx('coin'); IM.toast('Fatto! Il Capitano ti ricontatta presto. 🏫', 'check', 'gold'); IM.renderNav && IM.renderNav();
   };
 
@@ -122,7 +122,7 @@
         <div class="row-btns"><button class="btn" data-a="scShare" data-c="${i.code}">${IM.ico('send')} Rimanda</button><button class="btn ghost" data-a="scInvDel" data-c="${i.code}">${IM.ico('trash')} Annulla</button></div></div>`).join('');
       const wt = SC.waiting();
       if (wt.length) html += h().sec('🏫 Da approvare', `<small class="muted">${wt.length}</small>`) + wt.map((s) => `<div class="card pad sc-card"><b>🏫 ${esc(s.name)}</b><small class="muted">Registrata ${IM.timeAgo(s.t)}</small>${SC.bizCard(s)}<div class="row-btns"><button class="btn primary" data-a="scApprove" data-id="${s.id}">${IM.ico('check')} Approva</button><button class="btn" data-a="scReject" data-id="${s.id}">${IM.ico('x')} Non approvare</button></div></div>`).join('');
-      html += h().sec('Scuole in InkMap', `<small class="muted">${list().filter((s) => s.status !== 'pending').length}</small>`);
+      html += h().sec('Scuole in InkyRoad', `<small class="muted">${list().filter((s) => s.status !== 'pending').length}</small>`);
       const shown = list().filter((s) => s.status !== 'pending');
       html += shown.length ? shown.map((s) => `<div class="card pad sc-card"><b>🏫 ${esc(s.name)}</b><small class="muted">${esc(s.city)} · ${esc(regName(s.region))} · ${(s.classes || []).length} classi · ${(s.courses || []).length} corsi · ${students(s.id).length} allievi${s.status === 'rejected' ? ' · non approvata' : ''}</small><details class="sc-det"><summary class="small">Dati aziendali</summary>${SC.bizCard(s)}</details>
         <div class="row-btns"><button class="btn" data-a="scOpen" data-id="${s.id}">${IM.ico('eye')} Vedi</button>${s.status === 'approved' ? `<button class="btn ghost" data-a="scSuspend" data-id="${s.id}">Sospendi</button>` : `<button class="btn" data-a="scSuspend" data-id="${s.id}">Riattiva</button>`}</div></div>`).join('') : h().empty('Nessuna scuola ancora.', 'scroll');
@@ -149,9 +149,9 @@
     logIt(`Invito a una scuola: ${name}`);
     IM.save(); IM.sfx('coin'); shareModal(i); IM.refresh();
   };
-  const shareText = (i) => `Ciao! Vi invito a entrare in InkMap come scuola di tatuaggio: «${i.name}». Aprite questo link e create l'account della scuola: ${link(i.code)} (codice ${i.code}, valido fino al ${fmtDate(i.until)}).`;
+  const shareText = (i) => `Ciao! Vi invito a entrare in InkyRoad come scuola di tatuaggio: «${i.name}». Aprite questo link e create l'account della scuola: ${link(i.code)} (codice ${i.code}, valido fino al ${fmtDate(i.until)}).`;
   let invCur = null;
-  IM.A.scInvQrShare = () => { if (invCur && IM.qr && IM.qr.share) IM.qr.share({ text: shareText(invCur), link: link(invCur.code), title: 'InkMap' }); };
+  IM.A.scInvQrShare = () => { if (invCur && IM.qr && IM.qr.share) IM.qr.share({ text: shareText(invCur), link: link(invCur.code), title: 'InkyRoad' }); };
   function shareModal(i) {
     invCur = i;
     IM.modal(`<h3>✅ Invito pronto</h3><p class="muted">Per <b>${esc(i.name)}</b>, valido fino al ${fmtDate(i.until)}.</p>
@@ -199,7 +199,7 @@
     const i = ON() ? { code: c, name: '' } : invites().find((x) => x.code === c && x.until >= today());
     IM.sfx('pop');
     if (!i) { pend.clear(); IM.modal(`<h3>Invito non valido</h3><p class="muted">Il codice è scaduto o è già stato usato. Chiedi un nuovo invito al Capitano.</p><button class="btn block" data-a="scContact">🏫 Contatta il Capitano</button>`, { cls: 'narrow' }); return; }
-    if (!IM.me()) { needAccount('school', c, 'Il Capitano vi ha invitato a entrare in InkMap come scuola di tatuaggio.'); return; }
+    if (!IM.me()) { needAccount('school', c, 'Il Capitano vi ha invitato a entrare in InkyRoad come scuola di tatuaggio.'); return; }
     if (!roleOk()) { pend.clear(); IM.modal(`<h3>🏫 Account non adatto</h3><p class="muted">Questo account è già usato per altro (studio, negozio, staff…). Per la scuola create un account nuovo con l'email della scuola, poi riaprite il link dell'invito.</p>`, { cls: 'narrow' }); return; }
     const regs = (IM.geo.REGIONS || []).map((r) => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
     IM.modal(`<h3>🏫 Registrazione della scuola</h3><p class="muted">Compilate i dati: il Capitano li controlla e approva la scuola. Poi potete creare le classi e i QR per gli allievi.</p>
@@ -212,7 +212,7 @@
         <label class="fld"><span>Referente (nome e cognome) *</span><input name="contact" required maxlength="60"></label>
         <div class="two"><label class="fld"><span>Email *</span><input name="email" type="email" required maxlength="80"></label><label class="fld"><span>Telefono *</span><input name="phone" type="tel" required maxlength="20"></label></div>
         <label class="fld"><span>Sito</span><input name="web" maxlength="80" placeholder="www…"></label>
-        <label class="check"><input type="checkbox" name="ok"><span>Dichiaro che i dati sono veri e che i corsi indicati in InkMap sono quelli che la scuola organizza davvero (per i corsi regionali: riconosciuti dalla regione).</span></label>
+        <label class="check"><input type="checkbox" name="ok"><span>Dichiaro che i dati sono veri e che i corsi indicati in InkyRoad sono quelli che la scuola organizza davvero (per i corsi regionali: riconosciuti dalla regione).</span></label>
         <p class="tiny muted">🔒 Ragione sociale, partita IVA e referente li vedono solo il Capitano e i moderatori. Agli allievi mostriamo nome, città, contatti e corsi.</p>
         <button class="btn primary big" type="submit">${IM.ico('check')} Invia la registrazione</button>
       </form>`, { cls: 'narrow' });
@@ -288,7 +288,7 @@
   SC.classesTab = (s) => {
     let html = '';
     if (s.status !== 'approved') html += `<div class="note orange">${IM.ico('clock')} <span>Potete preparare le classi adesso: i QR si attivano appena il Capitano approva la scuola.</span></div>`;
-    html += `<p class="small muted">Create una classe per ogni corso. Ogni classe ha due QR: <b>allievi</b> (chi frequenta adesso) ed <b>ex allievi</b> (chi ha già finito). Chi lo inquadra entra in InkMap già verificato come vostro allievo e vede subito negozi di materiale e Isola del Tesoro.</p>`;
+    html += `<p class="small muted">Create una classe per ogni corso. Ogni classe ha due QR: <b>allievi</b> (chi frequenta adesso) ed <b>ex allievi</b> (chi ha già finito). Chi lo inquadra entra in InkyRoad già verificato come vostro allievo e vede subito negozi di materiale e Isola del Tesoro.</p>`;
     html += `<button class="btn primary big block" data-a="scClass">${IM.ico('plus')} Nuova classe</button>`;
     const cl = (s.classes || []).slice().sort((a, b) => ((b.start || '') > (a.start || '') ? 1 : -1));
     html += cl.length ? cl.map((c) => `<div class="card pad sc-card sc-class"><b>🎓 ${esc(c.name)}</b><small class="muted">${esc([c.start ? 'dal ' + fmtDate(c.start) : '', c.end ? 'al ' + fmtDate(c.end) : ''].filter(Boolean).join(' '))}</small>
@@ -335,9 +335,9 @@
       <text x="400" y="175" text-anchor="middle" font-family="Georgia, serif" font-size="40" fill="#c2541b">${t(s.name)}</text>
       <text x="400" y="222" text-anchor="middle" font-family="Georgia, serif" font-size="26" fill="#2b1d12">${t(c.name)}</text>
       <rect x="160" y="240" width="480" height="480" rx="18" fill="#fffaf0" stroke="#2b1d12" stroke-width="6"/>${qr}
-      <text x="400" y="800" text-anchor="middle" font-family="Georgia, serif" font-size="32" fill="#2b1d12">Inquadra e sali a bordo di InkMap:</text>
+      <text x="400" y="800" text-anchor="middle" font-family="Georgia, serif" font-size="32" fill="#2b1d12">Inquadra e sali a bordo di InkyRoad:</text>
       <text x="400" y="846" text-anchor="middle" font-family="Georgia, serif" font-size="32" fill="#2b1d12">negozi di materiale e Isola del Tesoro</text>
-      <text x="400" y="930" text-anchor="middle" font-family="Georgia, serif" font-size="36" fill="#6b5640">InkMap</text></svg>`;
+      <text x="400" y="930" text-anchor="middle" font-family="Georgia, serif" font-size="36" fill="#6b5640">InkyRoad</text></svg>`;
   };
   let qrCur = null;
   IM.A.scQr = async (el) => {
@@ -362,7 +362,7 @@
     if (!qrCur || !IM.qr || !IM.qr.share) return;
     const { s, c, kind, link } = qrCur;
     IM.qr.share({ title: s.name, link, svg: qrCard(s, c, kind, link), fname: 'qr-' + (kind === 'alumni' ? 'ex-allievi' : 'allievi') + '-' + c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) + '.png',
-      text: `${kind === 'alumni' ? 'Ex allievi' : 'Allievi'} di ${s.name} (${c.name}): entrate in InkMap da questo link e siete subito verificati come nostri allievi: ${link}` });
+      text: `${kind === 'alumni' ? 'Ex allievi' : 'Allievi'} di ${s.name} (${c.name}): entrate in InkyRoad da questo link e siete subito verificati come nostri allievi: ${link}` });
   };
 
   /* ---------- l'allievo entra con il QR della sua classe ---------- */
@@ -380,7 +380,7 @@
     if (!info) { pend.clear(); IM.modal(`<h3>QR non valido</h3><p class="muted">Questo QR non funziona più. Chiedine uno nuovo alla tua scuola.</p>`, { cls: 'narrow' }); return; }
     const al = info.kind === 'alumni';
     const head = `<p class="muted"><b>${esc(info.school)}</b>${info.city ? ' · ' + esc(info.city) : ''}<br>${esc(info.class)}</p>`;
-    if (!IM.me()) { needAccount('class', code, `La tua scuola ti invita in InkMap come ${al ? 'ex allievo' : 'allievo'}: ${esc(info.school)}, ${esc(info.class)}.`); return; }
+    if (!IM.me()) { needAccount('class', code, `La tua scuola ti invita in InkyRoad come ${al ? 'ex allievo' : 'allievo'}: ${esc(info.school)}, ${esc(info.class)}.`); return; }
     if (!roleOk()) { pend.clear(); IM.modal(`<h3>🎓 Hai già un account da professionista</h3>${head}<p class="muted">Con questo account vedi già negozi e Isola. Il QR della classe serve agli account da cliente degli allievi.</p>`, { cls: 'narrow' }); return; }
     IM.modal(`<h3>🎓 Benvenuto a bordo!</h3>${head}
       <p>Entra come <b>${al ? 'ex allievo' : 'allievo'}</b> di questa scuola: sei subito verificato e vedi i negozi di materiale e l'Isola del Tesoro (per comprare).</p>
@@ -421,7 +421,7 @@
     if (tab === 'classes') html += SC.classesTab(s);
     if (tab === 'home') {
       const nx = nextStart(s);
-      html += `<div class="kpis"><div><b>${(s.courses || []).length}</b><small>corsi</small></div><div class="${toOk ? 'hot' : ''}"><b>${st.length}</b><small>allievi in InkMap</small></div><div><b>${nx ? shortDate(nx.start) : '—'}</b><small>prossima partenza</small></div></div>`;
+      html += `<div class="kpis"><div><b>${(s.courses || []).length}</b><small>corsi</small></div><div class="${toOk ? 'hot' : ''}"><b>${st.length}</b><small>allievi in InkyRoad</small></div><div><b>${nx ? shortDate(nx.start) : '—'}</b><small>prossima partenza</small></div></div>`;
       if (!s.city || !s.desc) html += `<div class="note orange">${IM.ico('edit')} <span>Completate la <button class="link" data-a="mtab" data-t="card">scheda della scuola</button>: città, descrizione e contatti.</span></div>`;
       if (toOk) html += `<div class="note orange">🎓 <span><button class="link" data-a="mtab" data-t="stud">${toOk} ${toOk === 1 ? 'persona dice' : 'persone dicono'} di essere vostri allievi</button>: confermate se è vero.</span></div>`;
       html += `<div class="note">${IM.ico('eye')} <span>La vostra scuola la vedono <b>solo allievi e chi vuole fare un corso</b>, nell'elenco delle scuole. Non compare sulla mappa degli studi.</span></div>`;
@@ -496,7 +496,7 @@
       let L = SC.approved().filter((s) => !reg || s.region === reg);
       L = L.sort((a, b) => { const da = dist(a), db = dist(b); if (da != null && db != null) return da - db; const na = nextStart(a), nb = nextStart(b); return (na ? na.start : '9') < (nb ? nb.start : '9') ? -1 : 1; });
       const regs = [...new Set(SC.approved().map((s) => s.region).filter(Boolean))];
-      let html = `<p class="muted">Scuole di tatuaggio entrate in InkMap su invito del Capitano. Le vedono solo allievi e chi vuole iniziare.</p>`;
+      let html = `<p class="muted">Scuole di tatuaggio entrate in InkyRoad su invito del Capitano. Le vedono solo allievi e chi vuole iniziare.</p>`;
       if (regs.length > 1) html += `<div class="tags">${[''].concat(regs).map((r) => `<button class="tag ${reg === r ? 'on' : ''}" data-a="scReg" data-r="${r}">${r ? esc(regName(r)) : 'Tutte'}</button>`).join('')}</div>`;
       html += L.length ? L.map((s) => { const nx = nextStart(s), km = dist(s); return `<button class="card pad sc-card sc-tap" data-a="scOpen" data-id="${s.id}"><b>🏫 ${esc(s.name)}</b><small class="muted">${esc([s.city, regName(s.region)].filter(Boolean).join(' · '))}${km != null ? ' · ' + Math.round(km) + ' km' : ''}</small>${nx ? `<span class="pill orange">Prossimo corso: ${fmtDate(nx.start)}</span>` : ''}</button>`; }).join('') : h().empty('Nessuna scuola in questa regione per ora.', 'scroll');
       if (IM.role() !== 'school') html += `<p class="tiny muted center sc-foot">Sei una scuola di tatuaggio? <button class="link" data-a="scContact">Contatta il Capitano</button></p>`;
@@ -507,11 +507,11 @@
   IM.A.scOpen = (el) => {
     const s = SC.byId(el.dataset.id); if (!s) return;
     IM.sfx('pop');
-    const contacts = [s.email ? `<a class="btn" href="mailto:${esc(s.email)}">${IM.ico('mail')} Email</a>` : '', s.phone ? `<a class="btn" href="https://wa.me/${s.phone.replace(/[^0-9]/g, '').replace(/^(?!39)/, '39')}?text=${encodeURIComponent('Ciao! Ho trovato la vostra scuola su InkMap e vorrei informazioni sui corsi.')}" target="_blank" rel="noopener">${IM.ico('chat')} WhatsApp</a>` : '', s.web ? `<a class="btn" href="${/^https?:/.test(s.web) ? esc(s.web) : 'https://' + esc(s.web)}" target="_blank" rel="noopener">${IM.ico('globe')} Sito</a>` : ''].join('');
+    const contacts = [s.email ? `<a class="btn" href="mailto:${esc(s.email)}">${IM.ico('mail')} Email</a>` : '', s.phone ? `<a class="btn" href="https://wa.me/${s.phone.replace(/[^0-9]/g, '').replace(/^(?!39)/, '39')}?text=${encodeURIComponent('Ciao! Ho trovato la vostra scuola su InkyRoad e vorrei informazioni sui corsi.')}" target="_blank" rel="noopener">${IM.ico('chat')} WhatsApp</a>` : '', s.web ? `<a class="btn" href="${/^https?:/.test(s.web) ? esc(s.web) : 'https://' + esc(s.web)}" target="_blank" rel="noopener">${IM.ico('globe')} Sito</a>` : ''].join('');
     IM.modal(`<h3>🏫 ${esc(s.name)}</h3><p class="muted">${esc([s.address, s.city, regName(s.region)].filter(Boolean).join(' · '))}</p>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}
       ${h().sec('Corsi')}${(s.courses || []).length ? s.courses.slice().sort((a, b) => ((a.start || '9') < (b.start || '9') ? -1 : 1)).map((c) => courseCard(c, false)).join('') : '<p class="small muted">Nessun corso pubblicato.</p>'}
       ${contacts ? `<div class="row-btns">${contacts}</div>` : ''}
-      <p class="tiny muted">InkMap non organizza i corsi e non garantisce per le scuole: chiedi sempre se il corso rilascia l'attestato valido nella tua regione.</p>`, { cls: 'narrow' });
+      <p class="tiny muted">InkyRoad non organizza i corsi e non garantisce per le scuole: chiedi sempre se il corso rilascia l'attestato valido nella tua regione.</p>`, { cls: 'narrow' });
   };
 
   window.addEventListener('load', () => setTimeout(SC.route, 400));

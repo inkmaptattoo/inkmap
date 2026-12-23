@@ -1,5 +1,5 @@
 /* =====================================================================
-   InkMap · Posti liberi e flash della settimana
+   InkyRoad · Posti liberi e flash della settimana
    - Posto libero: un buco in agenda (giorno, ora, durata, artista) da riempire.
    - Flash: disegni pronti a prezzo fisso per qualche giorno.
    Stanno dentro la scheda dello studio (studio.offers), come i walk-in: online li salva
@@ -75,14 +75,14 @@
   /* ---------- chip in cima alla mappa ---------- */
   PL.chip = () => {
     const n = PL.all().length; if (!n) return '';
-    return `<button class="chip spec pl-chip" data-a="offers">⚡ Posti liberi <i>${n}</i></button>`;
+    return `<button class="chip spec pl-chip" data-a="offers">${IM.ico('calendar')} Posti liberi <i>${n}</i></button>`;
   };
 
   /* ---------- pagina dello studio ---------- */
   const canManage = (s) => !!s && (IM.role() === 'admin' || (!!IM.myStudio() && IM.myStudio().id === s.id));
   const card = (s, o, withStudio) => {
     const a = o.artistId ? IM.artist(o.artistId) : null;
-    return `<div class="pl-card ${o.type}">${leaf(o.date)}<span class="pl-mid"><b>${o.type === 'flash' ? '⚡ ' : '🕒 '}${what(o)}</b>
+    return `<div class="pl-card ${o.type}">${leaf(o.date)}<span class="pl-mid"><b>${IM.ico(o.type === 'flash' ? 'sparkle' : 'clock')} ${what(o)}</b>
         <small>${esc(when(o))}${a ? ' · con ' + esc(a.name.split(' ')[0]) : ''}${o.type === 'slot' && o.price ? ' · circa ' + esc(o.price) + ' €' : ''}</small>
         ${withStudio ? `<small>${IM.ico('pin', 'tiny')} ${esc(s.name)} · ${esc(s.city)}${IM.dist(s) != null ? ' · ' + IM.fmtKm(IM.dist(s)) : ''}</small>` : ''}
         ${o.note ? `<small class="pl-note">${esc(o.note)}</small>` : ''}</span>
@@ -90,7 +90,7 @@
   };
   PL.studioBlock = (s) => {
     const list = PL.open(s);
-    let html = list.length ? `<div class="pl-box">${h().sec('⚡ Posti liberi e flash', `<small class="muted">${list.length}</small>`)}${list.slice(0, 4).map((o) => card(s, o)).join('')}</div>` : '';
+    let html = list.length ? `<div class="pl-box">${h().sec(IM.ico('calendar') + ' Posti liberi e flash', `<small class="muted">${list.length}</small>`)}${list.slice(0, 4).map((o) => card(s, o)).join('')}</div>` : '';
     if (canManage(s)) html += PL.manageBlock(s);
     return html;
   };
@@ -191,8 +191,8 @@
       if (my) html += `<div class="row-btns"><button class="btn primary" data-a="plNew" data-sid="${my.id}" data-type="slot">${IM.ico('plus')} Posto libero</button><button class="btn primary" data-a="plNew" data-sid="${my.id}" data-type="flash">⚡ Flash</button></div>`;
       if (!all.length) return { title: 'Posti liberi', icon: 'calendar', html: html + h().empty('Nessun posto libero in questo momento. Torna a controllare: gli studi li annunciano qui.', 'calendar') };
       if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Mostra prima i più vicini</button>`;
-      if (slots.length) html += h().sec('🕒 Posti liberi', `<small class="muted">${slots.length}</small>`) + slots.map((x) => card(x.s, x.o, true)).join('');
-      if (flash.length) html += h().sec('⚡ Flash della settimana', `<small class="muted">${flash.length}</small>`) + flash.map((x) => card(x.s, x.o, true)).join('');
+      if (slots.length) html += h().sec(IM.ico('clock') + ' Posti liberi', `<small class="muted">${slots.length}</small>`) + slots.map((x) => card(x.s, x.o, true)).join('');
+      if (flash.length) html += h().sec(IM.ico('calendar') + ' Flash della settimana', `<small class="muted">${flash.length}</small>`) + flash.map((x) => card(x.s, x.o, true)).join('');
       return { title: 'Posti liberi', icon: 'calendar', html };
     }
   };

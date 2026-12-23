@@ -1,4 +1,4 @@
-/* InkMap — agenda e prenotazioni
+/* InkyRoad — agenda e prenotazioni
    Calendario con i giorni liberi e occupati di ogni tatuatore, prenotazione in 4 passi,
    appuntamenti del cliente, agenda dello studio e del guest, guest in arrivo giorno per giorno.
    TODO PRODUZIONE: disponibilità e appuntamenti arriveranno dal database (tabella bookings)
@@ -350,14 +350,14 @@
     const esc = (t) => String(t).replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, '\\n');
     const t0 = hIn(b.time), dt = b.date.replace(/-/g, '');
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkMap//Agenda//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//InkyRoad//Agenda//IT', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
       'UID:' + b.id + '@inkmap', 'DTSTAMP:' + stamp, `DTSTART:${dt}T${pad(t0)}0000`, `DTEND:${dt}T${pad(t0 + b.dur)}0000`,
       'SUMMARY:' + esc(`Tatuaggio da ${s.name} (${K.n})`), 'LOCATION:' + esc(`${s.address}, ${s.cap} ${s.city}`),
-      'DESCRIPTION:' + esc(`Con ${a ? a.name : ''}. ${b.note || ''} Prenotato con InkMap.`),
+      'DESCRIPTION:' + esc(`Con ${a ? a.name : ''}. ${b.note || ''} Prenotato con InkyRoad.`),
       'BEGIN:VALARM', 'TRIGGER:-PT2H', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Tra 2 ore hai il tatuaggio!'), 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    const lnk = document.createElement('a'); lnk.href = url; lnk.download = 'inkmap-appuntamento.ics';
+    const lnk = document.createElement('a'); lnk.href = url; lnk.download = 'inkyroad-appuntamento.ics';
     document.body.appendChild(lnk); lnk.click(); lnk.remove();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
     IM.toast('File calendario pronto: aprilo per salvare l\'appuntamento (con promemoria 2 ore prima).', 'calendar');

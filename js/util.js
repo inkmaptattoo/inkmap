@@ -1,4 +1,4 @@
-/* InkMap — utilità condivise */
+/* InkyRoad — utilità condivise */
 'use strict';
 window.IM = window.IM || {};
 

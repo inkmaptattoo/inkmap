@@ -1,4 +1,4 @@
-/* InkMap — mappa pergamena interattiva in SVG
+/* InkyRoad — mappa pergamena interattiva in SVG
    Pan/zoom (mouse, rotella, pinch), cluster dei puntini, nave pirata che naviga, rotte tratteggiate dei guest.
    Gli elementi "pin" restano della stessa dimensione a ogni zoom grazie a --inv = 1/k. */
 'use strict';

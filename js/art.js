@@ -1,4 +1,4 @@
-/* InkMap — illustrazioni cartoon generate in SVG (niente foto reali)
+/* InkyRoad — illustrazioni cartoon generate in SVG (niente foto reali)
    Tatuaggi "flash", avatar, insegne degli studi, nave, creature marine, icone. */
 'use strict';
 (function (IM) {

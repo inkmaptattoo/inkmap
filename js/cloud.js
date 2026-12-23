@@ -1,4 +1,4 @@
-/* InkMap — versione online: account veri, database Supabase, foto e aggiornamenti in tempo reale.
+/* InkyRoad — versione online: account veri, database Supabase, foto e aggiornamenti in tempo reale.
    Si accende solo se js/config.js contiene l'indirizzo e la chiave pubblica di un progetto Supabase;
    se è vuoto l'app resta la demo che salva tutto nel browser.
 
@@ -233,7 +233,7 @@
       else if (/fetch|network|load failed/i.test(m)) bootFail('Non riesco a collegarmi', 'Controlla la connessione internet. Se il problema resta, controlla l\'indirizzo del progetto in <b>js/config.js</b>.');
       else if (/api key|apikey|jwt|invalid key|401/i.test(m)) bootFail('Chiave del database non valida', 'Controlla la chiave pubblica in <b>js/config.js</b> (quella «anon» o «publishable», mai la «service_role»).');
       else bootFail('Qualcosa è andato storto', IM.esc(m));
-      console.error('InkMap: avvio online non riuscito', e);
+      console.error('InkyRoad: avvio online non riuscito', e);
       throw e;
     }
     const P = C.profile;
@@ -267,7 +267,7 @@
     if (recovering) setTimeout(() => newPwModal(true), 500);
     else if (urlAuth.error) setTimeout(linkBad, 500);
     if (me && isStaff()) C.loadCrew().catch(() => {});
-    if (me && isStaff()) Promise.all([C.loadLearners(), C.loadSchoolInvites(), C.loadSchoolBiz()]).then(() => { IM.renderChrome && IM.renderChrome(); IM.refresh(); }).catch((e) => console.warn('InkMap: allievi e scuole', e.message));
+    if (me && isStaff()) Promise.all([C.loadLearners(), C.loadSchoolInvites(), C.loadSchoolBiz()]).then(() => { IM.renderChrome && IM.renderChrome(); IM.refresh(); }).catch((e) => console.warn('InkyRoad: allievi e scuole', e.message));
     if (me && C.profile && C.profile.role === 'school') Promise.all([C.loadSchoolStudents().catch(() => null), C.loadSchoolCodes(), C.loadSchoolBiz()]).then(() => IM.refresh()).catch(() => {});
   };
 
@@ -284,7 +284,7 @@
       const blob = toBlob(v), ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
       const path = `${me}/${col}-${id}-${k}-${Date.now().toString(36)}.${ext}`;
       const up = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
-      if (up.error) { console.warn('InkMap: foto non caricata', up.error.message); continue; }
+      if (up.error) { console.warn('InkyRoad: foto non caricata', up.error.message); continue; }
       obj[k] = sb.storage.from('media').getPublicUrl(path).data.publicUrl;
     }
   };
@@ -295,9 +295,9 @@
       const blob = toBlob(v), ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
       const path = `${me}/${col}-${id}-${k}-${Date.now().toString(36)}.${ext}`;
       const up = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
-      if (up.error) { console.warn('InkMap: foto non caricata', up.error.message); return null; }
+      if (up.error) { console.warn('InkyRoad: foto non caricata', up.error.message); return null; }
       return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
-    } catch (e) { console.warn('InkMap: foto non caricata', e); return null; }
+    } catch (e) { console.warn('InkyRoad: foto non caricata', e); return null; }
   };
   const isData = (v) => typeof v === 'string' && v.startsWith('data:image/');
   const uploadDeep = async (r, col) => {
@@ -339,10 +339,10 @@
     if (!isNew) {
       const up = Object.assign({}, row); delete up.col; delete up.id;
       res = await sb.from('docs').update(up).eq('col', col).eq('id', r.id).select('id');
-      if (!res.error && res.data && !res.data.length) console.warn('InkMap: modifica non permessa dal database', col, r.id);
+      if (!res.error && res.data && !res.data.length) console.warn('InkyRoad: modifica non permessa dal database', col, r.id);
     }
     if (res.error) {
-      fails++; console.warn('InkMap: salvataggio non riuscito', col, r.id, res.error.message);
+      fails++; console.warn('InkyRoad: salvataggio non riuscito', col, r.id, res.error.message);
       if (fails === 1 || fails % 10 === 0) IM.toast('Non riesco a salvare online: controlla la connessione.', 'info');
       return false;
     }
@@ -352,7 +352,7 @@
   };
   const del = async (col, id) => {
     const { error } = await sb.from('docs').delete().eq('col', col).eq('id', id);
-    if (error) console.warn('InkMap: cancellazione non riuscita', col, id, error.message);
+    if (error) console.warn('InkyRoad: cancellazione non riuscita', col, id, error.message);
   };
 
   // un salvataggio alla volta; chi chiede mentre uno è in corso aspetta il giro successivo
@@ -394,7 +394,7 @@
         if (!error) gameJson = g;
       }
     } catch (e) {
-      console.warn('InkMap: sincronizzazione interrotta', e);
+      console.warn('InkyRoad: sincronizzazione interrotta', e);
     }
   };
   window.addEventListener('pagehide', () => { C.sync(); });
@@ -539,7 +539,7 @@
   C.like = (col, id, delta) => {
     if (!me) return;
     settle(col, id); // il contatore lo aggiorna il database: niente doppio conteggio
-    sb.rpc('bump_like', { p_col: col, p_id: id, p_delta: delta }).then(({ error }) => { if (error) console.warn('InkMap: mi piace non salvato', error.message); });
+    sb.rpc('bump_like', { p_col: col, p_id: id, p_delta: delta }).then(({ error }) => { if (error) console.warn('InkyRoad: mi piace non salvato', error.message); });
   };
   // dobloni donati a un lavoro: li conta il database (massimo 10 alla volta e 50 al giorno)
   C.gift = async (g) => {
@@ -560,15 +560,15 @@
   };
   C.ctPairs = async (cid) => { if (!me) return []; const { data, error } = await sb.rpc('contest_my_pairs', { p_contest: cid }); return error ? [] : data; };
   /* ---------- QR degli studi e «porta un amico» ---------- */
-  C.qrHit = (sid) => { sb.rpc('qr_hit', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkMap: scansione QR non contata', error.message); }); };
+  C.qrHit = (sid) => { sb.rpc('qr_hit', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkyRoad: scansione QR non contata', error.message); }); };
   C.qrRanks = async () => {
     const { data, error } = await sb.rpc('qr_ranks');
-    if (error) { console.warn('InkMap: classifica QR', error.message); return new Map(); }
+    if (error) { console.warn('InkyRoad: classifica QR', error.message); return new Map(); }
     return new Map((data || []).map((r) => [r.studio_id, r.n]));
   };
   C.qrStats = async (sid) => {
     const { data, error } = await sb.rpc('qr_stats', { p_sid: sid });
-    if (error) { console.warn('InkMap: numeri del QR', error.message); return null; }
+    if (error) { console.warn('InkyRoad: numeri del QR', error.message); return null; }
     const r = (data || [])[0] || {}; return { scans30: r.scans30 || 0, scans: r.scans || 0, signups: r.signups || 0, signups90: r.signups90 || 0 };
   };
   /* ---------- staff dello studio (supabase/staff.sql) ---------- */
@@ -587,7 +587,7 @@
     const { data, error } = await sb.from('staff_log').select('name,what,t').eq('studio_id', sid).order('t', { ascending: false }).limit(15);
     if (error) throw error; return (data || []).map((l) => ({ who: l.name || 'Staff', what: l.what, t: Date.parse(l.t) }));
   };
-  C.staffLogAdd = async (sid, what) => { const { error } = await sb.from('staff_log').insert({ studio_id: sid, what: String(what).slice(0, 120) }); if (error) console.warn('InkMap: registro dello staff', error.message); };
+  C.staffLogAdd = async (sid, what) => { const { error } = await sb.from('staff_log').insert({ studio_id: sid, what: String(what).slice(0, 120) }); if (error) console.warn('InkyRoad: registro dello staff', error.message); };
   C.qrBoard = async () => {
     const { data, error } = await sb.rpc('qr_board');
     if (error) throw error;
@@ -657,9 +657,9 @@
   C.marketWant = async (id) => { await rpcOrThrow('market_want', { p_id: id }); await reloadDoc('market', id); };
   C.marketReport = async (id) => { const n = await rpcOrThrow('market_report', { p_id: id }); await reloadDoc('market', id); return n; };
   // catalogo: «Ordina» conta un contatto per il negozio
-  C.shopOrder = (sid) => { if (!me) return; settle('shops', sid); sb.rpc('shop_order', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkMap: ordine non contato', error.message); }); };
+  C.shopOrder = (sid) => { if (!me) return; settle('shops', sid); sb.rpc('shop_order', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkyRoad: ordine non contato', error.message); }); };
 
-  C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkMap: classifica', error.message); return null; } return data; };
+  C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkyRoad: classifica', error.message); return null; } return data; };
   C.convJoin = async (id, join) => {
     settle('conventions', id);
     const { data, error } = await sb.rpc('conv_join', { p_id: id, p_join: join });
@@ -744,7 +744,7 @@
     const { error } = await sb.auth.resetPasswordForEmail(f.email.value.trim().toLowerCase(), { redirectTo: here() });
     authBusy(form, false);
     if (error) return authErr(errText(error));
-    IM.modal(`<div class="modal-hero emoji bounce">📬</div><h3 class="center">Link in arrivo</h3><p class="center">Se l'email ha un account, tra poco ricevi il link per la nuova password. Toccalo <b>una volta sola</b>: si apre InkMap e ti chiede la password nuova.</p><p class="tiny muted center">Non arriva? Guarda nello spam. Il link vale un'ora.</p><button class="btn primary big block" data-a="closeModal">Ok</button>`, { cls: 'narrow' });
+    IM.modal(`<div class="modal-hero emoji bounce">📬</div><h3 class="center">Link in arrivo</h3><p class="center">Se l'email ha un account, tra poco ricevi il link per la nuova password. Toccalo <b>una volta sola</b>: si apre InkyRoad e ti chiede la password nuova.</p><p class="tiny muted center">Non arriva? Guarda nello spam. Il link vale un'ora.</p><button class="btn primary big block" data-a="closeModal">Ok</button>`, { cls: 'narrow' });
   };
   // nuova password: dopo il link dell'email (fromLink) oppure dal menu dell'account
   const newPwModal = (fromLink) => IM.modal(`<div class="modal-hero emoji bounce">🗝️</div><h3 class="center">${fromLink ? 'Scegli la nuova password' : 'Cambia password'}</h3>
@@ -790,7 +790,7 @@
     if (P.role === 'shop' || P.role === 'organizer') {
       const shop = P.role === 'shop';
       IM.modal(`<div class="modal-hero emoji bounce">${shop ? '📦' : '🎪'}</div><h3 class="pirate center">Benvenuto a bordo, ${IM.esc(P.name.split(' ')[0])}!</h3>
-        <p class="center">${shop ? 'Il tuo account da negozio è pronto. Crea la scheda del negozio: quando il Capitano la approva la vedono tutti i tatuatori e gli studi di InkMap (i clienti no).' : 'Il tuo account da organizzatore è pronto. Crea la tua convention: quando il Capitano la approva finisce sulla mappa e nei giorni della fiera la città lampeggia.'}</p>
+        <p class="center">${shop ? 'Il tuo account da negozio è pronto. Crea la scheda del negozio: quando il Capitano la approva la vedono tutti i tatuatori e gli studi di InkyRoad (i clienti no).' : 'Il tuo account da organizzatore è pronto. Crea la tua convention: quando il Capitano la approva finisce sulla mappa e nei giorni della fiera la città lampeggia.'}</p>
         <button class="btn primary big block" data-a="${shop ? 'shopEdit' : 'cvNew'}">${IM.ico(shop ? 'box' : 'tent')} ${shop ? 'Crea la scheda del negozio' : 'Crea la tua convention'}</button><button class="btn block" data-a="closeModal">Più tardi</button>`, { cls: 'narrow' });
       return;
     }

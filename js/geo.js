@@ -1,4 +1,4 @@
-/* InkMap — geografia: contorni semplificati da coordinate reali [lat, lon]
+/* InkyRoad — geografia: contorni semplificati da coordinate reali [lat, lon]
    Proiezione equirettangolare con correzione del coseno a 42°N.
    TODO PRODUZIONE: sostituire con i confini ufficiali ISTAT (GeoJSON) e una mappa
    stradale vera (MapLibre/Leaflet) per lo zoom a livello di via. */

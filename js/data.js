@@ -1,4 +1,4 @@
-/* InkMap — dati di esempio (nomi, studi e persone sono di fantasia)
+/* InkyRoad — dati di esempio (nomi, studi e persone sono di fantasia)
    TODO PRODUZIONE: questi dati arriveranno dal database (vedi docs/ARCHITETTURA.md). */
 'use strict';
 (function (IM) {

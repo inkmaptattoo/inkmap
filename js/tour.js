@@ -1,5 +1,5 @@
-/* InkMap · Tour guidato.
-   - Nell'app: il riquadro «Come funziona InkMap?» apre il tour a tutto schermo (in una cornice).
+/* InkyRoad · Tour guidato.
+   - Nell'app: il riquadro «Come funziona InkyRoad?» apre il tour a tutto schermo (in una cornice).
    - Il tour (index.html?tour=clienti oppure ?tour=tatuatori) gira sempre sulla demo con dati di fantasia:
      non tocca il database vero né i dati della demo di chi lo guarda.
    Un cursore finto si muove da solo, tocca i bottoni veri dell'app e una didascalia spiega ogni passo.
@@ -10,7 +10,7 @@
 
   /* ---------- nell'app normale: il riquadro e la cornice ---------- */
   if (!IM.tourMode) {
-    IM.tourCta = () => `<div class="tour-cta"><span class="tour-cta-ico">🎬</span><div><b>Come funziona InkMap?</b><small>Guarda il tour guidato: il cursore si muove da solo e ti spiega tutto.</small>
+    IM.tourCta = () => `<div class="tour-cta"><span class="tour-cta-ico">🎬</span><div><b>Come funziona InkyRoad?</b><small>Guarda il tour guidato: il cursore si muove da solo e ti spiega tutto.</small>
       <div class="tour-cta-btns"><button class="btn primary sm" data-a="tourOpen" data-k="clienti">Per i clienti</button><button class="btn sm" data-a="tourOpen" data-k="tatuatori">Per i tatuatori</button></div></div></div>`;
     const close = () => { const w = document.getElementById('tour-wrap'); if (w) w.remove(); document.documentElement.classList.remove('tour-open'); };
     IM.A.tourOpen = (el) => {
@@ -18,7 +18,7 @@
       const k = el && el.dataset.k === 'tatuatori' ? 'tatuatori' : 'clienti';
       const w = document.createElement('div');
       w.id = 'tour-wrap';
-      w.innerHTML = `<iframe src="${location.pathname}?tour=${k}" title="Tour guidato di InkMap"></iframe>`;
+      w.innerHTML = `<iframe src="${location.pathname}?tour=${k}" title="Tour guidato di InkyRoad"></iframe>`;
       document.body.appendChild(w);
       document.documentElement.classList.add('tour-open');
       if (IM.sfx) IM.sfx('whoosh');
@@ -29,7 +29,9 @@
 
   /* ---------- dentro il tour ---------- */
   const S = IM.S;
-  const PATH = /[?&]tour=tatuatori\b/.test(location.search) ? 'tatuatori' : 'clienti';
+  const PATHS = ['clienti', 'tatuatori', 'intro', 'scuole', 'negozi', 'altri'];
+  const PATH = ((location.search.match(/[?&]tour=([a-z]+)/) || [])[1] || '');
+  const NAMES = { clienti: 'per i clienti', tatuatori: 'per i tatuatori', intro: 'di presentazione', scuole: 'per le scuole', negozi: 'per i negozi', altri: 'per convention, piercer, staff e guest' };
   // modalità video (?tour=...&video): niente bottoni, parte dopo qualche secondo per dare tempo alla registrazione
   const VIDEO = /[?&]video\b/.test(location.search);
   // nei video ogni passo dura quanto la sua voce (secondi, in ?dur=…); i tempi veri finiscono in IM.tourLog
@@ -102,7 +104,7 @@
 
   /* ---------- i percorsi ---------- */
   const CLIENTI = [
-    { t: 'Benvenuto in InkMap!', s: 'La mappa del tesoro dei tatuatori italiani. Ti mostro come si usa. Puoi mettere in pausa quando vuoi.',
+    { t: 'Benvenuto in InkyRoad!', s: 'La mappa del tesoro dei tatuatori italiani. Ti mostro come si usa. Puoi mettere in pausa quando vuoi.',
       go: () => { role('visitor'); clearFilters(); root('explore'); sheet('peek'); IM.map.home(); } },
     { t: 'I puntini arancioni', s: 'Ogni puntino è uno studio approvato. Toccali e la mappa si avvicina, fino alla via dello studio.',
       go: () => { sheet('peek'); }, at: mapDot },
@@ -116,12 +118,16 @@
       go: () => { studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel .tab-body .grid3 > *') || $('#panel [data-t="artisti"]') },
     { t: 'Le foto dei lavori', s: 'In «Lavori» trovi i tatuaggi dello studio. Tocca una foto per vederla in grande.',
       go: () => { studioAt(SID, 'lavori'); sheet('full'); }, at: () => $('#panel .tab-body .tile'), click: true },
-    { t: 'Dobloni e schermo intero', s: 'Puoi donare dobloni al tatuatore: è il «mi piace» di InkMap. Tocca di nuovo la foto per vederla a schermo intero.',
+    { t: 'Dobloni e schermo intero', s: 'Puoi donare dobloni al tatuatore: è il «mi piace» di InkyRoad. Tocca di nuovo la foto per vederla a schermo intero.',
       go: () => { role('client'); studioAt(SID, 'lavori'); openWork(); }, at: () => $('#modal-root .lb-img'), click: true, after: async (tk) => { await wait(1200, tk); dblTapZoom(); } },
     { t: 'Prenota un appuntamento', s: 'Con «Prenota» vedi i giorni liberi e quelli occupati, scegli artista e orario.',
       go: () => { role('client'); studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel .book-cta'), click: true },
     { t: 'Chatta con lo studio', s: 'Se la chat è attiva scrivi subito allo studio. Se è spenta mandi una richiesta.',
       go: () => { role('client'); studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel [data-a="chatStudio"]') },
+    { t: 'WhatsApp e Instagram', s: 'Se lo studio lo permette, gli scrivi su WhatsApp con un tocco, e apri il suo profilo Instagram.',
+      go: () => { role('client'); const s = S.data.studios.find((x) => x.id === SID); if (s) Object.assign(s, { wa: s.wa || '3331234567', waOn: true, insta: s.insta || 'inkyroad.demo' }); studioAt(SID, 'artisti'); sheet('full'); }, at: () => $('#panel .social-row') },
+    { t: 'Posti liberi e flash', s: 'In «Posti liberi» trovi i buchi in agenda e i flash a prezzo fisso dei tatuatori: li prenoti al volo.',
+      go: () => { role('client'); clearFilters(); root('explore'); sheet('peek'); }, at: () => byText('#chips .chip', /Posti liberi/), click: true },
     { t: 'Lavori appena pubblicati', s: 'Sulla mappa scorrono le ultime foto dei tatuatori. «Vedi tutti» apre la Vetrina.',
       go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#vt-strip') },
     { t: 'Walk-in e convention', s: 'Quando c\'è un walk-in o una tattoo convention, sulla mappa lampeggia e ti arriva un avviso.',
@@ -140,11 +146,11 @@
   ];
 
   const TATUATORI = [
-    { t: 'InkMap per i tatuatori', s: 'Ti mostro come metti il tuo studio sulla mappa e come lo gestisci. Puoi mettere in pausa quando vuoi.',
+    { t: 'InkyRoad per i tatuatori', s: 'Ti mostro come metti il tuo studio sulla mappa e come lo gestisci. Puoi mettere in pausa quando vuoi.',
       go: () => { role('visitor'); clearFilters(); root('explore'); sheet('peek'); IM.map.home(); } },
     { t: 'Registra il tuo studio', s: 'Crei un account da Tatuatore e mandi la richiesta: nome, indirizzo, stili e contatti.',
       go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="wizard"]'), click: true },
-    { t: 'L\'approvazione', s: 'Chi gestisce InkMap approva la richiesta, e il tuo studio compare sulla mappa.',
+    { t: 'L\'approvazione', s: 'Chi gestisce InkyRoad approva la richiesta, e il tuo studio compare sulla mappa.',
       go: () => { role('admin'); mtab('req'); sheet('full'); }, at: () => byText('#panel button', /Approva/) || $('#panel [data-t="req"]') },
     { t: 'La tua Bottega', s: 'Col tuo account trovi la Bottega: tutto il tuo studio in un posto solo.',
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => $('#panel .tabs') },
@@ -168,10 +174,83 @@
       go: () => { role('studio'); mtab('home'); sheet('full'); }, at: () => $('#panel .kpis') },
     { t: 'I fornitori', s: 'Solo voi tatuatori vedete i negozi di materiale, in «Fornitori».',
       go: () => { role('studio'); root('explore'); sheet('peek'); }, at: () => $('#chips .shops-chip'), click: true },
+    { t: 'Il QR del tuo studio', s: 'Stampa il QR e mettilo in negozio: i clienti che lo inquadrano entrano in InkyRoad, e chi porta più clienti ha più visibilità.',
+      go: () => { role('studio'); mtab('qr'); sheet('full'); }, at: () => $('#panel .qr-showbtn') },
+    { t: 'Posti liberi e flash', s: 'Hai un buco in agenda o un flash da fare? Pubblicalo e i clienti della zona lo trovano subito.',
+      go: () => { role('studio'); clearFilters(); root('explore'); sheet('peek'); }, at: () => byText('#chips .chip', /Posti liberi/) },
+    { t: 'L\'Isola del Tesoro', s: 'Il mercatino dell\'usato tra tatuatori: vendi e compri attrezzatura. Ogni annuncio lo controlla un moderatore.',
+      go: () => { role('studio'); clearFilters(); root('explore'); sheet('peek'); }, at: () => $('#chips .is-chip') },
     { t: 'Il diario del guest', s: 'Se fai il guest hai il Diario di rotta: dove sei, giorno per giorno.',
       go: () => { role('guest'); root('explore'); sheet('peek'); }, at: () => $('.rt-pill'), click: true },
     { t: 'Serve aiuto?', s: 'Se qualcosa non funziona apri un ticket. Registrati come Tatuatore: ci vediamo sulla mappa! ⚓',
       go: () => { role('studio'); mtab('tk'); sheet('full'); }, at: () => $('#panel [data-a="newTicket"]') }
+  ];
+
+  // presentazione uguale per tutti (apre ogni video)
+  const INTRO = [
+    { t: 'Benvenuto in InkyRoad', s: 'La mappa del tesoro dei tatuatori italiani: studi, artisti, guest, convention e materiale, tutto in un\'app.',
+      go: () => { role('visitor'); clearFilters(); root('explore'); sheet('peek'); IM.map.home(); } },
+    { t: 'Solo studi approvati', s: 'Ogni puntino arancione è uno studio vero, controllato e approvato uno per uno. Niente annunci a caso.',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); }, at: mapDot },
+    { t: 'Si entra su invito', s: 'InkyRoad cresce col passaparola, come il vecchio mondo del tatuaggio: ti invita uno studio o un amico, con un QR o un link.',
+      go: () => { role('studio'); mtab('qr'); sheet('full'); }, at: () => $('#panel .qr-showbtn') },
+    { t: 'Un posto per ognuno', s: 'Ci sono i clienti, i tatuatori e i loro studi, i piercer, lo staff, i guest, le scuole, i negozi di materiale e chi organizza le convention.',
+      go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="auth"]') },
+    { t: 'I dobloni', s: 'Nell\'app si raccolgono dobloni d\'oro: si regalano ai tatuatori come «mi piace» e servono per votare nei contest.',
+      go: () => { role('client'); root('log'); sheet('half'); }, at: () => $('#coin-counter') },
+    { t: 'Ora la tua parte', s: 'Adesso ti mostro come funziona InkyRoad per te. ⚓',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); IM.map.home(); } }
+  ];
+
+  const SCUOLE = [
+    { t: 'InkyRoad per le scuole', s: 'Le scuole di tatuaggio entrano su invito di InkyRoad e portano dentro i loro allievi.',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); } },
+    { t: 'La registrazione', s: 'Con l\'invito la scuola compila i suoi dati: ragione sociale, partita IVA, sede e referente. Poi InkyRoad la approva.',
+      go: () => { role('admin'); root('schoolsAdmin'); sheet('full'); }, at: () => $('#panel .sc-card') },
+    { t: 'La pagina della scuola', s: 'Nella sua pagina la scuola scrive la scheda, i corsi e i contatti che vedono gli allievi.',
+      go: () => { role('school'); mtab('home'); sheet('full'); }, at: () => $('#panel .tabs') },
+    { t: 'Classi e QR', s: 'Per ogni classe la scuola crea due QR: uno per gli allievi e uno per gli ex allievi.',
+      go: () => { role('school'); mtab('classes'); sheet('full'); }, at: () => $('#panel [data-a="scClass"]') },
+    { t: 'L\'allievo entra subito', s: 'Chi inquadra il QR della sua classe entra già verificato, e vede negozi di materiale e Isola del Tesoro.',
+      go: () => { IM.setRole('client', { userId: 'u-al1' }); root('me'); sheet('full'); }, at: () => byText('#panel .card, #panel .note', /Allievo|allievo/) },
+    { t: 'Per vendere, l\'attestato', s: 'Per vendere sull\'Isola serve l\'attestato da tatuatore: si manda con una foto e InkyRoad lo controlla.',
+      go: () => { role('client'); root('me'); sheet('full'); }, at: () => byText('#panel button', /attestato|imparando/i) },
+    { t: 'Gli allievi della scuola', s: 'La scuola vede chi è entrato con ogni QR e conferma i suoi allievi. Benvenuti a bordo! ⚓',
+      go: () => { role('school'); mtab('stud'); sheet('full'); }, at: () => $('#panel .tabs [data-t="stud"]') }
+  ];
+
+  const NEGOZI = [
+    { t: 'InkyRoad per i negozi di materiale', s: 'I fornitori di materiale da tatuaggio hanno la loro vetrina, visibile solo ai tatuatori.',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); } },
+    { t: 'Solo per professionisti', s: 'Clienti e curiosi non vedono i negozi: «Fornitori» compare solo a tatuatori, piercer e allievi verificati.',
+      go: () => { role('studio'); root('explore'); sheet('peek'); }, at: () => $('#chips .shops-chip'), click: true },
+    { t: 'Il catalogo', s: 'Il negozio carica i prodotti in un attimo: foto, prezzo e categoria. Inchiostri, cartucce, aghi, macchinette.',
+      go: () => { role('shop'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="prNew"]') },
+    { t: 'Le offerte lampeggiano', s: 'Quando un prodotto va in offerta, i tatuatori lo vedono lampeggiare: lo sconto si nota subito.',
+      go: () => { role('studio'); root('shops'); sheet('full'); }, at: () => $('#panel .pr-deal, #panel .deal, #panel .card') },
+    { t: 'L\'ordine', s: 'Il tatuatore manda la richiesta d\'ordine dall\'app, e il negozio la riceve con i contatti per chiudere la vendita.',
+      go: () => { role('shop'); root('me'); sheet('full'); }, at: () => $('#panel .kpis') || $('#panel .tabs') },
+    { t: 'L\'Isola del Tesoro', s: 'C\'è anche l\'Isola: il mercatino dell\'usato tra tatuatori. Ogni annuncio lo approva un moderatore.',
+      go: () => { role('studio'); root('explore'); sheet('peek'); }, at: () => $('#chips .is-chip'), click: true },
+    { t: 'Buoni affari! ⚓', s: 'Chi vende si prende la responsabilità di quello che vende. InkyRoad fa incontrare negozi e tatuatori.',
+      go: () => { role('shop'); root('me'); sheet('full'); } }
+  ];
+
+  const ALTRI = [
+    { t: 'Convention, piercer, staff e guest', s: 'Ecco gli altri ruoli di InkyRoad: chi organizza le convention, i piercer, lo staff degli studi e i guest artist.',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); } },
+    { t: 'Le tattoo convention', s: 'Le convention compaiono sulla mappa con la tenda. Chi organizza pubblica date, artisti con le foto e la mappa degli stand.',
+      go: () => { role('client'); root('explore'); sheet('peek'); }, at: () => $('.cv-fab'), click: true },
+    { t: 'La pagina dell\'organizzatore', s: 'L\'organizzatore crea la convention, aggiunge i tatuatori e disegna gli stand. InkyRoad la approva prima che esca.',
+      go: () => { role('organizer'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="cvNew"]') || $('#panel .tabs') },
+    { t: 'I piercer', s: 'I piercer hanno il loro profilo, legato allo studio dove lavorano: agenda, foto e richieste dei clienti.',
+      go: () => { role('piercer'); mtab('home'); sheet('full'); }, at: () => $('#panel .tabs') },
+    { t: 'Lo staff dello studio', s: 'Il titolare invita shop manager e assistenti, e decide cosa può fare ognuno: agenda, messaggi, foto.',
+      go: () => { role('studio'); mtab('staff'); sheet('full'); }, at: () => $('#panel [data-a="stInvite"]') },
+    { t: 'I guest artist', s: 'Il guest ha il Diario di rotta: le sue tappe in giro per l\'Italia, unite da una rotta tratteggiata sulla mappa.',
+      go: () => { role('guest'); root('explore'); sheet('peek'); }, at: () => $('.rt-pill'), click: true },
+    { t: 'Ci vediamo sulla mappa! ⚓', s: 'Ogni ruolo ha la sua pagina, e InkyRoad approva tutti prima che compaiano. Buon viaggio!',
+      go: () => { role('visitor'); root('explore'); sheet('peek'); IM.map.home(); } }
   ];
 
   // doppio tocco simulato sulla foto a schermo intero
@@ -225,7 +304,7 @@
   };
   const caption = (st, i) => {
     cap.classList.remove('end');
-    cap.querySelector('.tr-badge').textContent = `Tour ${PATH === 'clienti' ? 'per i clienti' : 'per i tatuatori'} · ${i + 1} di ${steps.length}`;
+    cap.querySelector('.tr-badge').textContent = `Tour ${NAMES[PATH] || ''} · ${i + 1} di ${steps.length}`;
     cap.querySelector('.tr-t').textContent = st.t;
     cap.querySelector('.tr-s').textContent = VIDEO ? st.s.replace(' Puoi mettere in pausa quando vuoi.', '') : st.s;
     cap.querySelector('.tr-prog i').style.width = ((i + 1) / steps.length * 100) + '%';
@@ -313,14 +392,15 @@
   IM.tourGo = (i) => play(i);
   // il testo che la voce legge in ogni passo
   const SAY = (st) => (st.t + (/[.!?]$/.test(st.t) ? ' ' : '. ') + st.s.replace(' Puoi mettere in pausa quando vuoi.', '')).replace(/[«»#⚓]/g, '').replace(/\s+/g, ' ').trim();
-  IM.tourVoice = () => (PATH === 'clienti' ? CLIENTI : TATUATORI).map(SAY);
+  const BY = () => ({ clienti: CLIENTI, tatuatori: TATUATORI, intro: INTRO, scuole: SCUOLE, negozi: NEGOZI, altri: ALTRI })[PATH] || CLIENTI;
+  IM.tourVoice = () => BY().map(SAY);
 
   document.addEventListener('DOMContentLoaded', () => {
     // parte dopo IM.start (registrato prima di questo): la demo è già pronta
     setTimeout(() => {
       S.game.onboarded = true; IM.soundOn = false; S.game.sound = false;
       document.documentElement.classList.add('in-tour');
-      steps = PATH === 'clienti' ? CLIENTI : TATUATORI;
+      steps = BY();
       pickStudio();
       build();
       if (VIDEO) document.documentElement.classList.add('tour-video');

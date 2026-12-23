@@ -1,4 +1,4 @@
-/* InkMap · QR personali degli studi.
+/* InkyRoad · QR personali degli studi.
    - Ogni studio ha il suo QR: apre la sua scheda e ricorda chi ha portato il cliente.
    - Se il cliente poi crea l'account, il database lo conta per quello studio (tabella refs).
    - Chi porta più clienti diventa «Studio ambasciatore»: distintivo, puntino in evidenza, un po' più in alto nelle liste.
@@ -6,7 +6,7 @@
    Il generatore del QR è scritto qui (niente librerie esterne): modalità byte, correzione M, versioni 1–10. */
 (function (IM) {
   const S = IM.S, D = () => S.data;
-  const APP = 'InkMap';
+  const APP = 'InkyRoad';
   const QR = (IM.qr = {});
 
   /* ================= generatore QR ================= */

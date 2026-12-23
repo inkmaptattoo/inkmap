@@ -1,4 +1,4 @@
-/* InkMap — cuore dell'app: stato, ruoli, gioco, navigazione, eventi */
+/* InkyRoad — cuore dell'app: stato, ruoli, gioco, navigazione, eventi */
 'use strict';
 (function (IM) {
   const S = IM.S = {};
@@ -70,6 +70,8 @@
     // Isola del Tesoro di prova (demo)
     if (IM.isola) IM.isola.seed(S.data);
     if (IM.staff) IM.staff.seed(S.data);
+    if (IM.learn) IM.learn.seed(S.data);
+    if (IM.school) IM.school.seed(S.data);
     if (!S.data.gifts) S.data.gifts = [];
     // walk-in day di prova (aggiunti dopo; seguono la data di oggi)
     if (IM.wk) IM.wk.migrate(S.data);
@@ -146,10 +148,10 @@
   // chi firma le azioni della Plancia nel registro
   IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
-  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin', staff: 'Staff dello studio' };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin', staff: 'Staff dello studio', school: 'Scuola' };
   IM.setRole = (role, opts = {}) => {
     if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
-    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', piercer: 'u-pierc', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin' };
+    const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', piercer: 'u-pierc', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin', school: 'u-school' };
     if (role === 'visitor') S.session = { role: 'visitor', userId: null };
     else if (role === 'staff') S.session = { role: S.data.users['u-staff'] && S.data.users['u-staff'].staff ? 'studio' : 'client', userId: 'u-staff' };
     else if (opts.userId) S.session = { role, userId: opts.userId };
@@ -286,6 +288,7 @@
     S.ui.stack.push({ v, p });
     if (S.ui.stack.length > 14) S.ui.stack.splice(1, 1);
     IM.renderPanel(true);
+    if (IM.isMobile() && IM.wk && IM.wk.hideAlert) IM.wk.hideAlert(); // sul telefono l'avviso non deve coprire la pagina appena aperta
     const V = IM.V[v]; V && V.enter && V.enter(p);
     if (IM.isMobile() && (S.ui.sheet === 'peek' || S.ui.sheet === 'clip')) IM.setSheet('half');
   };
@@ -303,6 +306,7 @@
     S.ui.stack = [{ v, p }];
     if (v === 'explore') { S.ui.sel = null; IM.map.select(null); }
     IM.renderPanel(true);
+    if (IM.isMobile() && IM.wk && IM.wk.hideAlert) IM.wk.hideAlert(); // sul telefono l'avviso non deve coprire la pagina appena aperta
     const V = IM.V[v]; V && V.enter && V.enter(p);
   };
   IM.renderPanel = (resetScroll, scrollTo) => {
@@ -479,16 +483,16 @@
       return d.threads.filter((t) => t.studioId === sid && t.unreadStudio).length + d.clientReqs.filter((r) => r.studioId === sid && r.status === 'nuova').length + d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     }
     if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length
-      + (d.shops || []).filter((s) => s.status === 'pending').length + (d.conventions || []).filter((c) => c.status === 'pending').length;
-    if (role === 'shop' || role === 'organizer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+      + (d.shops || []).filter((s) => s.status === 'pending').length + (d.conventions || []).filter((c) => c.status === 'pending').length + (IM.school ? IM.school.pendingCount() : 0);
+    if (role === 'shop' || role === 'organizer' || role === 'school') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     if (role === 'client' || false) return d.threads.filter((t) => t.clientId === IM.userId() && t.unreadClient).length + d.tickets.filter((t) => t.userId === IM.userId() && t.replies.length && t.unread).length + (IM.cloud && IM.cloud.on ? d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length : 0);
     if (role === 'guest' || role === 'piercer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     return 0;
   };
   IM.renderNav = () => {
     const role = IM.role();
-    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', piercer: 'Postazione', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia' }[role];
-    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown' }[role];
+    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', piercer: 'Postazione', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia', school: 'Scuola' }[role];
+    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown', school: 'scroll' }[role];
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
@@ -661,6 +665,7 @@
     document.documentElement.style.setProperty('--paper', `url(${IM.paperTexture()})`);
     document.body.insertAdjacentHTML('afterbegin', IM.art.defs());
     IM.$('#compass').innerHTML = IM.art.compass();
+    if (innerWidth < 560) IM.$('#q').placeholder = 'Cerca'; // sul telefono il testo lungo verrebbe tagliato
     IM.$$('[data-ico]').forEach((el) => { el.innerHTML = IM.ico(el.dataset.ico); });
     IM.$('#chest-fab').innerHTML = IM.art.chest() + '<i class="badge">!</i>';
     IM.$('#logo-ico').innerHTML = IM.art.logo();
