@@ -163,12 +163,13 @@
     render() {
       const r = IM.role();
       if (r === 'visitor') return visitorMe();
-      if (r === 'client') { const v = clientMe(); if (IM.staff && IM.me()) v.html += IM.staff.joinBlock(); return v; }
+      if (r === 'client') { const v = clientMe(); if (IM.learn && IM.me()) v.html += IM.learn.block(); if (IM.staff && IM.me()) v.html += IM.staff.joinBlock(); return v; }
       if (r === 'studio') return studioDash();
       if (r === 'guest') return guestDash();
       if (r === 'piercer') return IM.pc.dash();
       if (r === 'shop') return IM.pro.shopDash();
       if (r === 'organizer') return IM.pro.orgDash();
+      if (r === 'school' && IM.school) return IM.school.dash();
       return adminDash();
     },
     after() {
@@ -197,6 +198,7 @@
       <div class="pro-grid">
         <button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Mandi la richiesta, l'owner la approva e compari sulla mappa.</small></button>
         <button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Diventa guest verificato</b><small>Pubblica le tappe del tuo tour con le rotte tratteggiate.</small></button>
+        ${IM.learn ? '<button class="card pro" data-a="alForm"><span class="al-big">🎓</span><b>Sto imparando a tatuare</b><small>Segui un corso o hai l\'attestato? Dopo la verifica vedi negozi e Isola del Tesoro.</small></button>' : ''}
       </div>
       ${h.sec('Sei un piercer, hai un negozio o organizzi convention?')}
       <div class="pro-grid">
@@ -310,6 +312,8 @@
         <datalist id="tag-list">${IM.dataDefs.STYLE_TAGS.map((t) => `<option value="${t}">`).join('')}</datalist>
         <div class="fld"><span>Giorni di apertura</span><div class="days">${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((d, i) => `<label><input type="checkbox" name="day" value="${i + 1}" ${s.hours.days.includes(i + 1) ? 'checked' : ''}><b>${d}</b></label>`).join('')}</div></div>
         <div class="two"><label class="fld"><span>Apre alle</span><input type="time" name="from" value="${s.hours.from}"></label><label class="fld"><span>Chiude alle</span><input type="time" name="to" value="${s.hours.to}"></label></div>
+        <div class="two"><label class="fld"><span>Numero WhatsApp dello studio</span><input name="wa" type="tel" maxlength="20" value="${IM.esc(s.wa || '')}" placeholder="Es. 333 1234567" autocomplete="off"></label><label class="fld"><span>Instagram</span><input name="insta" maxlength="40" value="${IM.esc(s.insta || '')}" placeholder="@nomestudio" autocapitalize="off"></label></div>
+        <label class="switch"><input type="checkbox" name="waOn" ${s.waOn ? 'checked' : ''}><span class="sw"></span><b>Mostra il bottone «WhatsApp» ai clienti registrati</b></label>
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva la scheda</button></form>`;
     }
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket aperto.', 'bug'));
@@ -353,6 +357,7 @@
     const days = Array.from(f.day).filter((c) => c.checked).map((c) => +c.value);
     if (days.length) s.hours.days = days;
     s.hours.from = f.from.value || s.hours.from; s.hours.to = f.to.value || s.hours.to;
+    if (f.wa) { s.wa = f.wa.value.trim().slice(0, 20); s.waOn = !!f.waOn.checked && !!s.wa.replace(/[^0-9]/g, ''); s.insta = f.insta.value.trim().replace(/^.*instagram\.com\//i, '').replace(/[/?].*$/, '').slice(0, 40); }
     IM.save(); IM.applyFilters(); IM.sfx('pop'); IM.toast('Scheda salvata!', 'check'); IM.refresh();
   };
   function publishForms(sid, arts) {
@@ -459,6 +464,8 @@
       const pShops = IM.pro.pendingShops(), pConvs = IM.conv.pending().length;
       if (pShops || pConvs) html += `<div class="note orange">${IM.ico('bell')} <span>Da controllare: ${pShops ? `<button class="link" data-a="mtab" data-t="shops">${pShops} ${pShops === 1 ? 'negozio' : 'negozi'}</button>` : ''}${pShops && pConvs ? ' e ' : ''}${pConvs ? `<button class="link" data-a="mtab" data-t="conv">${pConvs} ${pConvs === 1 ? 'convention' : 'convention'}</button>` : ''} in attesa di approvazione.</span></div>`;
       if (IM.isola) html += IM.isola.adminNote();
+      if (IM.learn) html += IM.learn.adminNote();
+      if (IM.school) html += IM.school.adminNote();
       const counts = G.REGIONS.map((rg) => [rg, vis.filter((s) => s.region === rg.id).length]).sort((a, b) => b[1] - a[1]);
       const max = Math.max(1, ...counts.map((c) => c[1]));
       html += h.sec('Studi per regione') + `<div class="bars">${counts.map(([rg, n]) => `<button class="bar-row" data-a="region" data-id="${rg.id}"><span>${IM.esc(rg.name)}</span><span class="bar-track"><i style="width:${n / max * 100}%"></i></span><b>${n}</b></button>`).join('')}</div>`;

@@ -11,7 +11,7 @@
   const CFG = IM.CLOUD || {};
   const S = IM.S, h = IM.h;
   const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.min.js';
-  const COLS = ['studios', 'artists', 'works', 'posts', 'requests', 'threads', 'clientReqs', 'tickets', 'reports', 'log', 'notifs', 'bookings', 'closures', 'conventions', 'shops', 'gifts', 'contests', 'entries'];
+  const COLS = ['studios', 'artists', 'works', 'posts', 'requests', 'threads', 'clientReqs', 'tickets', 'reports', 'log', 'notifs', 'bookings', 'closures', 'conventions', 'shops', 'gifts', 'contests', 'entries', 'market', 'schools', 'schoolReqs'];
   const DEMO_COLS = ['studios', 'artists', 'works', 'posts', 'bookings', 'closures', 'conventions'];
   const APPEND = { threads: 'messages', tickets: 'replies' }; // liste a cui scrivono in due: si uniscono, non si sovrascrivono
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -97,7 +97,10 @@
     shops: (r) => ({ uid: uu(r.ownerId), status: r.status || 'pending' }),
     gifts: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null }),
     contests: (r) => ({ status: r.status || 'active' }),
-    entries: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null, status: r.status || 'pending' })
+    entries: (r) => ({ uid: uu(r.uid), studio_id: r.studioId || null, artist_id: r.artistId || null, status: r.status || 'pending' }),
+    market: (r) => ({ uid: uu(r.uid), status: r.status || 'pending' }),
+    schools: (r) => ({ uid: uu(r.ownerId), status: r.status || 'approved' }),
+    schoolReqs: (r) => ({ status: r.status || 'new' })
   };
   const clean = (r) => JSON.parse(JSON.stringify(r, (k, v) => (k && k[0] === '_' ? undefined : v)));
   const rowOf = (col, r) => Object.assign({ col, id: r.id, data: clean(r), uid: null, studio_id: null, artist_id: null, status: null }, ROW[col](r));
@@ -133,6 +136,8 @@
       case 'shops': return C.profile.role === 'shop' && r.ownerId === me;
       case 'conventions': return C.profile.role === 'organizer' && r.ownerId === me;
       case 'entries': return isNew && ((!!st && r.studioId === st) || (!!ar && r.artistId === ar));
+      case 'market': return isNew ? !!(IM.isola && IM.isola.canSell && IM.isola.canSell()) : r.uid === me;
+      case 'schools': return !isNew && C.profile.role === 'school' && r.ownerId === me;
       default: return false; // i dobloni donati (gifts) li scrive solo il database
     }
   };
@@ -145,6 +150,7 @@
     if (col === 'works' && ar && r.artistId === ar) return true;
     if (col === 'entries' && ((st && r.studioId === st) || (ar && r.artistId === ar))) return true;
     if ((col === 'shops' || col === 'conventions') && r.ownerId === me) return true;
+    if (col === 'market' && r.uid === me) return true;
     return col === 'notifs' && r.userId === me;
   };
 
@@ -189,7 +195,7 @@
     busy.forEach((b) => { if (!have.has(b.id)) bs.push(busyRow(b)); });
   };
 
-  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined });
+  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined, learn: P.learn || undefined, schoolId: P.school_id || undefined });
   const loadProfile = async () => {
     let { data: P, error } = await sb.from('profiles').select('*').eq('id', me).maybeSingle();
     if (error) throw error;
@@ -261,6 +267,8 @@
     if (recovering) setTimeout(() => newPwModal(true), 500);
     else if (urlAuth.error) setTimeout(linkBad, 500);
     if (me && isStaff()) C.loadCrew().catch(() => {});
+    if (me && isStaff()) Promise.all([C.loadLearners(), C.loadSchoolInvites()]).then(() => { IM.renderChrome && IM.renderChrome(); IM.refresh(); }).catch((e) => console.warn('InkMap: allievi e scuole', e.message));
+    if (me && C.profile && C.profile.role === 'school') C.loadSchoolStudents().then(() => IM.refresh()).catch(() => {});
   };
 
   /* ---------- salvataggio: mando solo quello che è cambiato ---------- */
@@ -293,6 +301,7 @@
   };
   const isData = (v) => typeof v === 'string' && v.startsWith('data:image/');
   const uploadDeep = async (r, col) => {
+    if (col === 'shops') { for (const p of (r.products || [])) if (isData(p.img)) p.img = await upOne(p.img, col, r.id, 'p-' + p.id); return; }
     if (col !== 'conventions') return;
     for (const a of (r.lineup || [])) {
       if (isData(a.photo)) a.photo = await upOne(a.photo, col, r.id, 'lu-' + a.id);
@@ -590,6 +599,56 @@
     return data || 0;
   };
 
+  /* ---------- allievi, scuole, Isola e catalogo (supabase/novita.sql) ---------- */
+  const meUser = () => (me ? D().users[me] : null);
+  // l'allievo manda il suo livello; la foto dell'attestato va in una tabella privata
+  C.learnSend = async (p, photo) => {
+    if (photo) {
+      const { error } = await sb.from('learn_photos').upsert({ uid: me, photo, t: new Date().toISOString() });
+      if (error) throw new Error('La foto dell\'attestato non si è caricata: riprova con una foto più piccola.');
+    }
+    const l = await rpcOrThrow('learn_request', { p });
+    const u = meUser(); if (u) u.learn = l;
+    C.profile.learn = l;
+    return l;
+  };
+  // Plancia: elenco di chi sta imparando, con le foto degli attestati da controllare
+  C.learners = null;
+  C.loadLearners = async () => {
+    const rows = await rpcOrThrow('learn_list', {}) || [];
+    const ph = rows.some((r) => r.has_photo) ? await sb.from('learn_photos').select('uid,photo') : { data: [] };
+    const pm = new Map(((ph && ph.data) || []).map((x) => [x.uid, x.photo]));
+    C.learners = rows.map((r) => ({ id: r.id, name: r.name, seed: r.seed, learn: Object.assign({}, r.learn, pm.has(r.id) ? { photo: pm.get(r.id) } : {}) }));
+    return C.learners;
+  };
+  C.learnDecide = async (uid, ok) => { await rpcOrThrow('learn_decide', { p_uid: uid, p_ok: ok }); await C.loadLearners(); };
+  // scuole
+  C.schoolInvites = null;
+  C.loadSchoolInvites = async () => {
+    const { data, error } = await sb.from('school_invites').select('code,name,until,t').order('t', { ascending: false });
+    if (error) throw error; C.schoolInvites = data || []; return C.schoolInvites;
+  };
+  C.schoolInvite = async (name, req) => { const code = await rpcOrThrow('school_invite', { p_name: name, p_req: req || null }); await C.loadSchoolInvites(); return code; };
+  C.schoolInviteDel = async (code) => { const { error } = await sb.from('school_invites').delete().eq('code', code); if (error) throw error; await C.loadSchoolInvites(); };
+  C.schoolJoin = (code) => rpcOrThrow('school_join', { p_code: code });
+  C.schoolContact = (r) => rpcOrThrow('school_contact', { p_name: r.name, p_city: r.city, p_contact: r.contact, p_msg: r.msg });
+  C.schoolStudents = null;
+  C.loadSchoolStudents = async () => {
+    C.schoolStudents = (await rpcOrThrow('school_students', {}) || []).map((r) => ({ id: r.id, name: r.name, seed: r.seed, learn: r.learn || {} }));
+    return C.schoolStudents;
+  };
+  C.schoolMark = async (uid, v) => { await rpcOrThrow('school_mark', { p_uid: uid, p_v: v }); await C.loadSchoolStudents(); };
+  // Isola del Tesoro: «mi interessa» e «segnala» li scrive il database
+  const reloadDoc = async (col, id) => {
+    const { data } = await sb.from('docs').select('id,data').eq('col', col).eq('id', id).maybeSingle();
+    const arr = D()[col] || [], i = arr.findIndex((x) => x.id === id);
+    if (data && data.data) { const r = data.data; r.id = data.id; if (i >= 0) arr[i] = r; else arr.unshift(r); snapOf(col).set(id, JSON.stringify(r)); }
+  };
+  C.marketWant = async (id) => { await rpcOrThrow('market_want', { p_id: id }); await reloadDoc('market', id); };
+  C.marketReport = async (id) => { const n = await rpcOrThrow('market_report', { p_id: id }); await reloadDoc('market', id); return n; };
+  // catalogo: «Ordina» conta un contatto per il negozio
+  C.shopOrder = (sid) => { if (!me) return; settle('shops', sid); sb.rpc('shop_order', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkMap: ordine non contato', error.message); }); };
+
   C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkMap: classifica', error.message); return null; } return data; };
   C.convJoin = async (id, join) => {
     settle('conventions', id);
@@ -755,7 +814,7 @@
   };
   const crewName = (uid) => { const p = (C.crew || []).find((x) => x.id === uid); return p ? p.name : null; };
   C.ownerName = (s) => (s.ownerId ? crewName(s.ownerId) || 'account' : null);
-  const ROLE_PILL = { client: ['Cliente', 'grey'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], staff: ['Staff studio', 'green'], guest: ['Guest', 'blue'], piercer: ['Piercer', 'orange'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
+  const ROLE_PILL = { client: ['Cliente', 'grey'], school: ['Scuola', 'blue'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], staff: ['Staff studio', 'green'], guest: ['Guest', 'blue'], piercer: ['Piercer', 'orange'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
 
   C.crewTab = () => {
     if (!C.crew) { C.loadCrew().then(() => IM.refresh()).catch((e) => IM.toast(errText(e), 'info')); return h.empty('Carico la ciurma…', 'users'); }

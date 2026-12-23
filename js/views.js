@@ -160,6 +160,7 @@
         <button class="act ${saved ? 'on' : ''}" data-a="saveStudio" data-id="${id}">${IM.ico('heart')}<span>${saved ? 'Salvato' : 'Salva'}</span></button>
         <a class="act" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}" target="_blank" rel="noopener">${IM.ico('map')}<span>Indicazioni</span></a>
       </div>
+      ${IM.socialRow ? IM.socialRow(s) : ''}
       ${(() => { const ff = IM.cal.firstFree(id); return `<button class="btn primary block book-cta" data-a="book" data-sid="${id}">${IM.ico('calendar')}<span><b>Prenota un appuntamento</b><small>${ff ? 'Primo posto libero: ' + IM.fmtDay(ff) : 'Agenda piena: guarda i prossimi mesi'}</small></span>${IM.ico('chevron')}</button>`; })()}
       ${s.chatEnabled ? `<div class="note green">${IM.ico('chat')} <span>Chat attiva: di solito risponde <b>${IM.esc(s.reply)}</b>.</span></div>`
         : `<div class="note grey">${IM.ico('info')} <span>La chat di questo studio è <b>disattivata</b>. Manda una richiesta: ti rispondono appena possibile.</span></div>`}`;
@@ -503,6 +504,7 @@
       ['piercer', 'gem', 'Piercer · Nadia Ferro', 'Lavora da Inchiostro Corsaro: agenda, foto dei piercing e profilo.'],
       ['shop', 'box', 'Negozio · Ago & Ancora', 'Vende materiale: lo vedono solo tatuatori e studi.'],
       ['organizer', 'tent', 'Organizzatore · Bruno Galli', 'Crea convention: il Capitano le approva.'],
+      ['school', 'scroll', 'Scuola · Accademia del Tatuaggio', 'Entra solo su invito del Capitano: scheda, corsi e conferma i suoi allievi.'],
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
     ];
     IM.modal(`<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
@@ -512,7 +514,7 @@
     const r = el.dataset.r;
     IM.closeModal(); IM.setRole(r); IM.sfx('pop');
     IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[r]}</b>`, 'flag');
-    if (r === 'studio' || r === 'staff' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
+    if (r === 'studio' || r === 'staff' || r === 'school' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
   };
 
   /* ---------- schermata iniziale ---------- */
@@ -536,4 +538,21 @@
       }, 2900);
     });
   };
+})(window.IM);
+
+/* ===== bottoni WhatsApp e Instagram nella scheda dello studio ===== */
+(function (IM) {
+  const insta = (i) => String(i || '').replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '');
+  const wa = (p) => { let t = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, ''); if (t.startsWith('00')) t = t.slice(2); if (t && !t.startsWith('39')) t = '39' + t; return t; };
+  IM.socialRow = (s) => {
+    const ig = insta(s.insta), w = s.waOn ? wa(s.wa) : '';
+    if (!ig && !w) return '';
+    const text = encodeURIComponent(`Ciao ${s.name}! Ti ho trovato su InkMap e vorrei informazioni per un tatuaggio.`);
+    const waBtn = !w ? '' : IM.me()
+      ? `<a class="btn wa-btn" href="https://wa.me/${w}?text=${text}" target="_blank" rel="noopener">${IM.ico('chat')} Scrivi su WhatsApp</a>`
+      : `<button class="btn wa-btn" data-a="waLogin">${IM.ico('chat')} Accedi per scrivere su WhatsApp</button>`;
+    const igBtn = ig ? `<a class="btn ig-btn" href="https://instagram.com/${ig}" target="_blank" rel="noopener">${IM.ico('camera')} Instagram</a>` : '';
+    return `<div class="social-row">${waBtn}${igBtn}</div>`;
+  };
+  IM.A.waLogin = () => IM.requireAccount('scrivere allo studio su WhatsApp');
 })(window.IM);
