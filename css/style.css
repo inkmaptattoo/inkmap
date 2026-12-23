@@ -2211,3 +2211,7 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .sc-det summary { cursor: pointer; margin-top: 6px; }
 .sc-invqr { margin: 8px auto; display: block; }
 .sc-class .kpis { margin: 8px 0; }
+/* nome del paese sotto gli studi dei paesi non disegnati: solo da vicino */
+.town { display: none; pointer-events: none; }
+.z3 .town { display: inline; }
+.town-lbl { font-family: var(--f-old) !important; font-size: 11.5px; font-weight: 700; font-style: italic; fill: #5a3a1c; text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 4px; stroke-linejoin: round; }
