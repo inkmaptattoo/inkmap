@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>InkMap · La mappa del tesoro dei tatuatori italiani</title>
-  <meta name="description" content="InkMap: la mappa dell'Italia in stile pirata con gli studi di tatuaggio approvati, i loro artisti e i tour dei guest artist.">
+  <title>InkyRoad · La mappa del tesoro dei tatuatori italiani</title>
+  <meta name="description" content="InkyRoad: la mappa dell'Italia in stile pirata con gli studi di tatuaggio approvati, i loro artisti e i tour dei guest artist.">
   <meta name="theme-color" content="#f6e7c1">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="InkMap">
+  <meta name="apple-mobile-web-app-title" content="InkyRoad">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='18' fill='%23ff7a1a' stroke='%232b1a10' stroke-width='3'/%3E%3Cpath d='M20 7 L24 20 L20 33 L16 20Z' fill='%23f6ecd2' stroke='%232b1a10' stroke-width='2'/%3E%3Cpath d='M20 7 L24 20 H16Z' fill='%23d23b2b'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=IM+Fell+English:ital@0;1&family=Pirata+One&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20270108">
+  <link rel="stylesheet" href="css/style.css?v=20270109">
 </head>
 <body>
   <div id="app">
@@ -22,7 +22,7 @@
     <div class="vignette" aria-hidden="true"></div>
 
     <header id="topbar">
-      <button class="logo" data-a="home" aria-label="InkMap: torna alla mappa dell'Italia"><span id="logo-ico"></span><span class="txt">Ink<b>Map</b></span></button>
+      <button class="logo" data-a="home" aria-label="InkyRoad: torna alla mappa dell'Italia"><span id="logo-ico"></span><span class="txt">Inky<b>Road</b></span></button>
       <div class="search">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>
         <input id="q" type="search" placeholder="Cerca studio, artista, città o #stile" autocomplete="off" aria-label="Cerca studi, artisti, città o stili">
@@ -57,51 +57,52 @@
 
   <div id="modal-root"></div>
 
-  <div id="splash" role="dialog" aria-label="Benvenuto in InkMap">
+  <div id="splash" role="dialog" aria-label="Benvenuto in InkyRoad">
     <div class="sp-card">
       <div class="sp-ship"></div>
       <div class="sp-sea" aria-hidden="true"></div>
-      <h1 class="sp-logo">Ink<span>Map</span></h1>
+      <h1 class="sp-logo">Inky<span>Road</span></h1>
+      <svg class="sp-road" viewBox="0 0 260 34" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M8 12 C48 30 84 30 122 18 S196 4 226 18" stroke="#6b3f1d" stroke-width="5" stroke-dasharray="11 10"/><path d="M234 9 l18 18 M252 9 l-18 18" stroke="#2b1a10" stroke-width="10"/><path d="M234 9 l18 18 M252 9 l-18 18" stroke="#d23b2b" stroke-width="5.5"/></svg>
       <p class="sp-tag">La mappa del tesoro dei tatuatori italiani</p>
       <ul class="sp-list">
-        <li><b>🗺️</b> Esplora l'Italia, regione per regione, fino alla via dello studio</li>
-        <li><b>⛵</b> Segui i guest artist nelle loro rotte</li>
-        <li><b>💰</b> Raccogli dobloni, timbri, bottiglie e tesori</li>
+        <li><b data-ico="map"></b> Esplora l'Italia, regione per regione, fino alla via dello studio</li>
+        <li><b data-ico="ship"></b> Segui i guest artist nelle loro rotte</li>
+        <li><b data-ico="chest"></b> Raccogli dobloni, timbri, bottiglie e tesori</li>
       </ul>
-      <button class="btn primary big" data-go>⚓ Salpa!</button>
+      <button class="btn primary big" data-go>Salpa!</button>
       <p class="sp-note">Demo: tutti gli studi e le persone sono di fantasia.</p>
     </div>
   </div>
 
-  <script src="js/config.js?v=20270108"></script>
-  <script src="js/util.js?v=20270108"></script>
-  <script src="js/geo.js?v=20270108"></script>
-  <script src="js/data.js?v=20270108"></script>
-  <script src="js/art.js?v=20270108"></script>
-  <script src="js/fx.js?v=20270108"></script>
-  <script src="js/map.js?v=20270108"></script>
-  <script src="js/app.js?v=20270108"></script>
-  <script src="js/views.js?v=20270108"></script>
-  <script src="js/dash.js?v=20270108"></script>
-  <script src="js/agenda.js?v=20270108"></script>
-  <script src="js/popups.js?v=20270108"></script>
-  <script src="js/conventions.js?v=20270108"></script>
-  <script src="js/pro.js?v=20270108"></script>
-  <script src="js/walkin.js?v=20270108"></script>
-  <script src="js/posti.js?v=20270108"></script>
-  <script src="js/catalogo.js?v=20270108"></script>
-  <script src="js/isola.js?v=20270108"></script>
-  <script src="js/staff.js?v=20270108"></script>
-  <script src="js/allievi.js?v=20270108"></script>
-  <script src="js/scuole.js?v=20270108"></script>
-  <script src="js/lineup.js?v=20270108"></script>
-  <script src="js/piercer.js?v=20270108"></script>
-  <script src="js/rotta.js?v=20270108"></script>
-  <script src="js/contest.js?v=20270108"></script>
-  <script src="js/qr.js?v=20270108"></script>
-  <script src="js/idee.js?v=20270108"></script>
-  <script src="js/vetrina.js?v=20270108"></script>
-  <script src="js/cloud.js?v=20270108"></script>
-  <script src="js/tour.js?v=20270108"></script>
+  <script src="js/config.js?v=20270109"></script>
+  <script src="js/util.js?v=20270109"></script>
+  <script src="js/geo.js?v=20270109"></script>
+  <script src="js/data.js?v=20270109"></script>
+  <script src="js/art.js?v=20270109"></script>
+  <script src="js/fx.js?v=20270109"></script>
+  <script src="js/map.js?v=20270109"></script>
+  <script src="js/app.js?v=20270109"></script>
+  <script src="js/views.js?v=20270109"></script>
+  <script src="js/dash.js?v=20270109"></script>
+  <script src="js/agenda.js?v=20270109"></script>
+  <script src="js/popups.js?v=20270109"></script>
+  <script src="js/conventions.js?v=20270109"></script>
+  <script src="js/pro.js?v=20270109"></script>
+  <script src="js/walkin.js?v=20270109"></script>
+  <script src="js/posti.js?v=20270109"></script>
+  <script src="js/catalogo.js?v=20270109"></script>
+  <script src="js/isola.js?v=20270109"></script>
+  <script src="js/staff.js?v=20270109"></script>
+  <script src="js/allievi.js?v=20270109"></script>
+  <script src="js/scuole.js?v=20270109"></script>
+  <script src="js/lineup.js?v=20270109"></script>
+  <script src="js/piercer.js?v=20270109"></script>
+  <script src="js/rotta.js?v=20270109"></script>
+  <script src="js/contest.js?v=20270109"></script>
+  <script src="js/qr.js?v=20270109"></script>
+  <script src="js/idee.js?v=20270109"></script>
+  <script src="js/vetrina.js?v=20270109"></script>
+  <script src="js/cloud.js?v=20270109"></script>
+  <script src="js/tour.js?v=20270109"></script>
 </body>
 </html>
