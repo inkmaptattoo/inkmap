@@ -37,8 +37,8 @@
   let recovering = urlAuth.recovery, uiReady = false;
   // nell'app il moderatore usa la Plancia come il Capitano; i poteri in più del proprietario li decide il database
   // il piercer non ancora collegato a uno studio usa l'area cliente, con la sua richiesta in evidenza
-  const ROLE_OF = (P) => (P.role === 'tattoo' ? 'client' : P.role === 'piercer' && !P.artist_id ? 'client' : P.role === 'mod' ? 'admin' : P.role);
-  const ROLE_NAME = { client: 'Cliente', tattoo: 'Tatuatore (senza studio)', studio: 'Titolare di studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio di materiale', organizer: 'Organizzatore di convention', mod: 'Moderatore', admin: 'Capitano (proprietario)' };
+  const ROLE_OF = (P) => (P.role === 'tattoo' ? 'client' : P.role === 'staff' ? 'studio' : P.role === 'piercer' && !P.artist_id ? 'client' : P.role === 'mod' ? 'admin' : P.role);
+  const ROLE_NAME = { client: 'Cliente', tattoo: 'Tatuatore (senza studio)', studio: 'Titolare di studio', staff: 'Staff di uno studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio di materiale', organizer: 'Organizzatore di convention', mod: 'Moderatore', admin: 'Capitano (proprietario)' };
   const KINDS = ['tattoo', 'piercer', 'shop', 'organizer']; // tipi di account che si scelgono da soli alla registrazione (oltre a cliente)
   const kindOf = (k) => (KINDS.includes(k) ? k : 'client');
   C.ROLE_NAME = ROLE_NAME;
@@ -105,9 +105,21 @@
   // stesse regole del database, solo per non provare scritture che verrebbero rifiutate
   const myStudioId = () => (C.profile && C.profile.role === 'studio' ? C.profile.studio_id : null);
   const myArtistId = () => (C.profile && (C.profile.role === 'guest' || C.profile.role === 'piercer') ? C.profile.artist_id : null);
+  // staff di uno studio (shop manager, assistente): lo studio, solo se ha quel permesso
+  const staffSid = (p) => (C.profile && C.profile.role === 'staff' && (!p || !!(C.profile.staff_perms || {})[p]) ? C.profile.studio_id : null);
+  const staffMay = (col, r, isNew) => {
+    switch (col) {
+      case 'studios': return !isNew && !!staffSid() && r.id === staffSid();
+      case 'works': case 'posts': return !!staffSid('posts') && r.studioId === staffSid('posts');
+      case 'closures': case 'bookings': return !!staffSid('agenda') && r.studioId === staffSid('agenda');
+      case 'threads': case 'clientReqs': return !!staffSid('chat') && r.studioId === staffSid('chat');
+      default: return false;
+    }
+  };
   const mayWrite = (col, r, isNew) => {
     if (!me || !C.profile) return false;
     if (isStaff()) return true;
+    if (staffMay(col, r, isNew)) return true;
     const st = myStudioId(), ar = myArtistId();
     switch (col) {
       case 'studios': return !isNew && r.ownerId === me;
@@ -127,6 +139,7 @@
   const mayDelete = (col, r) => {
     if (!me || !C.profile) return false;
     if (isStaff()) return true;
+    if (['works', 'posts', 'closures'].includes(col) && staffMay(col, r, false)) return true;
     const st = myStudioId(), ar = myArtistId();
     if (['artists', 'works', 'posts', 'closures'].includes(col) && st && r.studioId === st) return true;
     if (col === 'works' && ar && r.artistId === ar) return true;
@@ -176,7 +189,7 @@
     busy.forEach((b) => { if (!have.has(b.id)) bs.push(busyRow(b)); });
   };
 
-  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id });
+  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined });
   const loadProfile = async () => {
     let { data: P, error } = await sb.from('profiles').select('*').eq('id', me).maybeSingle();
     if (error) throw error;
@@ -221,7 +234,7 @@
     if (P) {
       const u = userOf(P);
       // ruolo assegnato ma studio/artista non più presente: torna tatuatore in attesa
-      if (u.role === 'studio' && !D().studios.some((s) => s.id === u.studioId)) { u.role = 'client'; u.pro = true; }
+      if (u.role === 'studio' && !D().studios.some((s) => s.id === u.studioId)) { u.role = 'client'; u.pro = P.role !== 'staff'; delete u.staff; }
       if (u.role === 'guest' && !D().artists.some((a) => a.id === u.artistId)) { u.role = 'client'; u.pro = true; }
       if (u.role === 'piercer' && !D().artists.some((a) => a.id === u.artistId && a.status === 'approved')) { u.role = 'client'; u.pierc = true; }
       D().users[me] = u;
@@ -549,6 +562,23 @@
     if (error) { console.warn('InkMap: numeri del QR', error.message); return null; }
     const r = (data || [])[0] || {}; return { scans30: r.scans30 || 0, scans: r.scans || 0, signups: r.signups || 0, signups90: r.signups90 || 0 };
   };
+  /* ---------- staff dello studio (supabase/staff.sql) ---------- */
+  const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(errText(error).replace(/^Qualcosa è andato storto: /, '')); return data; };
+  C.staffInvite = (kind) => rpcOrThrow('staff_invite', { p_kind: kind });
+  C.staffJoin = (code) => rpcOrThrow('staff_join', { p_code: code });
+  C.staffSet = (uid, kind, perms) => rpcOrThrow('staff_set', { p_uid: uid, p_kind: kind, p_perms: perms });
+  C.staffRemove = (uid) => rpcOrThrow('staff_remove', { p_uid: uid });
+  C.staffList = async () => (await rpcOrThrow('staff_list', {}) || []).map((r) => ({ id: r.id, name: r.name, seed: r.seed, staff: { kind: r.kind, perms: r.perms || {}, since: Date.parse(r.since) || Date.now() } }));
+  C.staffInvites = async (sid) => {
+    const { data, error } = await sb.from('staff_invites').select('code,kind,until,perms').eq('studio_id', sid).order('t', { ascending: false });
+    if (error) throw error; return data || [];
+  };
+  C.staffInviteDel = async (code) => { const { error } = await sb.from('staff_invites').delete().eq('code', code); if (error) throw error; };
+  C.staffLog = async (sid) => {
+    const { data, error } = await sb.from('staff_log').select('name,what,t').eq('studio_id', sid).order('t', { ascending: false }).limit(15);
+    if (error) throw error; return (data || []).map((l) => ({ who: l.name || 'Staff', what: l.what, t: Date.parse(l.t) }));
+  };
+  C.staffLogAdd = async (sid, what) => { const { error } = await sb.from('staff_log').insert({ studio_id: sid, what: String(what).slice(0, 120) }); if (error) console.warn('InkMap: registro dello staff', error.message); };
   C.qrBoard = async () => {
     const { data, error } = await sb.rpc('qr_board');
     if (error) throw error;
@@ -725,7 +755,7 @@
   };
   const crewName = (uid) => { const p = (C.crew || []).find((x) => x.id === uid); return p ? p.name : null; };
   C.ownerName = (s) => (s.ownerId ? crewName(s.ownerId) || 'account' : null);
-  const ROLE_PILL = { client: ['Cliente', 'grey'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], guest: ['Guest', 'blue'], piercer: ['Piercer', 'orange'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
+  const ROLE_PILL = { client: ['Cliente', 'grey'], tattoo: ['Tatuatore', 'orange'], studio: ['Titolare', 'green'], staff: ['Staff studio', 'green'], guest: ['Guest', 'blue'], piercer: ['Piercer', 'orange'], shop: ['Negozio', 'white'], organizer: ['Convention', 'white'], mod: ['Moderatore', 'blue'], admin: ['Capitano', 'red'] };
 
   C.crewTab = () => {
     if (!C.crew) { C.loadCrew().then(() => IM.refresh()).catch((e) => IM.toast(errText(e), 'info')); return h.empty('Carico la ciurma…', 'users'); }
@@ -741,7 +771,7 @@
       const [l, k] = ROLE_PILL[p.role] || ['?', 'grey'];
       const s = p.studio_id ? IM.studio(p.studio_id) : null, a = p.artist_id ? IM.artist(p.artist_id) : null;
       const sh = p.role === 'shop' ? (D().shops || []).find((x) => x.ownerId === p.id) : null;
-      const sub = p.role === 'studio' ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : p.role === 'piercer' ? (a && IM.studio(a.studioId) ? 'Piercer da ' + IM.esc(IM.studio(a.studioId).name) : 'Non ancora collegato a uno studio') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
+      const sub = (p.role === 'studio' || p.role === 'staff') ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : p.role === 'piercer' ? (a && IM.studio(a.studioId) ? 'Piercer da ' + IM.esc(IM.studio(a.studioId).name) : 'Non ancora collegato a uno studio') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
       return `<button class="card row-card crew-row ${p.role}" data-a="crewEdit" data-id="${p.id}"><span class="post-av">${h.av(p.seed)}</span><span><b>${IM.esc(p.name)}${p.id === me ? ' (tu)' : ''}</b><small>${sub} · dal ${IM.fmtDay(String(p.created_at).slice(0, 10))}</small></span>${h.pill(l, k)}</button>`;
     }).join('') : h.empty('Nessun account trovato.', 'users')) + '</div>';
     return html;
@@ -758,7 +788,7 @@
     const locked = self || p.role === 'admin' || (!owner && p.role === 'mod');
     const lockMsg = self ? (owner ? 'Questo sei tu: sei il proprietario dell\'app e il tuo ruolo non si cambia da qui.' : 'Questo sei tu: il tuo ruolo lo cambia solo il proprietario.')
       : p.role === 'admin' ? 'È il proprietario dell\'app: il suo ruolo non si cambia da qui.' : 'È un moderatore: solo il proprietario può cambiargli ruolo.';
-    const roles = Object.entries(ROLE_NAME).filter(([k]) => k !== 'admin' && (owner || k !== 'mod'));
+    const roles = Object.entries(ROLE_NAME).filter(([k]) => k !== 'admin' && (owner || k !== 'mod') && (k !== 'staff' || p.role === 'staff'));
     IM.modal(`<div class="acct">${h.av(p.seed, 'xl')}<div><h3>${IM.esc(p.name)}</h3><p class="muted">${IM.esc(p.email || '')}</p></div></div>
       ${locked ? '<div class="note blue">' + IM.ico('info') + ' <span>' + lockMsg + '</span></div>' : `
       <form data-form="crewSave" class="form"><input type="hidden" name="id" value="${p.id}">

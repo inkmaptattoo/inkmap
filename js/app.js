@@ -65,6 +65,11 @@
     if (!S.data.rtLinked) IM.dataDefs.linkGuestConvs(S.data);
     // negozi di materiale, organizzatore e dobloni donati (aggiunti dopo)
     if (!S.data.shops) IM.dataDefs.seedShops(S.data);
+    // catalogo dei negozi di prova (demo)
+    if (IM.cat) IM.cat.seed(S.data);
+    // Isola del Tesoro di prova (demo)
+    if (IM.isola) IM.isola.seed(S.data);
+    if (IM.staff) IM.staff.seed(S.data);
     if (!S.data.gifts) S.data.gifts = [];
     // walk-in day di prova (aggiunti dopo; seguono la data di oggi)
     if (IM.wk) IM.wk.migrate(S.data);
@@ -141,11 +146,12 @@
   // chi firma le azioni della Plancia nel registro
   IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
-  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin' };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin', staff: 'Staff dello studio' };
   IM.setRole = (role, opts = {}) => {
     if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
     const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', piercer: 'u-pierc', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin' };
     if (role === 'visitor') S.session = { role: 'visitor', userId: null };
+    else if (role === 'staff') S.session = { role: S.data.users['u-staff'] && S.data.users['u-staff'].staff ? 'studio' : 'client', userId: 'u-staff' };
     else if (opts.userId) S.session = { role, userId: opts.userId };
     else S.session = { role, userId: map[role] };
     S.ui.mtab = null;
@@ -224,7 +230,7 @@
     const treasure = S.game.treasureDay === t ? null : { lat: ts[0], lon: ts[1] };
     return { bottles, treasure, chest: S.game.chestDay !== t };
   };
-  IM.refreshExtras = () => { const d = IM.daily(); IM.map.setExtras(d.bottles, d.treasure); IM.$('#chest-fab').classList.toggle('show', d.chest); };
+  IM.refreshExtras = () => { const d = IM.daily(); IM.map.setExtras(d.bottles, d.treasure); IM.map.setIsle && IM.map.setIsle(!!(IM.isola && IM.isola.canSee())); IM.$('#chest-fab').classList.toggle('show', d.chest); };
 
   /* ---------- filtri ---------- */
   IM.filtered = () => {
@@ -453,6 +459,7 @@
   /* ---------- barra superiore, filtri, navigazione ---------- */
   IM.renderCoins = () => { const c = IM.$('#coin-counter b'); if (c) c.textContent = S.game.coins; IM.$$('.coin-big span').forEach((s) => { s.textContent = S.game.coins; }); };
   IM.renderChrome = () => {
+    if (IM.map && IM.map.setIsle) IM.map.setIsle(!!(IM.isola && IM.isola.canSee()));
     const role = IM.role(); const me = IM.me();
     const seed = me ? me.seed : 5;
     const online = IM.cloud && IM.cloud.on;
@@ -494,6 +501,8 @@
     IM.$('#chips').innerHTML = `<div class="chips-row">
       ${IM.wk ? IM.wk.chip() : ''}
       ${IM.pl ? IM.pl.chip() : ''}
+      ${IM.cat ? IM.cat.chip() : ''}
+      ${IM.isola ? IM.isola.chip() : ''}
       ${IM.ct ? IM.ct.chip() : ''}
       <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
       <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
@@ -660,6 +669,7 @@
       region: (id, ev) => IM.openRegion(id, ev),
       bottle: (id, ev) => IM.openBottle(id, ev),
       treasure: (id, ev) => IM.findTreasure(ev),
+      isle: () => { if (IM.A.isola) IM.A.isola(); },
       ship: (id, ev) => { IM.sfx('arr'); IM.toast(IM.pick(Math.random, ['Arrr! Dove si salpa, capitano?', 'Yo-ho-ho! Tocca un puntino arancione e ti ci porto.', 'La ciurma è pronta. Scegli uno studio!']), 'ship'); },
       creature: (id, ev) => { IM.sfx('splash'); IM.toast({ kraken: 'Il Kraken saluta con 8 braccia (e 0 tatuaggi… per ora).', serpent: 'Il serpente di mare cerca un tatuatore #japanese.', whale: 'Lo sapevi? Nel Mar Ligure c\'è il Santuario Pelagos, rifugio di balene e delfini.' }[id], 'sparkle'); },
       tourstop: (i) => IM.V.tour && IM.V.tour.goStop && IM.V.tour.goStop(+i),
@@ -686,6 +696,8 @@
     IM.conv.init();
     IM.rotta.init();
     IM.wk.init();
+    if (IM.cat) IM.cat.init();
+    if (IM.staff) IM.staff.init();
     if (IM.ct) IM.ct.init();
     IM.setSheet(IM.isMobile() ? 'peek' : 'half');
     IM.root('explore');

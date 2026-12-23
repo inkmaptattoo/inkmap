@@ -498,6 +498,7 @@
       ['visitor', 'flag', 'Visitatore', 'Esplora mappa, studi e tour senza account.'],
       ['client', 'user', 'Cliente · Giulia', 'Chat con gli studi, richieste, Bottino, ticket.'],
       ['studio', 'door', 'Studio · Inchiostro Corsaro', 'Marco gestisce lo studio: chat on/off, foto, artisti, richieste.'],
+      ['staff', 'users', 'Staff · Sara Conti', 'Shop manager di Inchiostro Corsaro: agenda, chat e offerte, ma non la scheda dello studio.'],
       ['guest', 'ship', 'Guest artist · Luna Ferri', 'Gestisce le tappe del suo tour.'],
       ['piercer', 'gem', 'Piercer · Nadia Ferro', 'Lavora da Inchiostro Corsaro: agenda, foto dei piercing e profilo.'],
       ['shop', 'box', 'Negozio · Ago & Ancora', 'Vende materiale: lo vedono solo tatuatori e studi.'],
@@ -505,13 +506,13 @@
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
     ];
     IM.modal(`<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
-      <div class="roles">${R.map(([r, ico, n, d]) => `<button class="role-card ${IM.role() === r ? 'on' : ''}" data-a="setRole" data-r="${r}"><span class="role-ico">${IM.ico(ico)}</span><span><b>${n}</b><small>${d}</small></span>${IM.role() === r ? IM.ico('check') : ''}</button>`).join('')}</div>`, { cls: 'narrow' });
+      <div class="roles">${R.map(([r, ico, n, d]) => `<button class="role-card ${(r === 'staff' ? IM.userId() === 'u-staff' : IM.role() === r && !(r === 'studio' && IM.userId() === 'u-staff')) ? 'on' : ''}" data-a="setRole" data-r="${r}"><span class="role-ico">${IM.ico(ico)}</span><span><b>${n}</b><small>${d}</small></span>${IM.role() === r ? IM.ico('check') : ''}</button>`).join('')}</div>`, { cls: 'narrow' });
   };
   IM.A.setRole = (el) => {
     const r = el.dataset.r;
     IM.closeModal(); IM.setRole(r); IM.sfx('pop');
     IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[r]}</b>`, 'flag');
-    if (r === 'studio' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
+    if (r === 'studio' || r === 'staff' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
   };
 
   /* ---------- schermata iniziale ---------- */
