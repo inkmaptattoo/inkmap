@@ -20,7 +20,7 @@
   const C = IM.cloud = { on: !!(CFG.url && CFG.key), user: null, profile: null, crew: null };
   if (!C.on) return;
 
-  let sb = null, me = null, gameJson = '', loadedAt = Date.now();
+  let sb = null, me = null, gameJson = '', loadedAt = Date.now(), leaving = false; // leaving: account appena eliminato, niente più salvataggi
   const snap = {}; // col → Map(id → JSON dell'ultima versione sincronizzata)
   const snapOf = (col) => snap[col] || (snap[col] = new Map());
 
@@ -364,7 +364,7 @@
     return running;
   };
   const runSync = async () => {
-    if (!sb) return;
+    if (!sb || leaving) return;
     if (!me) { writeLocal('inkmap.cloud.game', S.game); writeLocal('inkmap.loc', S.loc); return; }
     try {
       writeLocal('inkmap.loc', S.loc);
@@ -809,8 +809,58 @@
     IM.modal(`<div class="acct">${IM.h.av(u.seed, 'xl')}<div><h3>${IM.esc(u.name)}</h3><p class="muted">${IM.esc(P.email || '')}</p><p>${extra}</p></div></div>
       <div class="roles"><button class="role-card" data-a="acctMe"><span class="role-ico">${IM.ico(area[2])}</span><span><b>${area[0]}</b><small>${area[1]}</small></span>${IM.ico('chevron')}</button>
       <button class="role-card" data-a="pwChange"><span class="role-ico">${IM.ico('shield')}</span><span><b>Cambia password</b><small>Scegline una nuova per questo account</small></span></button>
-      <button class="role-card" data-a="logout"><span class="role-ico">${IM.ico('logout')}</span><span><b>Esci</b><small>Puoi rientrare quando vuoi con email e password</small></span></button></div>`, { cls: 'narrow' });
+      <button class="role-card" data-a="logout"><span class="role-ico">${IM.ico('logout')}</span><span><b>Esci</b><small>Puoi rientrare quando vuoi con email e password</small></span></button></div>
+      ${IM.canDeleteAccount() ? `<p class="center acct-del-row"><button class="link small danger" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button></p>` : ''}`, { cls: 'narrow' });
   };
+
+  /* ---------- Elimina il mio account ----------
+     1. il database controlla che si possa (il Capitano no) senza cancellare niente;
+     2. cancello le foto della mia cartella (Supabase non lascia farlo dal database);
+     3. il database cancella contenuti, profilo e accesso (supabase/elimina-account.sql);
+     4. esco da questo telefono: da qui in poi niente più salvataggi. */
+  const delErr = (e) => {
+    const m = (e && e.message) || '';
+    if (/delete_my_account|could not find the function|does not exist|PGRST202/i.test(m + ' ' + (e && e.code))) return 'Questa funzione non è ancora attiva: riprova più tardi o scrivi al Capitano con un ticket.';
+    if (e && e.code === 'P0001' && m) return m; // messaggio scritto da noi nel database
+    return errText(e);
+  };
+  const removeMyMedia = async () => {
+    const bucket = sb.storage.from('media');
+    for (let round = 0; round < 100; round++) {
+      const { data, error } = await bucket.list(me, { limit: 100, offset: 0 });
+      if (error) throw error;
+      const files = (data || []).filter((x) => x && x.name && x.id).map((x) => `${me}/${x.name}`);
+      if (!files.length) return;
+      const rm = await bucket.remove(files);
+      if (rm.error) throw rm.error;
+      if (!rm.data || !rm.data.length) return; // niente è stato tolto: non giro a vuoto
+    }
+  };
+  IM.F.acctDelGo = async (f, ev, form) => {
+    authErr('');
+    if (!IM.acctDelOk(f.word.value)) return authErr('Scrivi ELIMINA per confermare.');
+    if (!me) return authErr('Devi essere dentro il tuo account.');
+    authBusy(form, true, 'Controllo…');
+    const chk = await sb.rpc('delete_my_account', { p_check: true });
+    if (chk.error) { authBusy(form, false); return authErr(delErr(chk.error)); }
+    leaving = true;
+    IM.modal(`<div class="modal-hero emoji bounce">⚓</div><h3 class="center">Elimino il tuo account…</h3><p class="center muted">Cancello foto, contenuti e accesso. Non chiudere l'app per qualche secondo.</p>`, { cls: 'narrow', noClose: true });
+    try { await removeMyMedia(); } catch (e) { console.warn('InkyRoad: foto non cancellate', e); }
+    const { error } = await sb.rpc('delete_my_account', { p_check: false });
+    if (error) {
+      leaving = false;
+      console.warn('InkyRoad: account non eliminato', error);
+      IM.sfx('error');
+      IM.modal(`<div class="modal-hero emoji">🌊</div><h3 class="center">Non sono riuscito a eliminare l'account</h3><p class="center">${IM.esc(delErr(error))}</p><p class="center muted">Riprova tra qualche minuto. Se non funziona, scrivi al Capitano con un ticket.</p><button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
+      return;
+    }
+    me = null; C.user = null; C.profile = null;
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) { /* l'accesso non esiste più comunque */ }
+    try { localStorage.removeItem('inkmap.cloud.game'); } catch (e) { /* niente */ }
+    IM.sfx('pop');
+    IM.modal(`<div class="modal-hero emoji bounce">🏝️</div><h3 class="pirate center">Account eliminato</h3><p class="center">Abbiamo cancellato il tuo account e tutti i tuoi dati. Grazie di aver navigato con InkyRoad: se vuoi tornare, la mappa è sempre qui.</p><button class="btn primary big block" data-a="acctDelDone">${IM.ico('map')} Torna alla mappa</button>`, { cls: 'narrow', noClose: true, onClose: () => location.reload() });
+  };
+  IM.A.acctDelDone = () => location.reload();
   IM.A.acctMe = () => { IM.closeModal(); IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); };
   IM.A.demoClient = () => IM.openAuth();
   IM.resetDemo = () => {};

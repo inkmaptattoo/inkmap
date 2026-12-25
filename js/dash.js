@@ -182,12 +182,61 @@
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block" data-a="role">${IM.ico('flag')} Cambia ruolo demo</button>`}
       ${IM.role() !== 'visitor' ? `<button class="btn block" data-a="logout">${IM.ico('logout')} Esci</button>` : ''}
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block ghost danger" data-a="resetAsk">${IM.ico('replay')} Ricomincia la demo da zero</button>`}
+      ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
   IM.A.logout = () => { IM.setRole('visitor'); IM.toast('Sei uscito. A presto!', 'logout'); };
   IM.A.resetAsk = () => IM.modal(`<h3>Ricominciare da zero?</h3><p class="muted">Cancella da questo browser studi approvati, chat, ticket, dobloni e timbri della demo. Non si può annullare.</p><div class="row-btns"><button class="btn" data-a="closeModal">Annulla</button><button class="btn primary danger" data-a="resetGo">${IM.ico('trash')} Sì, ricomincia</button></div>`, { cls: 'narrow' });
   IM.A.resetGo = () => IM.resetDemo();
+
+  /* ---------- Elimina il mio account ----------
+     Online lo fa davvero cloud.js (foto, contenuti e accesso); nella demo si vede soltanto.
+     Il Capitano non lo vede: è l'unico proprietario dell'app. */
+  IM.canDeleteAccount = () => {
+    if (IM.role() === 'visitor') return false;
+    if (IM.cloud && IM.cloud.on) return !!(IM.cloud.uid && IM.cloud.uid()) && !IM.cloud.isOwner();
+    return IM.role() !== 'admin';
+  };
+  // cosa sparisce, detto con i nomi veri di studio, negozio, convention…
+  IM.acctDelList = () => {
+    const online = !!(IM.cloud && IM.cloud.on), P = (online && IM.cloud.profile) || {}, uid = IM.userId(), r = IM.role(), esc = IM.esc;
+    const items = ['il profilo, l\'email e la password'];
+    const st = IM.myStudio();
+    if (st && online && P.role === 'staff') items.push(`il tuo posto nello staff di <b>«${esc(st.name)}»</b> (lo studio resta)`);
+    else if (st && (!online || st.ownerId === uid)) items.push(`lo studio <b>«${esc(st.name)}»</b>: sparisce dalla mappa con artisti, foto dei lavori, post, agenda e chat`);
+    const ar = IM.myArtist() || (IM.myPiercer ? IM.myPiercer() : null);
+    if (ar) items.push(`il tuo profilo d'artista <b>«${esc(ar.name)}»</b> con ${r === 'guest' ? 'tour, ' : ''}foto e agenda`);
+    const sh = IM.pro && IM.pro.mine ? IM.pro.mine() : null;
+    if (sh) items.push(`il negozio <b>«${esc(sh.name)}»</b> e il suo catalogo`);
+    const cv = (S.data.conventions || []).filter((c) => c.ownerId && c.ownerId === uid);
+    if (cv.length) items.push(cv.length === 1 ? `la convention <b>«${esc(cv[0].name)}»</b>` : `le tue ${cv.length} convention`);
+    const sc = r === 'school' && IM.school && IM.school.mine ? IM.school.mine() : null;
+    if (sc) items.push(`la scheda della scuola <b>«${esc(sc.name)}»</b>`);
+    items.push('le tue chat, richieste e prenotazioni: chi aveva un appuntamento futuro con te riceve un avviso');
+    items.push('le foto che hai caricato, i dobloni, i timbri e i preferiti');
+    if (online && P.role === 'mod') items.push('i tuoi poteri da moderatore');
+    return items;
+  };
+  IM.A.acctDelAsk = () => {
+    if (!IM.canDeleteAccount()) return;
+    IM.sfx('pop');
+    IM.modal(`<div class="modal-hero emoji">🏴‍☠️</div><h3 class="center">Eliminare il tuo account?</h3>
+      <p>Con l'account sparisce per sempre tutto quello che è tuo su InkyRoad:</p>
+      <ul class="del-list">${IM.acctDelList().map((t) => `<li>${t}</li>`).join('')}</ul>
+      <div class="note red">${IM.ico('info')} <span><b>Non si può annullare.</b> Se un giorno vuoi tornare, crei un account nuovo da zero.</span></div>
+      <form data-form="acctDelGo" class="form"><label class="fld"><span>Per confermare scrivi <b>ELIMINA</b></span><input name="word" data-in="acctDelWord" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ELIMINA"></label>
+      <p class="form-err" id="auth-err" role="alert"></p>
+      <div class="row-btns"><button class="btn" type="button" data-a="closeModal">Annulla</button><button class="btn primary danger" type="submit" disabled>${IM.ico('trash')} Elimina per sempre</button></div></form>`, { cls: 'narrow' });
+  };
+  IM.acctDelOk = (v) => String(v || '').trim().toUpperCase() === 'ELIMINA';
+  IM.IN.acctDelWord = (el) => { const b = el.form && el.form.querySelector('button[type=submit]'); if (b) b.disabled = !IM.acctDelOk(el.value); };
+  // demo: gli account sono finti, quindi spiego e basta (cloud.js lo sostituisce con quello vero)
+  IM.F.acctDelGo = (f) => {
+    if (!IM.acctDelOk(f.word.value)) return;
+    IM.setRole('visitor');
+    IM.modal(`<div class="modal-hero emoji bounce">🧪</div><h3 class="center">Questa è la demo</h3><p class="center">Qui gli account sono finti, quindi non ho cancellato niente. Nella versione online, a questo punto l'account e tutti i suoi dati verrebbero eliminati per sempre.</p><button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
+  };
 
   function visitorMe() {
     const html = `<div class="intro-card">${IM.ico('user', 'big')}<div><b>Navighi senza account</b><span>Puoi esplorare tutto. Per chattare, mandare richieste, salvare preferiti e aprire ticket serve un account gratuito.</span></div></div>
