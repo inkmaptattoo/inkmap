@@ -284,6 +284,12 @@ p { line-height: 1.45; margin: 6px 0; }
 .btn .ico { width: 20px; height: 20px; }
 .link { background: none; border: 0; padding: 0; color: var(--orange-d); font-weight: 600; text-decoration: underline dotted 2px; text-underline-offset: 3px; display: inline-flex; align-items: center; gap: 4px; }
 .link.small { font-size: 13px; margin: 6px 0; }
+.link.danger { color: var(--red); }
+.settings .acct-del { align-self: center; margin-top: 14px; }
+.acct-del-row { margin: 14px 0 0; }
+.del-list { margin: 6px 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.45; }
+.del-list li { margin: 4px 0; }
+.del-list li::marker { color: var(--red); }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; flex: none; background: var(--card); border: 3px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); transition: transform .08s; }
 @media (hover: hover) { .icon-btn:hover { transform: translateY(-1px) rotate(-3deg); } }
 .icon-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
