@@ -447,7 +447,7 @@
     }
     if (tab === 'stud') {
       html += `<p class="small muted">Queste persone hanno scritto nel profilo che frequentano la vostra scuola. Confermate solo chi è davvero vostro allievo: il Capitano lo vede quando decide la verifica.</p>`;
-      html += st.length ? st.map((u) => `<div class="card pad sc-card"><div class="al-h">${h().av(u.seed)}<div><b>${esc(u.name)}</b><small class="muted">${esc([u.learn.city, u.learn.year ? 'corso ' + u.learn.year : ''].filter(Boolean).join(' · '))}</small></div>${u.learn.schoolOk ? h().pill('✔︎ Confermato', 'green') : ''}</div>
+      html += st.length ? st.map((u) => `<div class="card pad sc-card"><div class="al-h">${h().av(u)}<div><b>${esc(u.name)}</b><small class="muted">${esc([u.learn.city, u.learn.year ? 'corso ' + u.learn.year : ''].filter(Boolean).join(' · '))}</small></div>${u.learn.schoolOk ? h().pill('✔︎ Confermato', 'green') : ''}</div>
         <div class="row-btns">${u.learn.schoolOk ? `<button class="btn ghost" data-a="scStud" data-id="${u.id}" data-v="0">Non è più nostro allievo</button>` : `<button class="btn primary" data-a="scStud" data-id="${u.id}" data-v="1">${IM.ico('check')} Confermo, è nostro allievo</button><button class="btn ghost" data-a="scStud" data-id="${u.id}" data-v="x">Non lo conosciamo</button>`}</div></div>`).join('') : h().empty('Nessun allievo ha ancora scelto la vostra scuola.', 'users');
     }
     return { title: 'Scuola', icon: 'scroll', html, wide: true };

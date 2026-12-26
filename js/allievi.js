@@ -178,7 +178,7 @@
   };
   function card(u, pending) {
     const l = u.learn, [e, n] = LV[l.level];
-    return `<div class="card pad al-card"><div class="al-h">${h().av(u.seed)}<div><b>${esc(u.name)}</b><small class="muted">${e} ${n} · ${details(l)}</small>${l.level === 'student' && l.schoolId ? (l.schoolOk ? '<small class="al-ok">✔︎ Confermato dalla scuola</small>' : '<small class="muted">La scuola non ha ancora confermato</small>') : l.level === 'student' && l.schoolNo ? '<small class="al-no">✖︎ La scuola dice di non conoscerlo</small>' : ''}<small class="muted">${IM.timeAgo(l.t)}</small></div></div>
+    return `<div class="card pad al-card"><div class="al-h">${h().av(u)}<div><b>${esc(u.name)}</b><small class="muted">${e} ${n} · ${details(l)}</small>${l.level === 'student' && l.schoolId ? (l.schoolOk ? '<small class="al-ok">✔︎ Confermato dalla scuola</small>' : '<small class="muted">La scuola non ha ancora confermato</small>') : l.level === 'student' && l.schoolNo ? '<small class="al-no">✖︎ La scuola dice di non conoscerlo</small>' : ''}<small class="muted">${IM.timeAgo(l.t)}</small></div></div>
       ${pending && l.photo ? `<img class="al-photo" src="${l.photo}" alt="Foto dell'attestato di ${esc(u.name)}">` : ''}
       <div class="row-btns">${pending ? `<button class="btn primary" data-a="alOk" data-id="${u.id}">${IM.ico('check')} Verifica</button><button class="btn" data-a="alNo" data-id="${u.id}">${IM.ico('x')} Rifiuta</button>` : `<button class="btn ghost" data-a="alNo" data-id="${u.id}">Togli la verifica</button>`}</div></div>`;
   }

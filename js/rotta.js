@@ -71,7 +71,7 @@
     let km = 0;
     for (let i = 1; i < up.length; i++) km += IM.haversine(up[i - 1].lat, up[i - 1].lon, up[i].lat, up[i].lon);
     let html = `<div class="rt-card" role="region" aria-label="Diario di rotta">
-      <div class="rt-head">${H.av(a.seed)}<span class="rt-ht"><b>Diario di rotta</b><small>Dove sarai, ${IM.esc(a.name.split(' ')[0])}: studi e convention</small></span><button class="icon-btn sm" data-a="rtMin" aria-label="Riduci il diario di rotta">${IM.ico('x')}</button></div>
+      <div class="rt-head">${H.av(a)}<span class="rt-ht"><b>Diario di rotta</b><small>Dove sarai, ${IM.esc(a.name.split(' ')[0])}: studi e convention</small></span><button class="icon-btn sm" data-a="rtMin" aria-label="Riduci il diario di rotta">${IM.ico('x')}</button></div>
       <div class="rt-body">`;
 
     // oggi

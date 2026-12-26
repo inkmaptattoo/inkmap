@@ -224,10 +224,10 @@
     busy.forEach((b) => { if (!have.has(b.id)) bs.push(busyRow(b)); });
   };
 
-  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo' && !P.artist_id, pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined, learn: P.learn || undefined, schoolId: P.school_id || undefined });
+  const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, pic: P.pic || undefined, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo' && !P.artist_id, pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined, learn: P.learn || undefined, schoolId: P.school_id || undefined });
   // l'email non si legge dalla tabella dei profili: la propria è nell'accesso, quelle degli altri le vede solo
   // il proprietario, con la funzione crew_emails
-  const PCOLS = 'id,name,role,studio_id,artist_id,seed,game,created_at,staff_kind,staff_perms,staff_since,learn,school_id';
+  const PCOLS = 'id,name,role,studio_id,artist_id,seed,game,created_at,staff_kind,staff_perms,staff_since,learn,school_id,pic,pic_new';
   const loadProfile = async () => {
     let { data: P, error } = await sb.from('profiles').select(PCOLS).eq('id', me).maybeSingle();
     if (error) throw error;
@@ -300,6 +300,7 @@
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
     uiReady = true;
+    IM.volto.start();
     if (recovering || urlAuth.error) { const sp3 = IM.$('#splash'); if (sp3) sp3.remove(); }
     if (recovering) setTimeout(() => newPwModal(true), 500);
     else if (urlAuth.error) setTimeout(linkBad, 500);
@@ -335,6 +336,28 @@
       if (up.error) { console.warn('InkyRoad: foto non caricata', up.error.message); return null; }
       return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
     } catch (e) { console.warn('InkyRoad: foto non caricata', e); return null; }
+  };
+  /* foto personale: il file va nella mia cartella, poi il database la mette su profilo, artista e chat */
+  C.picUrl = (path) => sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+  C.setPic = async (src) => {
+    const old = C.profile && C.profile.pic; let path = null;
+    if (src) {
+      const blob = toBlob(src); path = `${me}/volto-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.jpg`;
+      const up = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
+      if (up.error) throw new Error('La foto non si è caricata: riprova tra un attimo.');
+    }
+    try { await rpcOrThrow('set_pic', { p_path: path }); } catch (e) { if (path) C.dropFile(C.picUrl(path)); throw e; }
+    if (old) C.dropFile(C.picUrl(old));
+    C.profile.pic = path; IM.volto.spread(path);
+    D().artists.forEach((a) => { if (a.userId === me) settle('artists', a.id); });
+    D().threads.forEach((t) => { if (t.clientId === me) settle('threads', t.id); });
+    const p = (C.crew || []).find((x) => x.id === me); if (p) { p.pic = path; p.pic_new = false; }
+  };
+  C.picReview = async (uid, pic, ok) => {
+    await rpcOrThrow('pic_review', { p_uid: uid, p_path: pic, p_ok: ok });
+    if (!ok) C.dropFile(C.picUrl(pic));
+    const p = (C.crew || []).find((x) => x.id === uid); if (p) { p.pic_new = false; if (!ok) p.pic = null; }
+    if (!ok) { D().artists.forEach((a) => { if (a.userId === uid) { delete a.pic; settle('artists', a.id); } }); D().threads.forEach((t) => { if (t.clientId === uid) { delete t.clientPic; settle('threads', t.id); } }); }
   };
   const isData = (v) => typeof v === 'string' && v.startsWith('data:image/');
   const uploadDeep = async (r, col) => {
@@ -864,7 +887,8 @@
     const P = C.profile, u = IM.me();
     const extra = u.role === 'studio' && IM.myStudio() ? `Titolare di <b>${IM.esc(IM.myStudio().name)}</b>` : u.role === 'guest' && IM.myArtist() ? `Tatuatore guest <b>${IM.esc(IM.myArtist().name)}</b>` : u.role === 'piercer' && IM.myPiercer() && IM.studio(IM.myPiercer().studioId) ? `Piercer da <b>${IM.esc(IM.studio(IM.myPiercer().studioId).name)}</b>` : u.role === 'resident' && IM.myArtist() && IM.studio(IM.myArtist().studioId) ? `Tatuatore da <b>${IM.esc(IM.studio(IM.myArtist().studioId).name)}</b>` : u.role === 'shop' && IM.pro.mine() ? `Negozio <b>${IM.esc(IM.pro.mine().name)}</b>` : ROLE_NAME[P.role];
     const area = { admin: [C.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano', 'Approva studi, negozi e convention, gestisci tutto', 'crown'], studio: ['La mia Bottega', 'Agenda, chat, richieste e impostazioni', 'door'], guest: ['La mia plancia', 'Foto, profilo, tour e agenda', 'camera'], resident: ['La mia plancia', 'Foto, profilo e agenda', 'camera'], piercer: ['La mia postazione', 'Agenda, foto dei piercing e profilo', 'gem'], shop: ['Il mio negozio', 'La scheda che vedono i tatuatori', 'box'], organizer: ['Le mie convention', 'Crea e modifica le tue fiere', 'tent'] }[u.role] || ['Il mio profilo', 'Agenda, chat, richieste e impostazioni', 'user'];
-    IM.modal(`<div class="acct">${IM.h.av(u.seed, 'xl')}<div><h3>${IM.esc(u.name)}</h3><p class="muted">${IM.esc(P.email || '')}</p><p>${extra}</p></div></div>
+    IM.modal(`<div class="acct">${IM.volto.face()}<div><h3>${IM.esc(u.name)}</h3><p class="muted">${IM.esc(P.email || '')}</p><p>${extra}</p></div></div>
+      ${IM.volto.btns()}
       <div class="roles"><button class="role-card" data-a="acctMe"><span class="role-ico">${IM.ico(area[2])}</span><span><b>${area[0]}</b><small>${area[1]}</small></span>${IM.ico('chevron')}</button>
       <button class="role-card" data-a="pwChange"><span class="role-ico">${IM.ico('shield')}</span><span><b>Cambia password</b><small>Scegline una nuova per questo account</small></span></button>
       <button class="role-card" data-a="logout"><span class="role-ico">${IM.ico('logout')}</span><span><b>Esci</b><small>Puoi rientrare quando vuoi con email e password</small></span></button></div>
@@ -925,14 +949,14 @@
 
   /* ---------- Plancia: la ciurma (account) e i titolari degli studi ---------- */
   C.loadCrew = async () => {
-    const { data, error } = await sb.from('profiles').select('id,name,role,studio_id,artist_id,seed,created_at').order('created_at', { ascending: false });
+    const { data, error } = await sb.from('profiles').select('id,name,role,studio_id,artist_id,seed,created_at,pic,pic_new').order('created_at', { ascending: false });
     if (error) throw error;
     if (C.isOwner()) {
       const em = await sb.rpc('crew_emails');
       if (em.error) console.warn('InkyRoad: email della ciurma', em.error.message);
       const by = new Map((em.data || []).map((x) => [x.id, x.email])); data.forEach((p) => { p.email = by.get(p.id) || ''; });
     }
-    C.crew = data;
+    C.crew = data; C.crewAt = Date.now();
     return data;
   };
   const crewName = (uid) => { const p = (C.crew || []).find((x) => x.id === uid); return p ? p.name : null; };
@@ -954,7 +978,7 @@
       const s = p.studio_id ? IM.studio(p.studio_id) : null, a = p.artist_id ? IM.artist(p.artist_id) : null;
       const sh = p.role === 'shop' ? (D().shops || []).find((x) => x.ownerId === p.id) : null;
       const sub = (p.role === 'studio' || p.role === 'staff') ? (s ? `${IM.esc(s.name)} · ${IM.esc(s.city)}` : 'Studio non trovato') : p.role === 'guest' ? (a ? IM.esc(a.name) : 'Profilo guest non trovato') : p.role === 'piercer' ? (a && IM.studio(a.studioId) ? 'Piercer da ' + IM.esc(IM.studio(a.studioId).name) : 'Non ancora collegato a uno studio') : p.role === 'tattoo' ? (a && IM.studio(a.studioId) ? 'Lavora da ' + IM.esc(IM.studio(a.studioId).name) : 'Guest') : sh ? `${IM.esc(sh.name)} · ${IM.esc(sh.city)}` : IM.esc(p.email || '');
-      return `<button class="card row-card crew-row ${p.role}" data-a="crewEdit" data-id="${p.id}"><span class="post-av">${h.av(p.seed)}</span><span><b>${IM.esc(p.name)}${p.id === me ? ' (tu)' : ''}</b><small>${sub} · dal ${IM.fmtDay(String(p.created_at).slice(0, 10))}</small></span>${h.pill(l, k)}</button>`;
+      return `<button class="card row-card crew-row ${p.role}" data-a="crewEdit" data-id="${p.id}"><span class="post-av">${h.av(p)}</span><span><b>${IM.esc(p.name)}${p.id === me ? ' (tu)' : ''}</b><small>${sub} · dal ${IM.fmtDay(String(p.created_at).slice(0, 10))}</small></span>${h.pill(l, k)}</button>`;
     }).join('') : h.empty('Nessun account trovato.', 'users')) + '</div>';
     return html;
   };
@@ -971,7 +995,7 @@
     const lockMsg = self ? (owner ? 'Questo sei tu: sei il proprietario dell\'app e il tuo ruolo non si cambia da qui.' : 'Questo sei tu: il tuo ruolo lo cambia solo il proprietario.')
       : p.role === 'admin' ? 'È il proprietario dell\'app: il suo ruolo non si cambia da qui.' : 'È un moderatore: solo il proprietario può cambiargli ruolo.';
     const roles = Object.entries(ROLE_NAME).filter(([k]) => k !== 'admin' && (owner || k !== 'mod') && (k !== 'staff' || p.role === 'staff'));
-    IM.modal(`<div class="acct">${h.av(p.seed, 'xl')}<div><h3>${IM.esc(p.name)}</h3><p class="muted">${IM.esc(p.email || '')}</p></div></div>
+    IM.modal(`<div class="acct">${h.av(p, 'xl')}<div><h3>${IM.esc(p.name)}</h3><p class="muted">${IM.esc(p.email || '')}</p></div></div>
       ${locked ? '<div class="note blue">' + IM.ico('info') + ' <span>' + lockMsg + '</span></div>' : `
       <form data-form="crewSave" class="form"><input type="hidden" name="id" value="${p.id}">
         <label class="fld"><span>Ruolo</span><select name="role" data-ch="crewRole">${roles.map(([k, n]) => `<option value="${k}" ${p.role === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>

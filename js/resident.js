@@ -26,7 +26,7 @@
   RS.myJoin = () => joins().find((j) => j.uid === IM.userId()) || null;
   RS.forStudio = (sid) => joins().filter((j) => j.studioId === sid && j.status === 'pending');
   RS.pending = () => joins().filter((j) => j.status === 'pending');
-  RS.count = () => (isAdmin() ? RS.pending().length + RS.toCheck().length : IM.myStudio() && owns(IM.myStudio().id) ? RS.forStudio(IM.myStudio().id).length : 0);
+  RS.count = () => (isAdmin() ? RS.pending().length + RS.checkCount() : IM.myStudio() && owns(IM.myStudio().id) ? RS.forStudio(IM.myStudio().id).length : 0);
 
   /* ================= FOTO ================= */
   const RULES = 'Solo foto dei tuoi tatuaggi. Niente nudi o parti intime in vista, niente violenza, niente foto di altri. I moderatori le guardano tutte e cancellano quelle non adatte.';
@@ -81,10 +81,33 @@
   /* ---------- Plancia: Approvazione foto (Capitano e moderatori) ---------- */
   RS.toCheck = () => D().works.filter((w) => w.status === 'new').sort((a, b) => a.t - b.t);
   const whose = (w) => { const a = IM.artist(w.artistId), s = w.studioId ? IM.studio(w.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', to: (a && a.userId) || IM.artistUser(w.artistId) || (s && s.ownerId) || null }; };
+  RS.checkCount = () => RS.toCheck().length + IM.volto.toCheck().length;
+  // foto personali (quella al posto dell'avatar)
+  const facesHTML = () => {
+    const F = IM.volto.toCheck(); if (!F.length) return '';
+    return h().sec('Foto personali', `<small class="muted">${F.length}</small>`) + `<div class="ph-check">${F.map((p) => `<div class="card ph-card vo-card">${h().av(p, 'xl')}<b>${esc(p.name)}</b><small class="muted">${esc(IM.ROLE_LABEL[p.role] || '')}</small><div class="row-btns"><button class="btn green" data-a="rsFaceOk" data-u="${p.id}">${IM.ico('check')} Approva</button><button class="btn ghost danger" data-a="rsFaceNo" data-u="${p.id}">${IM.ico('trash')} Cancella</button></div></div>`).join('')}</div>`;
+  };
+  const faceOf = (uid) => (isAdmin() ? IM.volto.toCheck().find((p) => p.id === uid) : null);
+  const faceDone = async (p, ok) => { try { await IM.volto.review(p.id, p.pic, ok); } catch (e) { fail(e); return false; } IM.save(); IM.refresh(); IM.renderNav(); return true; };
+  IM.A.rsFaceOk = async (el) => { const p = faceOf(el.dataset.u); if (!p) return; el.disabled = true; if (await faceDone(p, true)) IM.sfx('coin'); else el.disabled = false; };
+  const whyFields = `<label class="fld"><span>Perché la cancelli? *</span><textarea name="why" rows="3" required maxlength="300" placeholder="Scrivi il motivo"></textarea></label>`;
+  IM.A.rsFaceNo = (el) => { const p = faceOf(el.dataset.u); if (!p) return; IM.sfx('pop'); IM.modal(`<h3>${IM.ico('trash')} Cancellare la foto di ${esc(p.name)}?</h3><p class="muted small">Torna il suo avatar disegnato. Legge il motivo che scrivi qui.</p><form data-form="rsFaceNo" class="form"><input type="hidden" name="u" value="${p.id}">${whyFields}<div class="row-btns"><button class="btn" type="button" data-a="closeModal">Annulla</button><button class="btn primary danger" type="submit">${IM.ico('trash')} Cancella la foto</button></div></form>`, { cls: 'narrow' }); };
+  IM.F.rsFaceNo = async (f) => {
+    const p = faceOf(f.u.value), why = f.why.value.trim().slice(0, 300); if (!p) { IM.closeModal(); return; }
+    if (why.length < 3) { IM.sfx('error'); IM.toast('Scrivi il motivo.', 'info'); return; }
+    if (!(await faceDone(p, false))) return;
+    const body = `Era la tua foto personale. Motivo: ${why}`;
+    D().tickets.unshift({ id: IM.uid('tk'), userId: p.id, userName: p.name, role: p.role, kind: 'photo', subject: 'Foto cancellata', category: 'Foto', body, shot: null, status: 'chiuso', t: now(), replies: [], unread: true });
+    IM.notify(p.id, `📸 Una tua foto è stata cancellata. ${body}`);
+    D().log.push({ id: IM.uid('l'), t: now(), by: IM.byWho(), text: `Cancellata la foto personale di ${p.name}: ${why}` });
+    IM.save(); IM.closeModal(); IM.sfx('click'); IM.toast('Foto cancellata: riceve il motivo.', 'shield'); IM.refresh(); IM.renderNav();
+  };
   RS.checkTab = () => {
     const L = RS.toCheck();
-    if (!L.length) return h().empty('Nessuna foto nuova da guardare: tutto a posto!', 'check');
-    return `<p class="muted small">Le foto nuove sono già pubblicate. Se va bene premi <b>Approva</b>; se non è adatta premi <b>Cancella</b> e scrivi il motivo: il tatuatore lo riceve. In tutti e due i casi sparisce da qui.</p>
+    if (ON() && Date.now() - (IM.cloud.crewAt || 0) > 60000) { IM.cloud.crewAt = Date.now(); IM.cloud.loadCrew().then(() => { IM.refresh(); IM.renderNav(); }).catch(() => {}); }
+    if (!RS.checkCount()) return h().empty('Nessuna foto nuova da guardare: tutto a posto!', 'check');
+    if (!L.length) return facesHTML();
+    return facesHTML() + (IM.volto.toCheck().length ? h().sec('Foto dei lavori', `<small class="muted">${L.length}</small>`) : '') + `<p class="muted small">Le foto nuove sono già pubblicate. Se va bene premi <b>Approva</b>; se non è adatta premi <b>Cancella</b> e scrivi il motivo: il tatuatore lo riceve. In tutti e due i casi sparisce da qui.</p>
       ${L.length > 1 ? `<button class="btn block" data-a="rsOkAll">${IM.ico('check')} Approva tutte (${L.length})</button>` : ''}
       <div class="ph-check">${L.map((w) => { const o = whose(w); return `<div class="card ph-card"><button class="ph-img" data-a="zoomWork" data-id="${w.id}" aria-label="Ingrandisci la foto">${IM.art.tattoo(w)}</button><button class="link small" data-a="artist" data-id="${o.a ? o.a.id : ''}">${esc(o.name)}</button><small class="muted">${o.s ? esc(o.s.name) : 'Guest'} · ${esc(w.tag)}${w.sketch ? ' · sketch' : ''} · ${IM.timeAgo(w.t)}</small>
         <div class="row-btns"><button class="btn green" data-a="rsOk" data-id="${w.id}">${IM.ico('check')} Approva</button><button class="btn ghost danger" data-a="rsNoPh" data-id="${w.id}">${IM.ico('trash')} Cancella</button></div></div>`; }).join('')}</div>`;
@@ -207,7 +230,7 @@
   /* ---------- il titolare (o la Plancia): risponde ---------- */
   const joinCard = (j, admin) => {
     const s = IM.studio(j.studioId), a = IM.artist(j.artistId) || { name: j.name, tags: [], seed: 1 }, free = admin ? [] : IM.artistsOf(j.studioId).filter((x) => tattooer(x) && !x.userId), ws = a.id ? IM.worksOfArtist(a.id).slice(0, 3) : [];
-    return `<div class="card pad rs-join"><div class="al-h">${h().av(a.seed)}<div><b>${esc(a.name)}</b><small class="muted">${admin ? 'Vuole entrare da ' + esc(s ? s.name + ', ' + s.city : 'uno studio che non c\'è più') + ' · ' : ''}${IM.timeAgo(j.t)}</small></div></div>
+    return `<div class="card pad rs-join"><div class="al-h">${h().av(a)}<div><b>${esc(a.name)}</b><small class="muted">${admin ? 'Vuole entrare da ' + esc(s ? s.name + ', ' + s.city : 'uno studio che non c\'è più') + ' · ' : ''}${IM.timeAgo(j.t)}</small></div></div>
       ${(a.tags || []).length ? `<div class="tags">${a.tags.map((t) => h().pill(esc(t), 'orange')).join('')}</div>` : ''}${a.bio ? `<p class="small">${esc(a.bio)}</p>` : ''}${ws.length ? `<div class="gallery">${ws.map(h().workTile).join('')}</div>` : ''}${IM.social.row(a)}
       ${a.id ? `<button class="btn block" data-a="artist" data-id="${a.id}">${IM.ico('eye')} Vedi il profilo</button>` : ''}
       ${free.length ? `<label class="fld"><span>È già tra i tuoi artisti?</span><select id="rs-link-${j.uid}"><option value="">No, è nuovo</option>${free.map((x) => `<option value="${x.id}">Sì, è ${esc(x.name)}</option>`).join('')}</select></label>` : ''}
@@ -215,7 +238,7 @@
       <div class="row-btns"><button class="btn primary" data-a="rsYes" data-u="${j.uid}">${IM.ico('check')} Accetta</button><button class="btn" data-a="rsNoAsk" data-u="${j.uid}">${IM.ico('x')} Rifiuta</button></div></div>`;
   };
   RS.ownerBlock = (sid) => { const L = RS.forStudio(sid); return L.length && owns(sid) ? h().sec('Vogliono entrare nel tuo studio', `<small class="muted">${L.length}</small>`) + L.map((j) => joinCard(j, false)).join('') + h().sec('La tua ciurma') : ''; };
-  RS.adminBlock = () => { const L = RS.pending(); return L.length ? h().sec('Tatuatori che vogliono entrare in uno studio', `<small class="muted">${L.length}</small>`) + `<p class="muted small">Di solito risponde il titolare. Puoi farlo anche tu, scegliendo un altro studio se serve.</p>` + L.map((j) => joinCard(j, true)).join('') + h().sec('Richieste al Capitano') : ''; };
+  RS.adminBlock = () => { const L = RS.pending(); return L.length ? h().sec('Tatuatori che vogliono entrare in uno studio', `<small class="muted">${L.length}</small>`) + `<p class="muted small">Di solito risponde il titolare. Puoi farlo anche tu, scegliendo un altro studio se serve.</p>` + L.map((j) => joinCard(j, true)).join('') : ''; };
   const joinFor = (el) => { const j = joins().find((x) => x.uid === el.dataset.u && x.status === 'pending'); return j && (isAdmin() || owns(j.studioId)) ? j : null; };
   IM.A.rsYes = async (el) => {
     const j = joinFor(el); if (!j) return;
@@ -268,14 +291,59 @@
 
   /* ---------- Capitano e moderatori, dalla scheda dell'artista ---------- */
   RS.adminBtns = (a) => (isAdmin() && linked(a) ? `<div class="row-btns"><button class="btn" data-a="rsMoveAsk" data-id="${a.id}">${IM.ico('door')} ${a.studioId ? 'Sposta in un altro studio' : 'Metti in uno studio'}</button>${a.studioId ? `<button class="btn ghost danger" data-a="rsOutAsk" data-id="${a.id}">${IM.ico('x')} Togli dallo studio</button>` : ''}</div>` : '');
+  /* scheda «Tatuatori» della Plancia: tutti quelli con un account, e in quale studio stanno */
+  const people = () => (ON() ? (IM.cloud.crew || []) : Object.values(D().users || {})).filter((u) => u.role === 'tattoo' || u.role === 'guest')
+    .map((u) => { const aid = ON() ? u.artist_id : u.artistId, a = aid ? IM.artist(aid) : null, s = a && a.studioId ? IM.studio(a.studioId) : null; return { uid: u.id, name: (a && a.name) || u.name, a, s, face: { seed: (a || u).seed, pic: (a && a.pic) || u.pic } }; })
+    .sort((x, y) => (x.s ? 1 : 0) - (y.s ? 1 : 0) || x.name.localeCompare(y.name));
+  const rows = () => {
+    const q = IM.norm(S.ui.rtq || ''), L = people().filter((p) => !q || IM.norm([p.name, p.a && p.a.alias, p.a && p.a.insta, p.s ? p.s.name + ' ' + p.s.city : 'guest'].filter(Boolean).join(' ')).includes(q));
+    return L.length ? L.map((p) => `<div class="card row-card plain rs-row">${h().av(p.face)}<span><b>${esc(p.name)}</b><small>${p.s ? `${IM.ico('door', 'tiny')} ${esc(p.s.name)} · ${esc(p.s.city)}` : '⛵ Guest'}</small></span><div class="mini-acts"><button class="btn small ${p.s ? '' : 'primary'}" data-a="rsMoveAsk" data-u="${p.uid}">${p.s ? 'Sposta' : 'Metti in uno studio'}</button>${p.a ? `<button class="icon-btn" data-a="artist" data-id="${p.a.id}" aria-label="Vedi il profilo di ${esc(p.name)}">${IM.ico('eye')}</button>` : ''}${p.s ? `<button class="icon-btn" data-a="rsOutAsk" data-id="${p.a.id}" aria-label="Togli ${esc(p.name)} dallo studio">${IM.ico('x')}</button>` : ''}</div></div>`).join('') : h().empty(q ? 'Nessun tatuatore trovato.' : 'Ancora nessun tatuatore registrato.', 'users');
+  };
+  RS.staffTab = () => {
+    if (ON() && !IM.cloud.crew) { IM.cloud.loadCrew().then(() => IM.refresh()).catch(fail); return h().empty('Carico i tatuatori…', 'users'); }
+    const L = people(), n = L.filter((p) => p.s).length;
+    return RS.adminBlock() + h().sec('Tatuatori registrati', `<small class="muted">${n} in uno studio · ${L.length - n} guest</small>`) + `<button class="btn primary block" data-a="rsAddTo">${IM.ico('plus')} Aggiungi un tatuatore a uno studio</button>
+      <label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca nome, Instagram o studio…" value="${esc(S.ui.rtq || '')}" data-in="rtq"></label><div id="rtq-res">${rows()}</div>`;
+  };
+  IM.IN.rtq = (el) => { S.ui.rtq = el.value; IM.typing('rtq', () => IM.refreshPart('#rtq-res')); };
+  const logMove = (name, sid) => { const s = IM.studio(sid); D().log.push({ id: IM.uid('l'), t: now(), by: IM.byWho(), text: `${name} ora lavora da «${s ? s.name : 'uno studio'}»` }); IM.save(); };
+  // aggiunge a uno studio: chi ha un account, oppure solo un nome
+  IM.A.rsAddTo = async (el) => {
+    if (!isAdmin()) return;
+    if (ON() && !IM.cloud.crew) { try { await IM.cloud.loadCrew(); } catch (e) { fail(e); return; } }
+    const sid = el.dataset.sid || '', L = people().filter((p) => !sid || !p.s || p.s.id !== sid), s = IM.studio(sid);
+    IM.sfx('pop');
+    IM.modal(`<h3>${IM.ico('users')} Aggiungi un tatuatore${s ? ` a «${esc(s.name)}»` : ' a uno studio'}</h3><form data-form="rsAddTo" class="form">
+      ${s ? `<input type="hidden" name="sid" value="${s.id}">` : `<label class="fld"><span>Studio *</span><select name="sid" required><option value="">— scegli lo studio —</option>${studiosSorted().map((x) => `<option value="${x.id}">${esc(x.city)} · ${esc(x.name)}</option>`).join('')}</select></label>`}
+      <label class="fld"><span>Tatuatore registrato</span><select name="u"><option value="">— scegli —</option>${L.map((p) => `<option value="${p.uid}">${esc(p.name)} · ${p.s ? 'ora da ' + esc(p.s.name) : 'guest'}</option>`).join('')}</select></label>
+      <label class="fld"><span>Oppure, se non ha un account, scrivi il nome</span><input name="name" maxlength="40" placeholder="Nome e cognome"></label>
+      <p class="tiny muted">Chi ha un account porta con sé profilo, foto e dobloni, e riceve un avviso. Se cambia studio, i suoi appuntamenti futuri si annullano e i clienti vengono avvisati.</p>
+      <div class="row-btns"><button class="btn" type="button" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${IM.ico('check')} Aggiungi</button></div></form>`, { cls: 'narrow' });
+  };
+  IM.F.rsAddTo = async (f, ev, form) => {
+    const s = IM.studio(f.sid.value), p = people().find((x) => x.uid === f.u.value), name = f.name.value.trim().slice(0, 40); if (!isAdmin()) return;
+    const no = (m) => { IM.sfx('error'); IM.toast(m, 'info'); };
+    if (!s) return no('Scegli lo studio.');
+    if (p && name) return no('Scegli un tatuatore registrato oppure scrivi un nome, non tutti e due.');
+    if (!p && !name) return no('Scegli il tatuatore o scrivi il suo nome.');
+    if (p && p.s && p.s.id === s.id) return no('Lavora già in questo studio.');
+    if (p) { if (!(await run('move', [p.uid, s.id], form.querySelector('[type=submit]')))) return; } else {
+      D().artists.push({ id: IM.uid('a'), name, alias: '', studioId: s.id, guest: false, tags: s.tags.slice(0, 1), years: 1, seed: IM.hash(name + now()), bio: `Nella ciurma di ${s.name}.`, status: 'approved' });
+      IM.closeModal(); IM.applyFilters(); IM.refresh();
+    }
+    logMove(p ? p.name : name, s.id); IM.sfx('level'); IM.toast(`<b>${esc(p ? p.name : name)}</b> ora è da <b>${esc(s.name)}</b>.`, 'users', 'gold');
+  };
   IM.A.rsMoveAsk = (el) => {
-    const a = IM.artist(el.dataset.id); if (!isAdmin() || !linked(a)) return;
-    const n = future(a.id).length;
+    if (!isAdmin()) return;
+    const a0 = el.dataset.id ? IM.artist(el.dataset.id) : null, p = a0 ? null : people().find((x) => x.uid === el.dataset.u);
+    if (a0 ? !linked(a0) : !p) return;
+    const a = a0 || p.a || { id: '', name: p.name, studioId: null }, uid = a0 ? a0.userId : p.uid;
+    const n = a.id ? future(a.id).length : 0;
     IM.modal(`<h3>${esc(a.name)}</h3><p class="muted">Profilo, foto e dobloni vanno con lui. Avvisiamo lui e i titolari.</p>${n ? `<div class="note red">${IM.ico('calendar')} <span>I suoi appuntamenti futuri (<b>${n}</b>) si annullano: i clienti ricevono un avviso.</span></div>` : ''}
-      <form data-form="rsMove" class="form"><input type="hidden" name="id" value="${a.id}"><label class="fld"><span>Studio</span><select name="sid" required><option value="">— scegli lo studio —</option>${studiosSorted().filter((s) => s.id !== a.studioId).map((s) => `<option value="${s.id}">${esc(s.city)} · ${esc(s.name)}</option>`).join('')}</select></label>
+      <form data-form="rsMove" class="form"><input type="hidden" name="u" value="${uid}"><input type="hidden" name="nm" value="${esc(a.name)}"><label class="fld"><span>Studio</span><select name="sid" required><option value="">— scegli lo studio —</option>${studiosSorted().filter((s) => s.id !== a.studioId).map((s) => `<option value="${s.id}">${esc(s.city)} · ${esc(s.name)}</option>`).join('')}</select></label>
       <div class="row-btns"><button class="btn" type="button" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${IM.ico('check')} Conferma</button></div></form>`, { cls: 'narrow' });
   };
-  IM.F.rsMove = async (f, ev, form) => { const a = IM.artist(f.id.value), s = IM.studio(f.sid.value); if (!isAdmin() || !linked(a) || !s) return; const n = a.name; if (await run('move', [a.userId, s.id], form.querySelector('[type=submit]'))) { IM.sfx('level'); IM.toast(`<b>${esc(n)}</b> ora lavora da <b>${esc(s.name)}</b>.`, 'door', 'gold'); } };
+  IM.F.rsMove = async (f, ev, form) => { const s = IM.studio(f.sid.value), n = f.nm.value, uid = f.u.value; if (!isAdmin() || !uid || !s) return; if (await run('move', [uid, s.id], form.querySelector('[type=submit]'))) { logMove(n, s.id); IM.sfx('level'); IM.toast(`<b>${esc(n)}</b> ora lavora da <b>${esc(s.name)}</b>.`, 'door', 'gold'); } };
 
   /* ---------- pezzi comuni della plancia del tatuatore ---------- */
   RS.profileTab = (a) => RS.profForm(a) + h().sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
@@ -291,7 +359,7 @@
   };
   RS.head = (a) => {
     const s = a.studioId && IM.studio(a.studioId), coins = IM.pro.coinsOfArtist(a.id);
-    return `<div class="dash-head">${h().av(a.seed, 'lg')}<div><h2 class="pirate">${esc(a.name)}</h2><p class="muted">${s ? `Tatuatore da <b>${esc(s.name)}</b> · ${esc(s.city)}` : h().pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue')} ${coins ? h().pill('🪙 ' + IM.fmtNum(coins), 'orange') : ''}</p></div></div>`;
+    return `<div class="dash-head">${h().av(a, 'lg')}<div><h2 class="pirate">${esc(a.name)}</h2><p class="muted">${s ? `Tatuatore da <b>${esc(s.name)}</b> · ${esc(s.city)}` : h().pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue')} ${coins ? h().pill('🪙 ' + IM.fmtNum(coins), 'orange') : ''}</p></div></div>`;
   };
   RS.dash = () => {
     const a = IM.myArtist(), s = a && IM.studio(a.studioId);

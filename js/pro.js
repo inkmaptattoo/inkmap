@@ -335,6 +335,6 @@
   P.leaderboard = () => {
     const top = P.topArtists();
     if (!top.length) return '';
-    return h.sec('I più premiati', '<small class="muted">dobloni ricevuti</small>') + `<div class="leader">${top.map(({ a, n }, i) => `<button class="card row-card lead-row" data-a="artist" data-id="${a.id}"><span class="lead-n">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${h.av(a.seed)}<span><b>${IM.esc(a.name)}</b><small>${a.studioId && IM.studio(a.studioId) ? IM.esc(IM.studio(a.studioId).name) : 'Guest artist'}</small></span><span class="lead-c">${IM.art.coin()}<b>${IM.fmtNum(n)}</b></span></button>`).join('')}</div>`;
+    return h.sec('I più premiati', '<small class="muted">dobloni ricevuti</small>') + `<div class="leader">${top.map(({ a, n }, i) => `<button class="card row-card lead-row" data-a="artist" data-id="${a.id}"><span class="lead-n">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${h.av(a)}<span><b>${IM.esc(a.name)}</b><small>${a.studioId && IM.studio(a.studioId) ? IM.esc(IM.studio(a.studioId).name) : 'Guest artist'}</small></span><span class="lead-c">${IM.art.coin()}<b>${IM.fmtNum(n)}</b></span></button>`).join('')}</div>`;
   };
 })(window.IM);

@@ -228,7 +228,7 @@
     }
     html += step(1, 'Con chi?') + `<div class="bk-arts">${arts.map((x) => {
       const st = x.guest ? C.stopAt(x, bk.sid) : null;
-      return `<button class="bk-art ${x.id === bk.aid ? 'on' : ''}${x.guest ? ' guest' : ''}" data-a="bkArt" data-id="${x.id}">${H.av(x.seed, 'lg')}<b>${IM.esc(x.name.split(' ')[0])}</b><small>${x.guest ? '⛵ ' + (st ? IM.fmtRange(st.start, st.end) : 'guest') : x.kind === 'piercer' ? '💎 piercer' : IM.esc(x.alias ? '«' + x.alias + '»' : (x.tags[0] || ''))}</small></button>`;
+      return `<button class="bk-art ${x.id === bk.aid ? 'on' : ''}${x.guest ? ' guest' : ''}" data-a="bkArt" data-id="${x.id}">${H.av(x, 'lg')}<b>${IM.esc(x.name.split(' ')[0])}</b><small>${x.guest ? '⛵ ' + (st ? IM.fmtRange(st.start, st.end) : 'guest') : x.kind === 'piercer' ? '💎 piercer' : IM.esc(x.alias ? '«' + x.alias + '»' : (x.tags[0] || ''))}</small></button>`;
     }).join('')}</div>`;
     html += step(2, 'Che cosa?') + `<div class="bk-kinds">${kinds.map(([k, v]) => `<button class="bk-kind ${k === bk.kind ? 'on' : ''}" data-a="bkKind" data-k="${k}"><span>${v.emo}</span><b>${v.n}</b><small>${v.d}</small></button>`).join('')}</div>`;
     const st = a.guest ? C.stopAt(a, bk.sid) : null;
@@ -371,7 +371,7 @@
     let html = `<p class="muted small">I giorni liberi e occupati dei prossimi mesi. Tocca un giorno per scegliere l'orario e prenotare.</p>
       <div class="cal-filter">${['all'].concat(arts.map((a) => a.id)).map((k) => {
         const a = k === 'all' ? null : IM.artist(k);
-        return `<button class="cf ${f === k ? 'on' : ''}${a && a.guest ? ' guest' : ''}" data-a="calArt" data-id="${k}">${a ? H.av(a.seed) : `<span class="cf-all">${IM.ico('users')}</span>`}<span>${a ? IM.esc(a.name.split(' ')[0]) + (a.guest ? ' ⛵' : '') : 'Tutti'}</span></button>`;
+        return `<button class="cf ${f === k ? 'on' : ''}${a && a.guest ? ' guest' : ''}" data-a="calArt" data-id="${k}">${a ? H.av(a) : `<span class="cf-all">${IM.ico('users')}</span>`}<span>${a ? IM.esc(a.name.split(' ')[0]) + (a.guest ? ' ⛵' : '') : 'Tutti'}</span></button>`;
       }).join('')}</div>`;
     html += C.grid({ ctx: 'sd', ym: c.ym, min: today.slice(0, 7), max: C.shiftYm(today.slice(0, 7), 3), cell: (iso) => availCell(C.studioStatus(sid, iso, f), f === 'all' && C.guestDay(sid, iso).length > 0, wkOn(sid, iso)) });
     html += C.legend(f === 'all', IM.wk.upcoming(IM.studio(sid)).length > 0);
@@ -401,7 +401,7 @@
   const guestRow = (a, st, iso) => {
     const H = h(), s = st.studioId ? IM.studio(st.studioId) : null, today = IM.today();
     const arrive = st.start === iso;
-    return `<div class="card row-card g-row">${H.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${arrive ? '⛵ Arriva a ' : '📍 A '}${IM.esc(st.city)}${s ? ' · ' + IM.esc(s.name) : ''} · ${IM.fmtRange(st.start, st.end)}</small></span>
+    return `<div class="card row-card g-row">${H.av(a)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${arrive ? '⛵ Arriva a ' : '📍 A '}${IM.esc(st.city)}${s ? ' · ' + IM.esc(s.name) : ''} · ${IM.fmtRange(st.start, st.end)}</small></span>
       <div class="g-acts">${s && st.end > today ? `<button class="btn small primary" data-a="book" data-aid="${a.id}" data-sid="${s.id}" data-d="${iso > today && iso <= st.end && iso >= st.start ? iso : ''}">${IM.ico('calendar')} Prenota</button>` : ''}<button class="icon-btn sm" data-a="tour" data-id="${a.id}" aria-label="Segui la rotta">${IM.ico('route')}</button></div></div>`;
   };
   function clientAgenda() {
@@ -419,7 +419,7 @@
     if (upcoming[0]) {
       const b = upcoming[0], s = IM.studio(b.studioId), a = IM.artist(b.artistId), n = C.diff(today, b.date);
       html += `<div class="next-appt ${b.status}"><span class="na-cd"><b>${n === 0 ? 'Oggi' : n === 1 ? '1' : n}</b><small>${n === 0 ? '' : n === 1 ? 'giorno' : 'giorni'}</small></span>
-        <div class="na-t"><small>${b.status === 'confermato' ? 'Il tuo prossimo tatuaggio' : 'In attesa di conferma'}</small><b>${IM.esc(s.name)}</b><small>${cap(C.long(b.date))} · ${b.time} · con ${IM.esc(a.name.split(' ')[0])}</small></div>${H.av(a.seed, 'lg')}</div>`;
+        <div class="na-t"><small>${b.status === 'confermato' ? 'Il tuo prossimo tatuaggio' : 'In attesa di conferma'}</small><b>${IM.esc(s.name)}</b><small>${cap(C.long(b.date))} · ${b.time} · con ${IM.esc(a.name.split(' ')[0])}</small></div>${H.av(a, 'lg')}</div>`;
     }
     // calendario: i miei appuntamenti (numero) + arrivi dei guest (nave)
     html += C.grid({
@@ -503,7 +503,7 @@
         html += w ? `<div class="wk-day">🔥 <span><b>Walk-in day</b> dalle ${w.from} alle ${w.to}${w.note ? ' · ' + IM.esc(w.note) : ''}</span><button class="btn small" data-a="wkEdit" data-sid="${sid}" data-id="${w.id}">${IM.ico('edit')} Modifica</button></div>`
           : (s.hours.days.includes(C.wd(c.sel)) && !C.closed(sid, c.sel) ? `<button class="btn small wk-add" data-a="wkNew" data-sid="${sid}" data-d="${c.sel}">🔥 Fai un walk-in questo giorno</button>` : '');
       }
-      const free = (aid ? [IM.artist(aid)].filter(Boolean) : IM.artistsOf(sid)).map((a) => { const b = C.busy(a, c.sel); if (!b) return ''; const n = (b.w.to - b.w.from) - b.set.size; return `<span class="free-h ${n ? '' : 'none'}">${H.av(a.seed)}<b>${IM.esc(a.name.split(' ')[0])}</b><small>${n ? n + (n === 1 ? ' ora libera' : ' ore libere') : 'pieno'}</small></span>`; }).join('');
+      const free = (aid ? [IM.artist(aid)].filter(Boolean) : IM.artistsOf(sid)).map((a) => { const b = C.busy(a, c.sel); if (!b) return ''; const n = (b.w.to - b.w.from) - b.set.size; return `<span class="free-h ${n ? '' : 'none'}">${H.av(a)}<b>${IM.esc(a.name.split(' ')[0])}</b><small>${n ? n + (n === 1 ? ' ora libera' : ' ore libere') : 'pieno'}</small></span>`; }).join('');
       if (free) html += `<div class="free-row">${free}</div>`;
     }
     const dayConv = IM.conv.on(c.sel);

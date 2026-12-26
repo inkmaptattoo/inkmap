@@ -279,7 +279,7 @@
       const m = matchArtists(b);
       if (m.length) {
         html += h().sec('Chi può tatuare queste idee', S.loc ? '<small class="muted">i più vicini prima</small>' : '<button class="link small" data-a="locate">Usa la mia posizione</button>');
-        html += `<div class="list">${m.map(({ a, s, d }) => `<button class="card row-card" data-a="artist" data-id="${a.id}">${h().av(a.seed)}<span><b>${esc(a.name)}</b><small>${s ? esc(s.name) + ' · ' + esc(s.city) : 'Guest'}${d != null ? ' · ' + IM.fmtKm(d) : ''}</small><small>${(a.tags || []).slice(0, 3).map(esc).join(' ')}</small></span>${IM.ico('chevron')}</button>`).join('')}</div>`;
+        html += `<div class="list">${m.map(({ a, s, d }) => `<button class="card row-card" data-a="artist" data-id="${a.id}">${h().av(a)}<span><b>${esc(a.name)}</b><small>${s ? esc(s.name) + ' · ' + esc(s.city) : 'Guest'}${d != null ? ' · ' + IM.fmtKm(d) : ''}</small><small>${(a.tags || []).slice(0, 3).map(esc).join(' ')}</small></span>${IM.ico('chevron')}</button>`).join('')}</div>`;
       }
       html += `<div class="row-btns board-acts"><button class="btn" data-a="renBoard" data-id="${b.id}">${IM.ico('edit')} Rinomina</button><button class="btn ghost" data-a="delBoard" data-id="${b.id}">${IM.ico('trash')} Elimina</button></div>`;
       return { title: b.name, icon: 'image', html };

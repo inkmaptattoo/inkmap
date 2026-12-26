@@ -40,7 +40,7 @@
       const s = IM.studio(t.studioId), asStudio = IM.role() === 'studio';
       const typing = S.ui.typing === t.id;
       const head = asStudio
-        ? `<div class="chat-head">${h.av(IM.hash(t.clientId) % 9999)}<span><b>${IM.esc(t.clientName)}</b><small>Cliente</small></span></div>`
+        ? `<div class="chat-head">${h.av({ seed: IM.hash(t.clientId) % 9999, pic: t.clientPic })}<span><b>${IM.esc(t.clientName)}</b><small>Cliente</small></span></div>`
         : `<div class="chat-head"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${s.chatEnabled ? '● Chat attiva · risponde ' + IM.esc(s.reply) : '○ Chat disattivata'}</small></span><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Apri studio">${IM.ico('door')}</button></div>`;
       const msgs = t.messages.map((m) => {
         const mine = (m.from === 'studio') === asStudio;
@@ -283,8 +283,8 @@
     const threads = D().threads.filter((t) => t.clientId === uid);
     const reqs = D().clientReqs.filter((r) => r.clientId === uid);
     const tks = D().tickets.filter((t) => t.userId === uid);
-    let html = `<div class="profile-head">${h.av(me.seed, 'xl')}<div><h2 class="pirate">${IM.esc(me.name)}</h2><p class="muted">${rk.emo} ${rk.n} · ${S.game.coins} dobloni</p></div></div>`;
-    html += proPending(uid);
+    let html = `<div class="profile-head">${h.av(me, 'xl')}<div><h2 class="pirate">${IM.esc(me.name)}</h2><p class="muted">${rk.emo} ${rk.n} · ${S.game.coins} dobloni</p></div></div>`;
+    html += IM.res.removedHTML() + proPending(uid);
     if (IM.qr) html += IM.qr.inviteBox();
     const appts = IM.cal.mine().filter((b) => b.date >= IM.today() && IM.cal.LIVE(b));
     html += h.sec('I miei appuntamenti', `<button class="link" data-a="nav" data-v="agenda">${IM.ico('calendar', 'tiny')} Agenda</button>`);
@@ -298,7 +298,7 @@
       : h.empty('Nessuna richiesta inviata.', 'send');
     html += h.sec('I miei ticket', `<button class="link" data-a="newTicket">${IM.ico('plus', 'tiny')} Nuovo</button>`);
     html += tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket. Se trovi un bug, segnalalo: ci aiuti a migliorare!', 'bug');
-    tks.forEach((t) => { t.unread = false; });
+    tks.forEach((t) => { if (t.kind !== 'photo') t.unread = false; }); // una foto cancellata resta in vista finché non si preme «Ho capito»
     html += settings();
     return { title: 'Profilo', icon: 'user', html };
   }
@@ -343,14 +343,14 @@
       }
       IM.save(); setTimeout(IM.renderNav, 0);
     }
-    if (tab === 'msg') html += threads.length ? threads.map((t) => { const last = t.messages[t.messages.length - 1]; return `<button class="card row-card" data-a="openThread" data-id="${t.id}">${h.av(IM.hash(t.clientId) % 9999)}<span><b>${IM.esc(t.clientName)}</b><small>${last ? (last.from === 'studio' ? 'Tu: ' : '') + IM.esc(last.text.slice(0, 70)) : ''}</small></span>${t.unreadStudio ? `<i class="badge static">${t.unreadStudio}</i>` : IM.ico('chevron')}</button>`; }).join('') : h.empty('Ancora nessun messaggio.', 'chat');
+    if (tab === 'msg') html += threads.length ? threads.map((t) => { const last = t.messages[t.messages.length - 1]; return `<button class="card row-card" data-a="openThread" data-id="${t.id}">${h.av({ seed: IM.hash(t.clientId) % 9999, pic: t.clientPic })}<span><b>${IM.esc(t.clientName)}</b><small>${last ? (last.from === 'studio' ? 'Tu: ' : '') + IM.esc(last.text.slice(0, 70)) : ''}</small></span>${t.unreadStudio ? `<i class="badge static">${t.unreadStudio}</i>` : IM.ico('chevron')}</button>`; }).join('') : h.empty('Ancora nessun messaggio.', 'chat');
     if (tab === 'req') html += reqs.length ? reqs.map((r) => { const a = r.artistId ? IM.artist(r.artistId) : null; return `<div class="card req ${r.status}"><div class="req-h"><b>${IM.esc(r.clientName)}</b>${h.pill(r.status === 'nuova' ? 'Nuova' : r.status === 'risposta' ? 'Risposta' : 'Archiviata', r.status === 'nuova' ? 'orange' : r.status === 'risposta' ? 'green' : 'grey')}</div><p>${IM.esc(r.idea)}</p>${r.img ? `<img class="tk-shot" src="${r.img}" alt="Riferimento">` : ''}<small class="muted">${IM.esc(r.style)} · ${IM.esc(r.zone)} · taglia ${r.size} · ${IM.esc(r.budget)}${a ? ' · per ' + IM.esc(a.name) : ''} · ${IM.timeAgo(r.t)}</small>${r.status === 'nuova' ? `<div class="row-btns"><button class="btn primary" data-a="reqReply" data-id="${r.id}">${IM.ico('chat')} Rispondi in chat</button><button class="btn ghost" data-a="reqArchive" data-id="${r.id}">Archivia</button></div>` : ''}</div>`; }).join('') : h.empty('Nessuna richiesta ricevuta.', 'send');
     if (tab === 'pub') html += publishForms(sid, IM.artistsOf(sid));
     if (tab === 'home' && !stf) html += IM.res.removedHTML();
     if (tab === 'home' && !stf && IM.res.forStudio(sid).length) html += `<div class="note orange">${IM.ico('users')} <span><b>${IM.res.forStudio(sid).length === 1 ? 'Un tatuatore vuole' : IM.res.forStudio(sid).length + ' tatuatori vogliono'} entrare nel tuo studio.</b></span><button class="btn small" data-a="mtab" data-t="art">Rispondi</button></div>`;
     if (tab === 'art') {
       html += IM.res.ownerBlock(sid);
-      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${stf || a.kind === 'piercer' ? '' : `<button class="icon-btn" data-a="rsEdit" data-id="${a.id}" aria-label="Modifica ${IM.esc(a.name)}">${IM.ico('edit')}</button>`}${stf ? '' : `<button class="icon-btn" data-a="soArtEdit" data-id="${a.id}" aria-label="Instagram, TikTok e Facebook di ${IM.esc(a.name)}">${IM.ico('insta')}</button>`}${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
+      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${stf || a.kind === 'piercer' ? '' : `<button class="icon-btn" data-a="rsEdit" data-id="${a.id}" aria-label="Modifica ${IM.esc(a.name)}">${IM.ico('edit')}</button>`}${stf ? '' : `<button class="icon-btn" data-a="soArtEdit" data-id="${a.id}" aria-label="Instagram, TikTok e Facebook di ${IM.esc(a.name)}">${IM.ico('insta')}</button>`}${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
       html += `<form data-form="addArtist" class="form card pad"><b>Aggiungi un artista resident</b>
         <div class="kind-seg" role="radiogroup" aria-label="Che cosa fa"><label><input type="radio" name="kind" value="tattoo" checked data-ch="artKind"><span>✒️ Tatuatore</span></label><label><input type="radio" name="kind" value="piercer" data-ch="artKind"><span>💎 Piercer</span></label></div>
         <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40"></label><label class="fld"><span>Soprannome</span><input name="alias" maxlength="20"></label></div>
@@ -502,10 +502,13 @@
     const pend = d.requests.filter((r) => r.status === 'pending' || r.status === 'changes');
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
-    let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['foto', 'Approvazione foto', IM.res.toCheck().length], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma']] : []), tab);
+    let html = `<div class="dash-head">${h.av(IM.me() || 4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
+    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['tat', 'Tatuatori', IM.res.pending().length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['foto', 'Approvazione foto', IM.res.checkCount()], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma']] : []), tab);
     if (tab === 'foto') html += IM.res.checkTab();
-    if (tab === 'home' && IM.res.toCheck().length) html += `<div class="note orange">${IM.ico('camera')} <span><b>${IM.res.toCheck().length}</b> ${IM.res.toCheck().length === 1 ? 'foto nuova' : 'foto nuove'} da guardare.</span><button class="btn small" data-a="mtab" data-t="foto">Guarda</button></div>`;
+    if (tab === 'tat') html += IM.res.staffTab();
+    if (tab === 'home') html += IM.volto.box();
+    if (tab === 'home' && IM.res.pending().length) html += `<div class="note orange">${IM.ico('users')} <span><b>${IM.res.pending().length}</b> ${IM.res.pending().length === 1 ? 'tatuatore vuole' : 'tatuatori vogliono'} entrare in uno studio.</span><button class="btn small" data-a="mtab" data-t="tat">Guarda</button></div>`;
+    if (tab === 'home' && IM.res.checkCount()) html += `<div class="note orange">${IM.ico('camera')} <span><b>${IM.res.checkCount()}</b> ${IM.res.checkCount() === 1 ? 'foto nuova' : 'foto nuove'} da guardare.</span><button class="btn small" data-a="mtab" data-t="foto">Guarda</button></div>`;
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
@@ -528,14 +531,14 @@
     if (tab === 'req') {
       const order = { pending: 0, changes: 1, approved: 2, rejected: 3 };
       const list = d.requests.slice().sort((a, b) => order[a.status] - order[b.status] || b.t - a.t);
-      html += IM.res.adminBlock();
+
       html += `<p class="muted small">Tocca una richiesta per vederla e decidere. Approvando uno studio compare subito il suo puntino arancione sulla mappa.</p>`;
       html += list.length ? list.map((r) => { const [l, k] = RQ_STATUS[r.status]; const p = r.payload; return `<button class="card row-card req-row ${r.status}" data-a="reqDetail" data-id="${r.id}"><span class="rq-ico ${r.kind}">${IM.ico(r.kind === 'studio' ? 'door' : r.kind === 'piercer' ? 'gem' : 'ship')}</span><span><b>${IM.esc(p.name)}${p.alias ? ' «' + IM.esc(p.alias) + '»' : ''}</b><small>${r.kind === 'studio' ? 'Studio · ' + IM.esc(p.city) + ' · ' + IM.esc(p.owner) : r.kind === 'piercer' ? 'Piercer · ' + IM.esc(p.studioName || '') + ', ' + IM.esc(p.city || '') : 'Guest artist · ' + (p.tour || []).length + ' tappe'} · ${IM.timeAgo(r.t)}</small></span>${h.pill(l, k)}</button>`; }).join('') : h.empty('Nessuna richiesta.', 'check');
     }
     if (tab === 'studi') {
       const q = IM.norm(S.ui.aq || '');
       const all = d.studios.filter((s) => !q || IM.norm(s.name + ' ' + s.city).includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-      html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca studio o città…" value="${IM.esc(S.ui.aq || '')}" data-in="aq"></label><div id="aq-res">${all.map((s) => `<div class="card row-card plain adm-studio ${s.suspended ? 'susp' : ''}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(s.city)} · ${IM.artistsOf(s.id).length} artisti · ${s.chatEnabled ? 'chat on' : 'chat off'}${(IM.cloud && IM.cloud.on) ? ' · ' + (s.ownerId ? 'titolare: ' + IM.esc(IM.cloud.ownerName(s) || '…') : (s.demo ? 'esempio, ' : '') + 'senza titolare') : ''}</small></span>${s.suspended ? h.pill('Sospeso', 'red') : h.pill('Attivo', 'green')}<div class="mini-acts"><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="admEdit" data-id="${s.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="admSuspend" data-id="${s.id}" aria-label="${s.suspended ? 'Riattiva' : 'Sospendi'}">${IM.ico(s.suspended ? 'replay' : 'x')}</button></div></div>`).join('')}</div>`;
+      html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca studio o città…" value="${IM.esc(S.ui.aq || '')}" data-in="aq"></label><div id="aq-res">${all.map((s) => `<div class="card row-card plain adm-studio ${s.suspended ? 'susp' : ''}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(s.city)} · ${IM.artistsOf(s.id).length} artisti · ${s.chatEnabled ? 'chat on' : 'chat off'}${(IM.cloud && IM.cloud.on) ? ' · ' + (s.ownerId ? 'titolare: ' + IM.esc(IM.cloud.ownerName(s) || '…') : (s.demo ? 'esempio, ' : '') + 'senza titolare') : ''}</small></span>${s.suspended ? h.pill('Sospeso', 'red') : h.pill('Attivo', 'green')}<div class="mini-acts"><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="rsAddTo" data-sid="${s.id}" aria-label="Aggiungi un tatuatore a ${IM.esc(s.name)}">${IM.ico('users')}</button><button class="icon-btn" data-a="admEdit" data-id="${s.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="admSuspend" data-id="${s.id}" aria-label="${s.suspended ? 'Riattiva' : 'Sospendi'}">${IM.ico(s.suspended ? 'replay' : 'x')}</button></div></div>`).join('')}</div>`;
     }
     if (tab === 'tk') {
       const order = { aperto: 0, in_lavorazione: 1, risolto: 2, chiuso: 3 };

@@ -8,7 +8,8 @@
 
   /* ---------- pezzi riutilizzabili ---------- */
   h.tags = (tags, max = 99) => `<div class="tags">${tags.slice(0, max).map((t) => `<button class="tag ${S.ui.filters.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>`;
-  h.av = (seed, cls = '') => `<span class="av ${cls}">${IM.art.avatarImg(seed)}</span>`;
+  // x: una persona ({ seed, pic }) oppure solo il seme dell'avatar disegnato
+  h.av = (x, cls = '') => { const o = x && typeof x === 'object' ? x : { seed: x }, p = IM.picUrl(o.pic); return `<span class="av ${cls}">${p ? `<img class="av-img av-pic" src="${IM.esc(p)}" alt="" loading="lazy" decoding="async">` : IM.art.avatarImg(o.seed)}</span>`; };
   h.pill = (txt, kind = '') => `<span class="pill ${kind}">${txt}</span>`;
   h.empty = (txt, ico = 'compass', extra = '') => `<div class="empty">${ico ? IM.ico(ico, 'big') : ''}<p>${txt}</p>${extra}</div>`;
   h.chatPill = (s) => (s.chatEnabled ? h.pill(IM.ico('chat') + ' Chat attiva', 'green') : h.pill(IM.ico('chat') + ' Chat off', 'grey'));
@@ -24,12 +25,12 @@
       </span>${s.isNew ? '<span class="ribbon sm">Nuovo</span>' : ''}</button>`;
   };
   h.workTile = (w) => (w.sketch && IM.idee) ? IM.idee.tile(w) : `<button class="tile" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${S.game.likes.includes(w.id) ? `<i class="liked">${IM.ico('heart')}</i>` : ''}${w.coins ? `<i class="coins-b">${IM.art.coin()}${IM.fmtNum(w.coins)}</i>` : ''}</button>`;
-  h.artistCard = (a) => `<button class="artist-card${a.kind === 'piercer' ? ' pc' : ''}" data-a="artist" data-id="${a.id}">${a.kind === 'piercer' ? '<span class="pc-badge">💎 Piercer</span>' : ''}${h.av(a.seed, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
+  h.artistCard = (a) => `<button class="artist-card${a.kind === 'piercer' ? ' pc' : ''}" data-a="artist" data-id="${a.id}">${a.kind === 'piercer' ? '<span class="pc-badge">💎 Piercer</span>' : ''}${h.av(a, 'lg')}<b>${IM.esc(a.name)}</b>${a.alias ? `<small>«${IM.esc(a.alias)}»</small>` : '<small>&nbsp;</small>'}<span class="mini-tags">${a.tags.slice(0, 2).map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></button>`;
   h.route = (a) => (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1)).map((s) => IM.esc(s.city)).join(' → ');
   h.guestCard = (a) => {
     const nx = IM.nextStop(a);
     return `<div class="card guest-card">
-      <button class="gc-main" data-a="artist" data-id="${a.id}">${h.av(a.seed, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ` <em>«${IM.esc(a.alias)}»</em>` : ''}</b>
+      <button class="gc-main" data-a="artist" data-id="${a.id}">${h.av(a, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ` <em>«${IM.esc(a.alias)}»</em>` : ''}</b>
       <small>${a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Verificato'}${a.from ? ' · da ' + IM.esc(a.from) : ''}</small>
       <span class="sc-tags">${a.tags.map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></span></button>
       ${(a.tour || []).length ? `<div class="gc-route">${IM.ico('route')} <span>${h.route(a)}</span></div>` : `<div class="gallery">${IM.worksOfArtist(a.id).slice(0, 3).map(h.workTile).join('')}</div>`}
@@ -100,7 +101,7 @@
         const gs = IM.guests().map((a) => ({ a, nx: IM.nextStop(a) })).filter((x) => x.nx).sort((x, y) => (x.nx.start < y.nx.start ? -1 : 1));
         if (gs.length) {
           html += h.sec('Guest artist in viaggio', '<button class="link" data-a="nav" data-v="guests">Tutti</button>');
-          html += `<div class="hscroll">${gs.map(({ a, nx }) => `<button class="guest-chip" data-a="tour" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}</b><small>${IM.stopStatus(nx) === 'now' ? 'Ora a' : 'Dal ' + IM.fmtDay(nx.start) + ' a'} ${IM.esc(nx.city)}</small></span></button>`).join('')}</div>`;
+          html += `<div class="hscroll">${gs.map(({ a, nx }) => `<button class="guest-chip" data-a="tour" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}</b><small>${IM.stopStatus(nx) === 'now' ? 'Ora a' : 'Dal ' + IM.fmtDay(nx.start) + ' a'} ${IM.esc(nx.city)}</small></span></button>`).join('')}</div>`;
         }
         html += h.sec(S.loc ? 'I più vicini a te' : 'I più amati');
       }
@@ -168,7 +169,7 @@
 `;
       if (guests.length) {
         html += h.sec('Guest in arrivo qui');
-        html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${a.tags.join(' ')}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
+        html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${a.tags.join(' ')}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
       }
       const T = (k, label, n) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="stab" data-t="${k}">${label}${n != null ? ` <i>${n}</i>` : ''}</button>`;
       html += `<div class="tabs scroll">${T('artisti', 'Artisti', arts.length)}${T('agenda', 'Agenda')}${T('lavori', 'Lavori', works.length)}${sks.length ? T('sketch', '✏️ Sketch', sks.length) : ''}${T('post', 'Post', posts.length)}${T('info', 'Info')}</div><div class="tab-body">`;
@@ -241,7 +242,7 @@
     IM.modal(`<div class="lb">
       <div class="lb-img" data-a="zoomWork" data-id="${w.id}" role="button" aria-label="Ingrandisci a schermo intero" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}</div>
       <div class="lb-info">
-        <button class="row-card plain" data-a="lbArtist" data-id="${a ? a.id : ''}">${a ? h.av(a.seed) : ''}<span><b>${a ? IM.esc(a.name) : 'Artista'}</b><small>${s ? IM.esc(s.name) + ' · ' + IM.esc(s.city) : 'Guest artist'}</small></span>${IM.ico('chevron')}</button>
+        <button class="row-card plain" data-a="lbArtist" data-id="${a ? a.id : ''}">${a ? h.av(a) : ''}<span><b>${a ? IM.esc(a.name) : 'Artista'}</b><small>${s ? IM.esc(s.name) + ' · ' + IM.esc(s.city) : 'Guest artist'}</small></span>${IM.ico('chevron')}</button>
         <div class="tags">${h.pill(IM.esc(w.tag), 'orange')}${h.pill(IM.timeAgo(w.t))}</div>
         ${IM.idee ? IM.idee.lbExtra(w) : ''}
         <div class="lb-acts">
@@ -287,7 +288,7 @@
       if (!a) return { title: 'Artista', html: h.empty('Artista non trovato.') };
       const s = a.studioId ? IM.studio(a.studioId) : null, works = IM.worksOfArtist(id), nx = a.guest ? IM.nextStop(a) : null;
       const top3 = works.slice(0, 3), mineA = !!IM.myArtist() && IM.myArtist().id === a.id;
-      let html = `<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a.seed, 'xl')}
+      let html = `<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
         <div class="tags center">${a.guest ? h.pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${a.years ? h.pill(a.years + (a.years === 1 ? ' anno' : ' anni') + ' di esperienza') : ''}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Tatuatore guest${a.from ? ' · ' + IM.esc(a.from) : ''}</p>`}
@@ -329,7 +330,7 @@
     if (!n) return IM.guests().filter((a) => (a.tour || []).length || IM.worksOfArtist(a.id).length).map(h.guestCard).join('') || h.empty('Nessun guest artist per ora.');
     const all = S.data.artists.filter((a) => a.status === 'approved' && IM.norm(a.name + ' ' + a.alias + ' ' + a.tags.join(' ')).includes(n));
     if (!all.length) return h.empty(`Nessun artista trovato per «${IM.esc(q)}». Solo gli artisti registrati e approvati compaiono qui.`, 'search');
-    return all.map((a) => (a.guest ? h.guestCard(a) : `<button class="card row-card" data-a="artist" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}</b><small>Resident · ${IM.esc((IM.studio(a.studioId) || {}).name || '')}</small></span>${IM.ico('chevron')}</button>`)).join('');
+    return all.map((a) => (a.guest ? h.guestCard(a) : `<button class="card row-card" data-a="artist" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}</b><small>Resident · ${IM.esc((IM.studio(a.studioId) || {}).name || '')}</small></span>${IM.ico('chevron')}</button>`)).join('');
   }
   IM.IN.gq = (el) => { S.ui.gq = el.value; IM.$('#gq-res').innerHTML = guestResults(el.value); };
 
@@ -340,7 +341,7 @@
       const a = IM.artist(id);
       if (!a) return { title: 'Rotta', html: h.empty('Artista non trovato.') };
       const stops = sortedStops(a);
-      let html = `<div class="card row-card plain">${h.av(a.seed, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${stops.length} tappe · ${a.tags.join(' ')}</small></span></div>
+      let html = `<div class="card row-card plain">${h.av(a, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${stops.length} tappe · ${a.tags.join(' ')}</small></span></div>
         <div class="row-btns"><button class="btn primary" data-a="replayTour" data-id="${id}">${IM.ico('replay')} Rigioca</button>${IM.cal.futureStops(a).some((st) => st.studioId) ? `<button class="btn" data-a="book" data-aid="${id}">${IM.ico('calendar')} Prenota</button>` : ''}<button class="btn" data-a="artist" data-id="${id}">${IM.ico('user')} Profilo</button></div>
         <div class="timeline">${stops.map((st, i) => {
           const s = st.studioId ? IM.studio(st.studioId) : null, stt = IM.stopStatus(st);
@@ -515,7 +516,7 @@
       ['school', 'scroll', 'Scuola · Accademia del Tatuaggio', 'Entra solo su invito del Capitano: scheda, corsi e conferma i suoi allievi.'],
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
     ];
-    IM.modal(`<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
+    IM.modal(`${IM.me() ? `<div class="acct">${IM.volto.face()}<div><h3>${IM.esc(IM.me().name)}</h3><p class="muted small">Tocca la faccia per mettere la tua foto.</p></div></div>${IM.volto.btns()}` : ''}<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
       <div class="roles">${R.map(([r, ico, n, d]) => `<button class="role-card ${(r === 'staff' ? IM.userId() === 'u-staff' : r === 'tattoo' ? IM.userId() === 'u-tat' : IM.role() === r && !(r === 'studio' && IM.userId() === 'u-staff') && !(r === 'guest' && IM.userId() === 'u-tat')) ? 'on' : ''}" data-a="setRole" data-r="${r}"><span class="role-ico">${IM.ico(ico)}</span><span><b>${n}</b><small>${d}</small></span>${IM.role() === r ? IM.ico('check') : ''}</button>`).join('')}</div>`, { cls: 'narrow' });
   };
   IM.A.setRole = (el) => {

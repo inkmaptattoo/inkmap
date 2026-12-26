@@ -133,7 +133,7 @@
     const works = IM.worksOfArtist(a.id), notifs = D().notifs.filter((n) => n.userId === IM.userId());
     const tks = D().tickets.filter((t) => t.userId === IM.userId());
     const coins = IM.pro.coinsOfArtist(a.id), pend = IM.cal.badge();
-    let html = `<div class="dash-head">${H.av(a.seed, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${PC.pill()} ${s ? 'da ' + IM.esc(s.name) + ' · ' + IM.esc(s.city) : ''}</p></div></div>`;
+    let html = `<div class="dash-head">${H.av(a, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${PC.pill()} ${s ? 'da ' + IM.esc(s.name) + ' · ' + IM.esc(s.city) : ''}</p></div></div>`;
     html += kit().tabs([['home', 'Panoramica'], ['agenda', 'Agenda', pend], ['pub', 'Pubblica'], ['prof', 'Profilo'], ['tk', 'Ticket']], tab);
     if (tab === 'home') {
       html += `<div class="kpis"><div class="${pend ? 'hot' : ''}"><b>${pend}</b><small>da confermare</small></div><div><b>${works.length}</b><small>foto pubblicate</small></div><div class="${coins ? 'gold' : ''}"><b>${IM.fmtNum(coins)}</b><small>dobloni ricevuti</small></div><div><b>${a.tags.length}</b><small>specialità</small></div></div>`;

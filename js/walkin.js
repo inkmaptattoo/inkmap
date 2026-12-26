@@ -104,7 +104,7 @@
   const leaf = (iso) => { const d = new Date(iso + 'T12:00:00'); return `<span class="cv-date wk-date"><b>${d.getDate()}</b><small>${IM.MESI[d.getMonth()]}</small></span>`; };
   const artistsRow = (w) => {
     const arts = (w.artistIds || []).map((id) => IM.artist(id)).filter(Boolean);
-    return arts.length ? `<span class="wk-arts">${arts.slice(0, 4).map((a) => h().av(a.seed)).join('')}<small>${arts.map((a) => IM.esc(a.name.split(' ')[0])).join(', ')}</small></span>` : '';
+    return arts.length ? `<span class="wk-arts">${arts.slice(0, 4).map((a) => h().av(a)).join('')}<small>${arts.map((a) => IM.esc(a.name.split(' ')[0])).join(', ')}</small></span>` : '';
   };
   // riquadro pubblico: walk-in di oggi (grande, lampeggia) o il prossimo in arrivo
   WK.studioBlock = (s) => {
@@ -148,7 +148,7 @@
       <form data-form="wkSave" class="form"><input type="hidden" name="sid" value="${s.id}"><input type="hidden" name="id" value="${w ? w.id : ''}">
         <label class="fld"><span>Giorno</span><input type="date" name="date" required min="${t}" max="${IM.addDays(t, AHEAD)}" value="${w ? w.date : def}"></label>
         <div class="two"><label class="fld"><span>Dalle</span><input type="time" name="from" required value="${w ? w.from : s.hours.from}"></label><label class="fld"><span>Alle</span><input type="time" name="to" required value="${w ? w.to : s.hours.to}"></label></div>
-        ${arts.length ? `<div class="fld"><span>Chi tatua</span><div class="wk-pick">${arts.map((a) => `<label><input type="checkbox" name="art" value="${a.id}" ${sel.includes(a.id) ? 'checked' : ''}>${h().av(a.seed)}<b>${IM.esc(a.name.split(' ')[0])}</b></label>`).join('')}</div></div>` : ''}
+        ${arts.length ? `<div class="fld"><span>Chi tatua</span><div class="wk-pick">${arts.map((a) => `<label><input type="checkbox" name="art" value="${a.id}" ${sel.includes(a.id) ? 'checked' : ''}>${h().av(a)}<b>${IM.esc(a.name.split(' ')[0])}</b></label>`).join('')}</div></div>` : ''}
         <label class="fld"><span>Cosa offri (facoltativo)</span><input name="note" maxlength="110" value="${w ? IM.esc(w.note || '') : ''}" placeholder="Es. flash a 80 €, piccoli lavori, fino a esaurimento posti"></label>
         <div class="row-btns"><button type="button" class="btn" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${flameSVG('fl-btn')} ${w ? 'Salva' : 'Accendi il walk-in'}</button></div>
       </form>`;

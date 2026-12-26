@@ -26,7 +26,7 @@
     const { a, name, place } = who(w);
     return `<button class="vt-card" data-a="work" data-id="${w.id}">
       <span class="vt-img" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${IM.ct && IM.ct.crownWork(w.id) ? '<i class="vt-crown" title="Vincitore del contest">👑</i>' : ''}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</span>
-      <span class="vt-meta">${a ? h.av(a.seed, 'vt-av') : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span></span>
+      <span class="vt-meta">${a ? h.av(a, 'vt-av') : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span></span>
     </button>`;
   };
 
@@ -46,7 +46,7 @@
   const post = (w) => {
     const { a, s, name, place } = who(w);
     return `<article class="vt-post">
-      <button class="vt-head" data-a="${a ? 'lbArtist' : (s ? 'studio' : 'work')}" data-id="${a ? a.id : (s ? s.id : w.id)}">${a ? h.av(a.seed) : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span><small class="vt-when">${IM.timeAgo(w.t)}</small></button>
+      <button class="vt-head" data-a="${a ? 'lbArtist' : (s ? 'studio' : 'work')}" data-id="${a ? a.id : (s ? s.id : w.id)}">${a ? h.av(a) : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span><small class="vt-when">${IM.timeAgo(w.t)}</small></button>
       <button class="vt-big" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}" aria-label="Apri il lavoro di ${IM.esc(name)}">${IM.art.tattoo(w)}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</button>
       <div class="vt-foot">${w.tag ? h.pill(IM.esc(w.tag), 'orange') : ''}<span class="vt-cnt">${IM.ico('heart')} ${IM.fmtNum(w.likes || 0)}</span><span class="vt-cnt">${IM.art.coin()} ${IM.fmtNum(w.coins || 0)}</span>${s ? `<button class="link vt-shop" data-a="studio" data-id="${s.id}">Vai allo studio</button>` : ''}</div>
     </article>`;

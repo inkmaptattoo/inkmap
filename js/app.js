@@ -473,7 +473,7 @@
     const online = IM.cloud && IM.cloud.on;
     const top = online ? (role === 'visitor' ? 'Ospite' : IM.cloud.isMod && IM.cloud.isMod() ? 'Moderatore' : IM.ROLE_LABEL[role]) : 'Navighi come';
     const label = online ? (role === 'visitor' ? 'Accedi' : IM.esc((me && me.name || '').split(' ')[0])) : IM.ROLE_LABEL[role];
-    IM.$('#role-btn').innerHTML = `<span class="role-av">${role === 'visitor' ? IM.ico(online ? 'user' : 'flag') : IM.art.avatar(seed)}</span><span class="role-txt"><small>${top}</small>${label}</span>${IM.ico('down', 'tiny')}`;
+    IM.$('#role-btn').innerHTML = `<span class="role-av">${role === 'visitor' ? IM.ico(online ? 'user' : 'flag') : me && IM.picUrl(me.pic) ? `<img src="${IM.esc(IM.picUrl(me.pic))}" alt="">` : IM.art.avatar(seed)}</span><span class="role-txt"><small>${top}</small>${label}</span>${IM.ico('down', 'tiny')}`;
     IM.$('#role-btn').setAttribute('aria-label', online ? (role === 'visitor' ? 'Accedi o registrati' : 'Il mio account') : 'Cambia ruolo demo');
     IM.renderCoins();
     IM.renderNav();
@@ -593,7 +593,7 @@
     const nn = n.replace(/^@/, '');
     // i tatuatori: per nome, nome d'arte o nome sui social. Accanto c'è una loro foto
     const arts = S.data.artists.filter((a) => a.status === 'approved' && (a.guest || IM.studio(a.studioId))).filter((a) => IM.norm([a.name, a.alias, a.insta, a.tiktok].filter(Boolean).join(' ')).includes(nn)).slice(0, 6);
-    arts.forEach((a) => { const s = a.studioId ? IM.studio(a.studioId) : null, w = IM.worksOfArtist(a.id)[0]; res.push({ k: 'artist', id: a.id, t: a.name + (a.alias ? ` «${a.alias}»` : ''), s: (a.kind === 'piercer' ? 'Piercer' : 'Tatuatore') + (s ? ` · ${s.name}, ${s.city}` : ' · guest' + (a.from ? `, ${a.from}` : '')), pic: w ? IM.art.tattoo(w) : IM.art.avatar(a.seed) }); });
+    arts.forEach((a) => { const s = a.studioId ? IM.studio(a.studioId) : null, w = IM.worksOfArtist(a.id)[0]; res.push({ k: 'artist', id: a.id, t: a.name + (a.alias ? ` «${a.alias}»` : ''), s: (a.kind === 'piercer' ? 'Piercer' : 'Tatuatore') + (s ? ` · ${s.name}, ${s.city}` : ' · guest' + (a.from ? `, ${a.from}` : '')), pic: w ? IM.art.tattoo(w) : IM.picUrl(a.pic) ? `<img src="${IM.esc(IM.picUrl(a.pic))}" alt="">` : IM.art.avatar(a.seed) }); });
     IM.visibleStudios().forEach((s) => { if (IM.norm(s.name).includes(n)) res.push({ k: 'studio', id: s.id, t: s.name, s: s.city, ico: 'door' }); });
 
     G.REGIONS.forEach((rg) => { if (IM.norm(rg.name).includes(n)) res.push({ k: 'region', id: rg.id, t: rg.name, s: 'Regione', ico: 'map' }); });
