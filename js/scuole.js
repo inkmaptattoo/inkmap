@@ -260,7 +260,7 @@
   SC.bizCard = (s) => {
     const b = bizOf(s.id);
     return b ? `<div class="sc-biz small"><div><span class="muted">Ragione sociale</span> <b>${esc(b.legal)}</b></div><div><span class="muted">Partita IVA</span> <b>${esc(b.piva)}</b> ${SC.pivaOk(b.piva) ? '<span class="al-ok">✔︎ scritta bene</span>' : ''}</div>
-      <div><span class="muted">Referente</span> ${esc(b.contact)} · ${esc(b.phone)} · ${esc(b.email)}</div><div><span class="muted">Sede</span> ${esc([s.address, s.city, regName(s.region)].filter(Boolean).join(', '))}</div>
+      <div><span class="muted">Referente</span> ${esc(b.contact)} · ${esc(b.phone)}${b.email && IM.social.canSeeMails() ? ' · ' + esc(b.email) : ''}</div><div><span class="muted">Sede</span> ${esc([s.address, s.city, regName(s.region)].filter(Boolean).join(', '))}</div>
       <p class="tiny muted">Controlla la partita IVA sul sito dell'Agenzia delle Entrate («Verifica partita IVA») prima di approvare.</p></div>` : '<p class="tiny muted">Dati aziendali non disponibili.</p>';
   };
   IM.A.scApprove = (el) => {
@@ -436,8 +436,9 @@
         <div class="two"><label class="fld"><span>Città</span><input name="city" maxlength="40" value="${esc(s.city)}"></label><label class="fld"><span>Regione</span><select name="region"><option value="">Scegli…</option>${regs}</select></label></div>
         <label class="fld"><span>Indirizzo</span><input name="address" maxlength="80" value="${esc(s.address)}"></label>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="4" maxlength="600">${esc(s.desc)}</textarea></label>
-        <div class="two"><label class="fld"><span>Email</span><input name="email" type="email" maxlength="80" value="${esc(s.email)}"></label><label class="fld"><span>Telefono</span><input name="phone" type="tel" maxlength="20" value="${esc(s.phone)}"></label></div>
+        <label class="fld"><span>Telefono</span><input name="phone" type="tel" maxlength="20" value="${esc(s.phone)}"></label>
         <label class="fld"><span>Sito</span><input name="web" maxlength="80" value="${esc(s.web)}" placeholder="www…"></label>
+        ${IM.social.fields(s)}${IM.social.mailFields(s)}
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva la scheda</button></form>`;
     }
     if (tab === 'courses') {
@@ -454,7 +455,10 @@
   const courseCard = (c, own) => `<div class="card pad sc-course"><b>${esc(c.name)}</b><small class="muted">${esc([c.hours, c.start ? 'parte il ' + fmtDate(c.start) : '', c.price].filter(Boolean).join(' · '))}</small>${own ? `<div class="row-btns"><button class="btn ghost" data-a="scCourseDel" data-id="${c.id}">${IM.ico('trash')} Togli</button></div>` : ''}</div>`;
   IM.F.scCardSave = (fe, ev, form) => {
     const s = SC.mine(); if (!s) return; const f = (form || fe).elements || fe;
-    ['name', 'city', 'region', 'address', 'desc', 'email', 'phone', 'web'].forEach((k) => { s[k] = f[k].value.trim(); });
+    const so = IM.social.read(f); if (!so) return;
+    const ml = IM.social.readMail(f); if (!ml) return;
+    IM.social.apply(s, so, ml);
+    ['name', 'city', 'region', 'address', 'desc', 'phone', 'web'].forEach((k) => { s[k] = f[k].value.trim(); });
     if (!s.name) s.name = 'Scuola';
     const g = s.city ? (IM.geo.CITIES || []).find((c) => IM.norm(c.name) === IM.norm(s.city)) : null; if (g) { s.lat = g.lat; s.lon = g.lon; if (!s.region) s.region = g.region; }
     const u = IM.me(); if (u) u.name = s.name;
@@ -507,7 +511,7 @@
   IM.A.scOpen = (el) => {
     const s = SC.byId(el.dataset.id); if (!s) return;
     IM.sfx('pop');
-    const contacts = [s.email ? `<a class="btn" href="mailto:${esc(s.email)}">${IM.ico('mail')} Email</a>` : '', s.phone ? `<a class="btn" href="https://wa.me/${s.phone.replace(/[^0-9]/g, '').replace(/^(?!39)/, '39')}?text=${encodeURIComponent('Ciao! Ho trovato la vostra scuola su InkyRoad e vorrei informazioni sui corsi.')}" target="_blank" rel="noopener">${IM.ico('chat')} WhatsApp</a>` : '', s.web ? `<a class="btn" href="${/^https?:/.test(s.web) ? esc(s.web) : 'https://' + esc(s.web)}" target="_blank" rel="noopener">${IM.ico('globe')} Sito</a>` : ''].join('');
+    const contacts = [IM.social.mail(s) ? `<a class="btn" href="mailto:${esc(IM.social.mail(s))}">${IM.ico('mail')} Email</a>` : '', IM.social.btns(s), s.phone ? `<a class="btn" href="https://wa.me/${s.phone.replace(/[^0-9]/g, '').replace(/^(?!39)/, '39')}?text=${encodeURIComponent('Ciao! Ho trovato la vostra scuola su InkyRoad e vorrei informazioni sui corsi.')}" target="_blank" rel="noopener">${IM.ico('chat')} WhatsApp</a>` : '', s.web ? `<a class="btn" href="${/^https?:/.test(s.web) ? esc(s.web) : 'https://' + esc(s.web)}" target="_blank" rel="noopener">${IM.ico('globe')} Sito</a>` : ''].join('');
     IM.modal(`<h3>🏫 ${esc(s.name)}</h3><p class="muted">${esc([s.address, s.city, regName(s.region)].filter(Boolean).join(' · '))}</p>${s.desc ? `<p>${esc(s.desc)}</p>` : ''}
       ${h().sec('Corsi')}${(s.courses || []).length ? s.courses.slice().sort((a, b) => ((a.start || '9') < (b.start || '9') ? -1 : 1)).map((c) => courseCard(c, false)).join('') : '<p class="small muted">Nessun corso pubblicato.</p>'}
       ${contacts ? `<div class="row-btns">${contacts}</div>` : ''}

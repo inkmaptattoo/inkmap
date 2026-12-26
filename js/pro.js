@@ -86,7 +86,11 @@
   const telOf = (p) => String(p || '').replace(/[^\d+]/g, '');
   const waOf = (p) => { let t = telOf(p).replace(/^\+/, ''); if (t.startsWith('00')) t = t.slice(2); if (!t.startsWith('39')) t = '39' + t; return t; };
   const webOf = (u) => { const t = String(u || '').trim(); if (!t) return ''; return /^https?:\/\//i.test(t) ? t : 'https://' + t.replace(/^\/+/, ''); };
-  const instaOf = (i) => String(i || '').replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '');
+  /* La scheda «da fiera»: solo quello che i visitatori vedono allo stand. L'elenco dei fornitori resta riservato
+     ai professionisti, ma chi decide di partecipare a una convention si mostra lì a tutti. */
+  P.fairCard = (s) => Object.assign({ shopId: s.id, name: s.name, city: s.city, cats: (s.cats || []).slice(0, 9), palette: s.palette || 0 }, s.img ? { img: s.img } : {}, IM.social.pick(s));
+  // demo: quando il negozio cambia la sua scheda si aggiorna anche nelle fiere (online lo fa il database)
+  P.syncFairs = (s) => { if (online()) return; (D().conventions || []).forEach((c) => { const i = (c.shops || []).findIndex((x) => x.shopId === s.id); if (i >= 0) c.shops[i] = P.fairCard(s); }); };
   IM.V.shop = {
     render({ id }) {
       const s = P.get(id), mine = !!s && s.ownerId === IM.userId();
@@ -101,14 +105,15 @@
       if (IM.cat) html += IM.cat.shopBlock(s);
       const L = [];
       if (s.phone) L.push(`<a class="act" href="tel:${IM.esc(telOf(s.phone))}">${IM.ico('phone')}<span>Chiama</span></a>`, `<a class="act" href="https://wa.me/${waOf(s.phone)}" target="_blank" rel="noopener">${IM.ico('chat')}<span>WhatsApp</span></a>`);
-      if (s.email) L.push(`<a class="act" href="mailto:${IM.esc(s.email)}">${IM.ico('mail')}<span>Email</span></a>`);
+      const ml = IM.social.mail(s);
+      if (ml) L.push(`<a class="act" href="mailto:${IM.esc(ml)}">${IM.ico('mail')}<span>Email</span></a>`);
       if (s.web) L.push(`<a class="act" href="${IM.esc(webOf(s.web))}" target="_blank" rel="noopener">${IM.ico('globe')}<span>Sito</span></a>`);
-      if (s.insta && instaOf(s.insta)) L.push(`<a class="act" href="https://instagram.com/${instaOf(s.insta)}" target="_blank" rel="noopener">${IM.ico('camera')}<span>Instagram</span></a>`);
+      L.push(...IM.social.acts(s));
       L.push(`<a class="act" href="${maps}" target="_blank" rel="noopener">${IM.ico('map')}<span>Indicazioni</span></a>`);
       html += `<div class="actions4">${L.join('')}</div>`;
       html += `<div class="street">${IM.art.streetMap(s)}<button class="btn small street-btn" data-a="shopSail" data-id="${s.id}">${IM.ico('ship')} Vedi la città sulla mappa</button></div>`;
       if (s.phone) html += `<div class="kv"><span>${IM.ico('phone')} Telefono</span><b>${IM.esc(s.phone)}</b></div>`;
-      if (s.email) html += `<div class="kv"><span>${IM.ico('mail')} Email</span><b>${IM.esc(s.email)}</b></div>`;
+      if (ml) html += `<div class="kv"><span>${IM.ico('mail')} Email</span><b>${IM.esc(ml)}</b></div>`;
       html += `<div class="kv"><span>${IM.ico('shield')} Verifica</span><b>${s.status === 'approved' ? 'Negozio approvato da InkyRoad' : 'In attesa di approvazione'}</b></div>`;
       if (mine) html += `<button class="btn primary block" data-a="shopEdit">${IM.ico('edit')} Modifica la scheda</button>`;
       if (IM.role() === 'admin') html += `<button class="btn block" data-a="shopAdm" data-id="${s.id}">${IM.ico('crown')} Gestisci dalla Plancia</button>`;
@@ -136,9 +141,9 @@
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="3" maxlength="400" placeholder="Marche, servizi, orari, ritiro in negozio…">${v('desc')}</textarea></label>
         <label class="fld"><span>Offerta per i tatuatori InkyRoad (facoltativa)</span><input name="promo" maxlength="70" value="${v('promo')}" placeholder="Es. -10% sul primo ordine"></label>
         <div class="two"><label class="fld"><span>Telefono o WhatsApp</span><input name="phone" type="tel" maxlength="20" value="${v('phone')}" autocomplete="tel"></label>
-        <label class="fld"><span>Email</span><input name="email" type="email" maxlength="60" value="${v('email')}" autocomplete="email"></label></div>
-        <div class="two"><label class="fld"><span>Sito web</span><input name="web" maxlength="80" value="${v('web')}" placeholder="www.…" autocapitalize="off"></label>
-        <label class="fld"><span>Instagram</span><input name="insta" maxlength="40" value="${v('insta')}" placeholder="@nomenegozio" autocapitalize="off"></label></div>
+        <label class="fld"><span>Sito web</span><input name="web" maxlength="80" value="${v('web')}" placeholder="www.…" autocapitalize="off"></label></div>
+        ${IM.social.fields(s)}
+        ${IM.social.mailFields(s)}
         <label class="check"><input type="checkbox" name="ships" ${s && s.ships ? 'checked' : ''}><span>Spedisco in tutta Italia</span></label>
         <label class="drop"><input type="file" name="img" accept="image/*" data-ch="previewImg"><span id="img-prev">${s && s.img ? `<img src="${IM.esc(s.img)}" alt="">` : IM.ico('upload', 'big') + '<small>Logo o foto del negozio (facoltativa)</small>'}</span></label>
         <p class="tiny muted">La scheda la vedono solo tatuatori, studi e guest di InkyRoad: i clienti no.${s && s.status === 'approved' ? '' : ' Prima di comparire la controlla il Capitano.'}</p>
@@ -150,14 +155,18 @@
     const city = G.cityByName(f.city.value); if (!city) return;
     const cats = Array.from(form.querySelectorAll('input[name=cats]:checked')).map((i) => i.value);
     if (!cats.length) { IM.sfx('error'); IM.toast('Scegli almeno una cosa che vendi.', 'info'); return; }
+    const so = IM.social.read(f); if (!so) return;
+    const ml = IM.social.readMail(f); if (!ml) return;
     const file = f.img.files && f.img.files[0];
     let img = null; if (file) { try { img = await IM.readImage(file, 640); } catch (e) { img = null; } }
     const d = D(); d.shops = d.shops || [];
     let s = P.mine(); const isNew = !s;
     if (!s) { s = { id: IM.uid('sh'), ownerId: IM.userId(), status: 'pending', t: Date.now(), palette: Math.floor(Math.random() * COLORS.length) }; d.shops.unshift(s); }
     Object.assign(s, { name: f.name.value.trim(), city: city.name, region: city.region, lat: city.lat, lon: city.lon, address: f.address.value.trim(), cats,
-      desc: f.desc.value.trim(), promo: f.promo.value.trim(), phone: f.phone.value.trim(), email: f.email.value.trim(), web: f.web.value.trim(), insta: f.insta.value.trim(), ships: f.ships.checked });
+      desc: f.desc.value.trim(), promo: f.promo.value.trim(), phone: f.phone.value.trim(), web: f.web.value.trim(), ships: f.ships.checked });
+    IM.social.apply(s, so, ml);
     if (img) s.img = img;
+    P.syncFairs(s);
     if (s.status === 'changes' || s.status === 'rejected') { s.status = 'pending'; s.note = ''; }
     IM.save(); IM.closeModal(); IM.sfx('level');
     IM.toast(isNew || s.status === 'pending' ? 'Scheda inviata al Capitano: ti avvisiamo quando i tatuatori la vedono.' : 'Scheda salvata.', 'box', 'gold');
@@ -187,6 +196,7 @@
       html += `<div class="note ${s.status === 'approved' ? 'green' : s.status === 'pending' ? 'orange' : 'grey'}">${IM.ico(s.status === 'approved' ? 'check' : 'info')} <span>${msg}</span></div>`;
       html += `<div class="row-btns"><button class="btn primary" data-a="shopEdit">${IM.ico('edit')} Modifica la scheda</button><button class="btn" data-a="shop" data-id="${s.id}">${IM.ico('eye')} Come la vedono i tatuatori</button></div>`;
       html += `<div class="kpis"><div><b>${IM.visibleStudios().length}</b><small>studi su InkyRoad</small></div><div><b>${(s.cats || []).length}</b><small>categorie</small></div><div><b>${s.ships ? 'Sì' : 'No'}</b><small>spedizioni</small></div><div><b>${s.promo ? 'Sì' : 'No'}</b><small>offerta</small></div></div>`;
+      if (s.status === 'approved') html += `<div class="note">${IM.ico('tent')} <span>Hai uno stand a una fiera? Apri la convention e premi <b>«Partecipo come fornitore»</b>: i visitatori vedono il tuo nome, i social e lo stand.</span><button class="btn small" data-a="convAll">Convention</button></div>`;
       if (IM.cat) html += IM.cat.dashBlock(s);
       if (IM.isola) html += IM.isola.btn();
     }
@@ -212,7 +222,7 @@
       <div class="kv"><span>${IM.ico('user')} Account</span><b>${IM.esc(P.ownerName(s.ownerId))}</b></div>
       <div class="kv"><span>${IM.ico('box')} Vende</span><b>${(s.cats || []).map(IM.esc).join(', ')}</b></div>
       ${s.desc ? `<p class="small">${IM.esc(s.desc)}</p>` : ''}
-      ${s.phone || s.email || s.web ? `<p class="tiny muted">${[s.phone, s.email, s.web, s.insta].filter(Boolean).map(IM.esc).join(' · ')}</p>` : ''}
+      ${s.phone || s.web ? `<p class="tiny muted">${[s.phone, IM.social.mail(s), s.web].filter(Boolean).map(IM.esc).join(' · ')}</p>` : ''}${IM.social.row(s)}
       <label class="fld"><span>Nota per il negozio (se chiedi correzioni o rifiuti)</span><input id="shop-note" maxlength="120" value="${IM.esc(s.note || '')}" placeholder="Es. aggiungi l'indirizzo completo"></label>
       <div class="row-btns wrap">
         ${s.status !== 'approved' ? btn('approved', s.status === 'suspended' ? 'Riattiva' : 'Approva', 'primary', 'check') : btn('suspended', 'Sospendi', '', 'eye')}
@@ -256,7 +266,7 @@
     const mine = (D().conventions || []).filter((c) => c.ownerId && c.ownerId === uid).sort((x, y) => (x.start < y.start ? -1 : 1));
     let html = `<div class="dash-head"><span class="post-av lg org-av">${IM.conv.tentSVG()}</span><div><h2 class="pirate">Le mie convention</h2><p class="muted">${IM.esc(me.name)} · Organizzatore di convention</p></div></div>`;
     html += `<div class="note orange">${IM.ico('tent')} <span>Crea la tua convention: il Capitano la controlla e la mette sulla mappa. Nei giorni della fiera la città lampeggia e la convention va in cima al pop-up in basso a destra.</span></div>`;
-    html += `<div class="note">${IM.ico('users')} <span>Con il bottone ${IM.ico('users', 'tiny')} di ogni convention pubblichi <b>i tatuatori con le loro foto</b> e la <b>mappa degli stand</b>: i visitatori li trovano nella scheda della fiera.</span></div>`;
+    html += `<div class="note">${IM.ico('users')} <span>Con il bottone ${IM.ico('users', 'tiny')} di ogni convention pubblichi <b>i tatuatori con le loro foto</b>, <b>i fornitori</b> e la <b>mappa degli stand</b>: i visitatori li trovano nella scheda della fiera.</span></div>`;
     html += `<button class="btn primary big block" data-a="cvNew">${IM.ico('plus')} Nuova convention</button>`;
     html += h.sec('Le tue convention', `<small class="muted">${mine.length}</small>`);
     html += mine.length ? mine.map((c) => {

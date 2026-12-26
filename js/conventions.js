@@ -134,12 +134,15 @@
       if (st === 'now') html += `<div class="next-appt cv-now"><span class="na-cd"><b>${dayN(c)}</b><small>di ${totN(c)}</small></span><div class="na-t"><small>Oggi c'è la convention!</small><b>Giorno ${dayN(c)} di ${totN(c)}</b><small>Aperta ${IM.esc(c.hours)} · fino al ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
       else if (st !== 'past') html += `<div class="next-appt in_attesa"><span class="na-cd"><b>${CV.daysTo(c)}</b><small>${CV.daysTo(c) === 1 ? 'giorno' : 'giorni'}</small></span><div class="na-t"><small>Manca poco</small><b>Apre ${when(c)}</b><small>${IM.esc(IM.cal.long(c.start))} – ${IM.esc(IM.cal.long(c.end))}</small></div></div>`;
       else html += `<div class="note grey">${IM.ico('clock')} <span>Questa convention si è già svolta (${IM.esc(IM.fmtRange(c.start, c.end))}).</span></div>`;
-      html += `<div class="cv-facts"><div>${IM.ico('calendar')}<span><small>Date</small><b>${IM.esc(IM.fmtRange(c.start, c.end))}</b></span></div><div>${IM.ico('clock')}<span><small>Orari</small><b>${IM.esc(c.hours)}</b></span></div><div>${IM.ico('ticket')}<span><small>Ingresso</small><b>${IM.esc(c.price)}</b></span></div><div>${IM.ico('user')}<span><small>Tatuatori</small><b>${Math.max(c.artists || 0, IM.lineup.list(c).length)}${IM.lineup.list(c).length >= (c.artists || 0) ? '' : '+'}</b></span></div></div>`;
+      html += `<div class="cv-facts"><div>${IM.ico('calendar')}<span><small>Date</small><b>${IM.esc(IM.fmtRange(c.start, c.end))}</b></span></div><div>${IM.ico('clock')}<span><small>Orari</small><b>${IM.esc(c.hours)}</b></span></div><div>${IM.ico('ticket')}<span><small>Ingresso</small><b>${IM.esc(c.price)}</b></span></div><div>${IM.ico('user')}<span><small>Tatuatori</small><b>${Math.max(c.artists || 0, IM.lineup.tats(c).length)}${IM.lineup.tats(c).length >= (c.artists || 0) ? '' : '+'}</b></span></div></div>`;
       html += `<p class="cv-desc">${IM.esc(c.desc)}</p>`;
+      html += IM.social.row(c);
+      if (IM.social.mail(c)) html += `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(c))}">${IM.esc(IM.social.mail(c))}</a></b></div>`;
       if (c.contests && c.contests.length) html += `<div class="tags cv-contests">${c.contests.map((t) => H.pill('🏆 ' + IM.esc(t), 'orange')).join('')}</div>`;
       const me = IM.role() === 'guest' ? IM.myArtist() : null, joined = me && (c.artistIds || []).includes(me.id);
       if (st !== 'past' && me) html += `<div class="row-btns"><button class="btn ${joined ? 'green' : 'primary'}" data-a="cvJoin" data-id="${c.id}">${IM.ico(joined ? 'check' : 'flag')} ${joined ? 'Ci sei come artista!' : 'Partecipo come artista'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`
         + (joined ? `<div class="note">${IM.ico('calendar')} <span>È nel tuo <b>diario di rotta</b>, in alto a sinistra, insieme alle tappe negli studi.</span></div>` : '');
+      else if (st !== 'past' && IM.role() === 'shop') html += IM.lineup.shopJoinHTML(c) + `<button class="btn block" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button>`;
       else if (st !== 'past') html += `<div class="row-btns"><button class="btn ${going ? 'green' : 'primary'}" data-a="cvGoing" data-id="${c.id}">${IM.ico(going ? 'check' : 'flag')} ${going ? 'Ci vai!' : 'Ci vado!'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`;
       html += IM.lineup.section(c);
       const lineupIds = new Set(IM.lineup.list(c).map((a) => a.artistId).filter(Boolean));
@@ -308,6 +311,8 @@
         <div class="two"><label class="fld"><span>Orari</span><input name="hours" maxlength="20" value="${c ? v('hours') : '12:00 – 23:00'}"></label><label class="fld"><span>Ingresso</span><input name="price" maxlength="30" value="${c ? v('price') : '15 € al giorno'}"></label></div>
         <div class="two"><label class="fld"><span>Tatuatori presenti</span><input type="number" name="artists" min="1" max="999" value="${c ? c.artists : 80}"></label><label class="fld"><span>Concorsi (separati da virgola)</span><input name="contests" maxlength="90" value="${c ? IM.esc((c.contests || []).join(', ')) : 'Best of Day, Best of Show'}"></label></div>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="3" maxlength="300">${v('desc')}</textarea></label>
+        ${IM.social.fields(c).replace('I tuoi social', 'Social della convention').replace('il tuo profilo', 'il profilo della fiera')}
+        ${IM.social.mailFields(c)}
         <div class="row-btns"><button type="button" class="btn" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${IM.ico('check')} Salva</button></div>
       </form>`;
   };
@@ -317,6 +322,8 @@
     const start = f.start.value, end = f.end.value;
     if (end < start) { IM.sfx('error'); IM.toast('La data di fine viene prima di quella di inizio.', 'info'); return; }
     const city = G.cityByName(f.city.value); if (!city) return;
+    const so = IM.social.read(f); if (!so) return;
+    const ml = IM.social.readMail(f); if (!ml) return;
     const d = D(); d.conventions = d.conventions || [];
     let c = f.id.value ? CV.get(f.id.value) : null;
     const org = IM.role() === 'organizer';
@@ -325,6 +332,7 @@
     Object.assign(c, { name: f.name.value.trim(), city: city.name, region: city.region, lat: city.lat, lon: city.lon, venue: f.venue.value.trim(), address: f.address.value.trim(),
       start, end, hours: f.hours.value.trim() || '12:00 – 23:00', price: f.price.value.trim() || '—', artists: Math.max(1, +f.artists.value || 1),
       contests: f.contests.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6), desc: f.desc.value.trim(), custom: true });
+    IM.social.apply(c, so, ml);
     cvLog(`Convention salvata: ${c.name} (${c.city}, ${IM.fmtRange(c.start, c.end)})${c.status === 'pending' ? ' · in attesa' : ''}`);
     IM.save(); IM.closeModal(); IM.sfx('coin');
     if (c.status === 'pending') { IM.confetti({ n: 60 }); IM.toast(`«${IM.esc(c.name)}» è stata inviata al Capitano: appena la approva è sulla mappa.`, 'tent', 'gold'); }

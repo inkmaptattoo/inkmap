@@ -196,16 +196,20 @@
   };
 
   const userOf = (P) => ({ id: P.id, role: ROLE_OF(P), name: P.name, seed: P.seed, studioId: P.studio_id, artistId: P.artist_id, email: P.email, pro: P.role === 'tattoo', pierc: P.role === 'piercer' && !P.artist_id, staff: P.role === 'staff' ? { kind: P.staff_kind || 'assistant', perms: Object.assign({}, P.staff_perms || {}), since: P.staff_since ? Date.parse(P.staff_since) : Date.now() } : undefined, learn: P.learn || undefined, schoolId: P.school_id || undefined });
+  // l'email non si legge dalla tabella dei profili: la propria è nell'accesso, quelle degli altri le vede solo
+  // il proprietario, con la funzione crew_emails
+  const PCOLS = 'id,name,role,studio_id,artist_id,seed,game,created_at,staff_kind,staff_perms,staff_since,learn,school_id';
   const loadProfile = async () => {
-    let { data: P, error } = await sb.from('profiles').select('*').eq('id', me).maybeSingle();
+    let { data: P, error } = await sb.from('profiles').select(PCOLS).eq('id', me).maybeSingle();
     if (error) throw error;
     if (!P) {
       // il profilo non c'è (account creato prima del database): lo creo adesso
       const meta = (C.user && C.user.user_metadata) || {};
-      const ins = await sb.from('profiles').insert({ id: me, email: C.user.email, name: (meta.name || C.user.email.split('@')[0]).slice(0, 40), role: kindOf(meta.kind) }).select('*').single();
+      const ins = await sb.from('profiles').insert({ id: me, email: C.user.email, name: (meta.name || C.user.email.split('@')[0]).slice(0, 40), role: kindOf(meta.kind) }).select(PCOLS).single();
       if (ins.error) throw ins.error;
       P = ins.data;
     }
+    P.email = (C.user && C.user.email) || '';
     C.profile = P;
     return P;
   };
@@ -667,6 +671,15 @@
     const c = IM.conv.get(id); if (c && Array.isArray(data)) { c.artistIds = data; settle('conventions', id); }
   };
 
+  // il negozio si segna (o si toglie) da una convention: lo scrive il database, dalla scheda approvata
+  C.convShopJoin = async (id, join) => {
+    settle('conventions', id);
+    const { data, error } = await sb.rpc('conv_shop_join', { p_id: id, p_join: join });
+    if (error) { IM.sfx('error'); IM.toast(errText(error), 'info'); return false; }
+    const c = IM.conv.get(id); if (c && Array.isArray(data)) { c.shops = data; settle('conventions', id); }
+    return true;
+  };
+
   /* ---------- account: registrazione, accesso, uscita ---------- */
   let authKind = 'client';
   const authHTML = (mode, reason) => `<div class="modal-hero"><span class="logo-spin">${IM.art.logo()}</span></div>
@@ -684,7 +697,8 @@
       <label class="fld"><span>Nome e cognome</span><input name="name" required maxlength="40" autocomplete="name" placeholder="Es. Giulia Rossi"></label>
       <label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="email" inputmode="email" autocapitalize="off" placeholder="nome@esempio.it"></label>
       <label class="fld"><span>Password</span><input name="pw" type="password" required minlength="6" autocomplete="new-password" placeholder="Almeno 6 caratteri"></label>
-      <label class="check"><input type="checkbox" name="ok" required><span>Ho capito che è una versione di prova: i miei dati servono solo per provare l'app.</span></label>
+      <p class="tiny muted">${IM.ico('shield', 'tiny')} La tua email non la vede nessun altro utente. La vede solo il proprietario di InkyRoad, per aiutarti se c'è un problema. La password non la vede nessuno.</p>
+      <label class="check"><input type="checkbox" name="ok" required><span>Accetto che il proprietario di InkyRoad possa vedere la mia email per assistenza, e ho capito che è una versione di prova: i miei dati servono solo per provare l'app.</span></label>
       <p class="form-err" id="auth-err" role="alert"></p>
       <button class="btn primary big" type="submit">${IM.ico('check')} Crea il mio account</button>
     </form>` : `<form data-form="cloudIn" class="form auth-form">
@@ -867,8 +881,13 @@
 
   /* ---------- Plancia: la ciurma (account) e i titolari degli studi ---------- */
   C.loadCrew = async () => {
-    const { data, error } = await sb.from('profiles').select('id,email,name,role,studio_id,artist_id,seed,created_at').order('created_at', { ascending: false });
+    const { data, error } = await sb.from('profiles').select('id,name,role,studio_id,artist_id,seed,created_at').order('created_at', { ascending: false });
     if (error) throw error;
+    if (C.isOwner()) {
+      const em = await sb.rpc('crew_emails');
+      if (em.error) console.warn('InkyRoad: email della ciurma', em.error.message);
+      const by = new Map((em.data || []).map((x) => [x.id, x.email])); data.forEach((p) => { p.email = by.get(p.id) || ''; });
+    }
     C.crew = data;
     return data;
   };
@@ -885,7 +904,7 @@
     let html = `<p class="muted small">Qui ci sono tutti gli account. Tocca un tatuatore per affidargli uno studio (per esempio quello di Milano): da quel momento, entrando con il suo account, gestisce agenda, guest, appuntamenti e foto.${C.isOwner() ? ' Puoi anche nominare dei <b>moderatori</b>: approvano studi e tatuatori al posto tuo, ma solo tu puoi nominarli o toglierli.' : ' I ruoli dei moderatori e del Capitano li cambia solo il proprietario.'}</p>`;
     if (waiting.length) html += `<div class="note orange">${IM.ico('door')} <span><b>${waiting.length}</b> ${waiting.length === 1 ? 'tatuatore aspetta' : 'tatuatori aspettano'} uno studio.</span></div>`;
     if (pcWait.length) html += `<div class="note orange">${IM.ico('gem')} <span><b>${pcWait.length}</b> ${pcWait.length === 1 ? 'piercer aspetta di essere collegato' : 'piercer aspettano di essere collegati'} a uno studio (trovi le loro richieste in <b>Richieste</b>).</span></div>`;
-    html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca nome o email…" value="${IM.esc(S.ui.cq || '')}" data-in="cq"></label>`;
+    html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="${C.isOwner() ? 'Cerca nome o email…' : 'Cerca nome…'}" value="${IM.esc(S.ui.cq || '')}" data-in="cq"></label>`;
     html += '<div id="cq-res">' + (list.length ? list.map((p) => {
       const [l, k] = ROLE_PILL[p.role] || ['?', 'grey'];
       const s = p.studio_id ? IM.studio(p.studio_id) : null, a = p.artist_id ? IM.artist(p.artist_id) : null;

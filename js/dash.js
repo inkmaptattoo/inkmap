@@ -346,7 +346,7 @@
     if (tab === 'req') html += reqs.length ? reqs.map((r) => { const a = r.artistId ? IM.artist(r.artistId) : null; return `<div class="card req ${r.status}"><div class="req-h"><b>${IM.esc(r.clientName)}</b>${h.pill(r.status === 'nuova' ? 'Nuova' : r.status === 'risposta' ? 'Risposta' : 'Archiviata', r.status === 'nuova' ? 'orange' : r.status === 'risposta' ? 'green' : 'grey')}</div><p>${IM.esc(r.idea)}</p>${r.img ? `<img class="tk-shot" src="${r.img}" alt="Riferimento">` : ''}<small class="muted">${IM.esc(r.style)} · ${IM.esc(r.zone)} · taglia ${r.size} · ${IM.esc(r.budget)}${a ? ' · per ' + IM.esc(a.name) : ''} · ${IM.timeAgo(r.t)}</small>${r.status === 'nuova' ? `<div class="row-btns"><button class="btn primary" data-a="reqReply" data-id="${r.id}">${IM.ico('chat')} Rispondi in chat</button><button class="btn ghost" data-a="reqArchive" data-id="${r.id}">Archivia</button></div>` : ''}</div>`; }).join('') : h.empty('Nessuna richiesta ricevuta.', 'send');
     if (tab === 'pub') html += publishForms(sid, IM.artistsOf(sid));
     if (tab === 'art') {
-      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
+      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${stf ? '' : `<button class="icon-btn" data-a="soArtEdit" data-id="${a.id}" aria-label="Instagram, TikTok e Facebook di ${IM.esc(a.name)}">${IM.ico('insta')}</button>`}${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
       html += `<form data-form="addArtist" class="form card pad"><b>Aggiungi un artista resident</b>
         <div class="kind-seg" role="radiogroup" aria-label="Che cosa fa"><label><input type="radio" name="kind" value="tattoo" checked data-ch="artKind"><span>✒️ Tatuatore</span></label><label><input type="radio" name="kind" value="piercer" data-ch="artKind"><span>💎 Piercer</span></label></div>
         <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40"></label><label class="fld"><span>Soprannome</span><input name="alias" maxlength="20"></label></div>
@@ -361,8 +361,10 @@
         <datalist id="tag-list">${IM.dataDefs.STYLE_TAGS.map((t) => `<option value="${t}">`).join('')}</datalist>
         <div class="fld"><span>Giorni di apertura</span><div class="days">${['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map((d, i) => `<label><input type="checkbox" name="day" value="${i + 1}" ${s.hours.days.includes(i + 1) ? 'checked' : ''}><b>${d}</b></label>`).join('')}</div></div>
         <div class="two"><label class="fld"><span>Apre alle</span><input type="time" name="from" value="${s.hours.from}"></label><label class="fld"><span>Chiude alle</span><input type="time" name="to" value="${s.hours.to}"></label></div>
-        <div class="two"><label class="fld"><span>Numero WhatsApp dello studio</span><input name="wa" type="tel" maxlength="20" value="${IM.esc(s.wa || '')}" placeholder="Es. 333 1234567" autocomplete="off"></label><label class="fld"><span>Instagram</span><input name="insta" maxlength="40" value="${IM.esc(s.insta || '')}" placeholder="@nomestudio" autocapitalize="off"></label></div>
+        ${IM.social.fields(s)}
+        <label class="fld"><span>Numero WhatsApp dello studio</span><input name="wa" type="tel" maxlength="20" value="${IM.esc(s.wa || '')}" placeholder="Es. 333 1234567" autocomplete="off"></label>
         <label class="switch"><input type="checkbox" name="waOn" ${s.waOn ? 'checked' : ''}><span class="sw"></span><b>Mostra il bottone «WhatsApp» ai clienti registrati</b></label>
+        ${IM.social.mailFields(s)}
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva la scheda</button></form>`;
     }
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket aperto.', 'bug'));
@@ -400,13 +402,16 @@
   };
   IM.F.editStudio = (f) => {
     const s = IM.studio(f.id.value);
+    const so = IM.social.read(f); if (!so) return;
+    const ml = IM.social.readMail(f); if (!ml) return;
+    IM.social.apply(s, so, ml);
     s.tagline = f.tagline.value.trim() || s.tagline; s.desc = f.desc.value.trim() || s.desc;
     const tags = f.tags.value.split(/[\s,]+/).filter(Boolean).map(IM.tagNorm).filter((t) => t.length > 1);
     if (tags.length) s.tags = Array.from(new Set(tags)).slice(0, 8);
     const days = Array.from(f.day).filter((c) => c.checked).map((c) => +c.value);
     if (days.length) s.hours.days = days;
     s.hours.from = f.from.value || s.hours.from; s.hours.to = f.to.value || s.hours.to;
-    if (f.wa) { s.wa = f.wa.value.trim().slice(0, 20); s.waOn = !!f.waOn.checked && !!s.wa.replace(/[^0-9]/g, ''); s.insta = f.insta.value.trim().replace(/^.*instagram\.com\//i, '').replace(/[/?].*$/, '').slice(0, 40); }
+    if (f.wa) { s.wa = f.wa.value.trim().slice(0, 20); s.waOn = !!f.waOn.checked && !!s.wa.replace(/[^0-9]/g, ''); }
     IM.save(); IM.applyFilters(); IM.sfx('pop'); IM.toast('Scheda salvata!', 'check'); IM.refresh();
   };
   function publishForms(sid, arts) {
@@ -468,6 +473,7 @@
     if (tab === 'pub') html += publishForms(null, [a]);
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket.', 'bug'));
     if (tab === 'set') {
+      html += h.sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
       html += h.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(gCoins)} in tutto</small>`) + IM.pro.giftList((g) => g.artistId === a.id, 5);
       html += h.sec('Notifiche') + (notifs.length ? notifs.map((n) => `<div class="notif ${n.read ? '' : 'unread'}">${IM.ico('bell')}<span>${IM.esc(n.text)}<small>${IM.timeAgo(n.t)}</small></span></div>`).join('') : h.empty('Nessuna notifica.', 'bell'));
       notifs.forEach((n) => { n.read = true; }); IM.save(); setTimeout(IM.renderNav, 0);
@@ -610,7 +616,7 @@
       body = `<div class="rd-cover">${IM.art.cover(fake)}</div>
         <div class="rd-grid"><div class="rd-map">${IM.map.miniSVG(p.region, p.lat, p.lon)}</div><div>
           <div class="kv"><span>Titolare</span><b>${IM.esc(p.owner)}</b></div>
-          <div class="kv"><span>Email</span><b>${IM.esc(p.email)}</b></div>
+          ${IM.social.reqMailRow(r)}
           <div class="kv"><span>P.IVA</span><b>${IM.esc(p.piva)} ${ok ? h.pill('✓ formato valido', 'green') : h.pill('⚠ non valida', 'red')}</b></div>
           <div class="kv"><span>Indirizzo</span><b>${IM.esc(p.address)}, ${IM.esc(p.cap)} ${IM.esc(p.city)}</b></div>
           <div class="kv"><span>Regione</span><b>${IM.esc(G.regionById(p.region).name)}</b></div>
@@ -618,7 +624,7 @@
         <div class="tags">${p.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}</div><p>${IM.esc(p.desc)}</p>`;
     } else {
       body = `<div class="rd-grid"><div class="rd-map">${IM.map.miniSVG(null, (p.tour[0] || {}).lat, (p.tour[0] || {}).lon)}</div><div>
-          <div class="kv"><span>Email</span><b>${IM.esc(p.email)}</b></div><div class="kv"><span>Base</span><b>${IM.esc(p.from || '—')}</b></div>
+          ${IM.social.reqMailRow(r)}<div class="kv"><span>Base</span><b>${IM.esc(p.from || '—')}</b></div>
           <div class="kv"><span>Stili</span><b>${p.tags.join(' ')}</b></div></div></div><p>${IM.esc(p.bio)}</p>
         <div class="timeline">${(p.tour || []).map((st, i) => `<div class="stop next"><span class="stop-n">${i + 1}</span><span class="stop-b"><b>${IM.esc(st.city)}</b><small>${st.studioId && IM.studio(st.studioId) ? IM.esc(IM.studio(st.studioId).name) : 'Da confermare'} · ${IM.fmtRange(st.start, st.end)}</small></span></div>`).join('')}</div>`;
     }
@@ -646,7 +652,7 @@
     IM.closeModal();
     if (r.kind === 'studio') {
       const id = IM.uid('s');
-      const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, email: p.email, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
+      const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
       D().studios.push(s);
       const a = { id: id + '-a0', name: p.owner, alias: '', studioId: id, guest: false, tags: p.tags.slice(0, 2), years: 5, seed: IM.hash(p.owner), bio: 'Fondatore di ' + p.name + '. Tatua su appuntamento.', status: 'approved' };
       D().artists.push(a);
@@ -666,7 +672,7 @@
       });
     } else {
       const id = IM.uid('g');
-      const a = { id, name: p.name, alias: p.alias || '', studioId: null, guest: true, from: p.from, tags: p.tags.slice(), years: 4, seed: IM.hash(p.name), bio: p.bio, status: 'approved', userId: who, tour: (p.tour || []).map((st) => Object.assign({}, st)) };
+      const a = Object.assign({ id, name: p.name, alias: p.alias || '', studioId: null, guest: true, from: p.from, tags: p.tags.slice(), years: 4, seed: IM.hash(p.name), bio: p.bio, status: 'approved', userId: who, tour: (p.tour || []).map((st) => Object.assign({}, st)) }, IM.social.pick(p));
       D().artists.push(a);
       IM.notify(who, '🎉 Il tuo profilo guest è verificato: il tuo tour è sulla mappa!');
       // lavori disegnati di esempio solo nella demo: online il profilo parte vuoto e mostra solo foto vere
@@ -683,8 +689,8 @@
   const WZ_STEPS = ['Lo studio', 'Dove si trova', 'Stile e chat', 'Riepilogo'];
   IM.A.wizard = () => {
     if ((IM.cloud && IM.cloud.on) && IM.role() === 'visitor') { IM.openAuth('Per registrare il tuo studio crea prima un account da tatuatore (gratis, 20 secondi).', { kind: 'tattoo' }); return; }
-    IM._wz = { step: 0, d: { name: '', owner: '', email: '', phone: '', piva: '', region: 'lom', city: 'Milano', address: '', cap: '', tags: [], desc: '', chatEnabled: true } };
-    if (IM.role() !== 'visitor' && IM.role() !== 'admin' && IM.me()) { IM._wz.d.owner = IM.me().name; if (IM.me().email) IM._wz.d.email = IM.me().email; }
+    IM._wz = { step: 0, d: { name: '', owner: '', phone: '', piva: '', region: 'lom', city: 'Milano', address: '', cap: '', tags: [], desc: '', chatEnabled: true } };
+    if (IM.role() !== 'visitor' && IM.role() !== 'admin' && IM.me()) { IM._wz.d.owner = IM.me().name; }
     renderWizard();
   };
   function renderWizard(err) {
@@ -693,8 +699,7 @@
     let body = '';
     if (st === 0) body = `<label class="fld"><span>Nome dello studio *</span><input name="name" required maxlength="40" value="${IM.esc(d.name)}" placeholder="Es. Corallo Nero Tattoo" autofocus></label>
       <label class="fld"><span>Titolare *</span><input name="owner" required maxlength="40" value="${IM.esc(d.owner)}" placeholder="Nome e cognome"></label>
-      <div class="two"><label class="fld"><span>Email *</span><input name="email" type="email" required value="${IM.esc(d.email)}" placeholder="studio@esempio.it"></label>
-      <label class="fld"><span>Telefono</span><input name="phone" type="tel" value="${IM.esc(d.phone)}" placeholder="Facoltativo"></label></div>
+      <label class="fld"><span>Telefono</span><input name="phone" type="tel" value="${IM.esc(d.phone)}" placeholder="Facoltativo"></label>
       <label class="fld"><span>Partita IVA * <small>(11 cifre: l'owner la verifica prima di approvare)</small></span><input name="piva" required inputmode="numeric" pattern="\\d{11}" maxlength="11" value="${IM.esc(d.piva)}" placeholder="01234567897"></label>`;
     if (st === 1) {
       const c = G.cityByName(d.city);
@@ -719,7 +724,7 @@
   }
   const wzCollect = (f) => {
     const d = IM._wz.d;
-    ['name', 'owner', 'email', 'phone', 'piva', 'region', 'city', 'address', 'cap', 'desc'].forEach((k) => { if (f[k]) d[k] = f[k].value.trim(); });
+    ['name', 'owner', 'phone', 'piva', 'region', 'city', 'address', 'cap', 'desc'].forEach((k) => { if (f[k]) d[k] = f[k].value.trim(); });
     if (f.chat) d.chatEnabled = f.chat.checked;
   };
   IM.IN.wzRegion = (el) => { const d = IM._wz.d; wzCollect(el.form.elements); d.region = el.value; d.city = G.citiesOf(d.region)[0].name; renderWizard(); };
@@ -732,7 +737,7 @@
     let err = '';
     if (W.step === 0) {
       if (!d.name || !d.owner) err = 'Nome dello studio e titolare sono obbligatori.';
-      else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) err = 'L\'email non sembra valida.';
+
       else if (!/^\d{11}$/.test(d.piva)) err = 'La partita IVA deve avere 11 cifre.';
     }
     if (W.step === 1) { if (!d.address) err = 'Scrivi via e numero civico.'; else if (!/^\d{5}$/.test(d.cap)) err = 'Il CAP deve avere 5 cifre.'; }
@@ -761,7 +766,8 @@
     IM.modal(`<h3>${IM.ico('ship')} Diventa guest artist verificato</h3><p class="muted">Dopo l'approvazione chiunque potrà cercarti e vedere il tuo tour sulla mappa.</p>
       <form data-form="guestReq" class="form">
         <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40" value="${IM.esc(me.name || '')}"></label><label class="fld"><span>Nome d'arte</span><input name="alias" maxlength="20"></label></div>
-        <div class="two"><label class="fld"><span>Email *</span><input name="email" type="email" required value="${IM.esc(me.email || '')}"></label><label class="fld"><span>Città di base</span><input name="from" maxlength="30"></label></div>
+        <label class="fld"><span>Città di base</span><input name="from" maxlength="30"></label>
+        ${IM.social.fields({})}
         <label class="fld"><span>Stili (separati da spazio) *</span><input name="tags" required placeholder="#blackwork #darkart"></label>
         <label class="fld"><span>Presentati in due righe</span><textarea name="bio" rows="2" maxlength="300"></textarea></label>
         ${row(0, 'Milano', IM.addDays(IM.today(), 30), IM.addDays(IM.today(), 34))}${row(1, 'Roma', IM.addDays(IM.today(), 40), IM.addDays(IM.today(), 44))}${row(2, '', '', '')}
@@ -776,8 +782,9 @@
       tour.push({ id: IM.uid('ts'), city: c.name, region: c.region, lat: s ? s.lat : c.lat, lon: s ? s.lon : c.lon, studioId: s ? s.id : null, start: a, end: b < a ? a : b });
     }
     if (!tour.length) { IM.sfx('error'); IM.toast('Aggiungi almeno una tappa con le date.', 'info'); return; }
+    const so = IM.social.read(f); if (!so) return;
     const tags = f.tags.value.split(/[\s,]+/).filter(Boolean).map(IM.tagNorm).filter((t) => t.length > 1);
-    D().requests.unshift({ id: IM.uid('r'), uid: IM.userId(), kind: 'guest', status: 'pending', t: now(), note: '', payload: { ownerUserId: IM.userId(), name: f.name.value.trim(), alias: f.alias.value.trim(), email: f.email.value.trim(), from: f.from.value.trim(), tags: tags.length ? tags : ['#flash'], bio: f.bio.value.trim() || 'Guest artist in viaggio.', tour } });
+    D().requests.unshift({ id: IM.uid('r'), uid: IM.userId(), kind: 'guest', status: 'pending', t: now(), note: '', payload: Object.assign({ ownerUserId: IM.userId(), name: f.name.value.trim(), alias: f.alias.value.trim(), from: f.from.value.trim(), tags: tags.length ? tags : ['#flash'], bio: f.bio.value.trim() || 'Guest artist in viaggio.', tour }, IM.social.pick(so)) });
     IM.save(); IM.renderNav(); IM.sfx('level');
     IM.modal(`<div class="modal-hero emoji bounce">⛵</div><h3 class="pirate center">Richiesta inviata!</h3><p class="center">L'owner verifica il tuo profilo. Dopo l'approvazione il tuo tour compare sulla mappa.</p>
       ${(IM.cloud && IM.cloud.on) ? `<button class="btn primary big block" data-a="closeModal">${IM.ico('check')} Ok</button>` : `<button class="btn primary big block" data-a="asAdmin">${IM.ico('crown')} Approvala ora (ruolo Admin)</button><button class="btn block" data-a="closeModal">Più tardi</button>`}`, { cls: 'narrow' });

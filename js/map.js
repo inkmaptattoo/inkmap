@@ -40,6 +40,15 @@
   M.rel = () => cam.k / k0;
 
   /* ---------- costruzione ---------- */
+  // Tratteggio dei Paesi esteri: righe vere in un solo tracciato. Con un <pattern> il ridisegno della mappa
+  // costava il doppio (misurato sull'iMac: 103 ms contro 50) e zoomando la mappa andava a scatti.
+  const hatchPath = () => {
+    const a = 35 * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), X0 = -200, X1 = 1380, Y0 = -180, Y1 = 1390;
+    const q = [[X0, Y0], [X1, Y0], [X0, Y1], [X1, Y1]], n = q.map(([x, y]) => x * c + y * s), t = q.map(([x, y]) => y * c - x * s);
+    const t0 = Math.min(...t), t1 = Math.max(...t); let d = '';
+    for (let o = Math.floor(Math.min(...n) / 7) * 7; o < Math.max(...n); o += 7) d += `M${(o * c - t0 * s).toFixed(1)} ${(o * s + t0 * c).toFixed(1)}L${(o * c - t1 * s).toFixed(1)} ${(o * s + t1 * c).toFixed(1)}`;
+    return d;
+  };
   M.init = (el, handlers) => {
     host = el; H_ = handlers || {};
     const landPaths = [G.ITALY, G.SICILY, G.SARDINIA, G.ELBA].map((p) => G.smoothPath(p));
@@ -88,7 +97,7 @@
         <defs>
           <clipPath id="imLandClip">${landPaths.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
           <clipPath id="imForeignClip">${foreignPaths.map((d) => `<path d="${d}"/>`).join('')}</clipPath>
-          <pattern id="imHatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0 V7" stroke="#b89a66" stroke-width="1.1" opacity=".55"/></pattern>
+
           <clipPath id="imAv15"><circle r="15"/></clipPath>
         </defs>
         <g id="world">
@@ -96,7 +105,7 @@
           <g id="L-glow">${glow(34, 0.16)}${glow(20, 0.22)}${glow(9, 0.35)}</g>
           <g id="L-foreign">
             ${foreignPaths.map((d) => `<path d="${d}" class="foreign"/>`).join('')}
-            <g clip-path="url(#imForeignClip)">${foreignPaths.map((d) => `<path d="${d}" fill="url(#imHatch)"/>`).join('')}</g>
+            <g clip-path="url(#imForeignClip)"><path class="hatch" d="${hatchPath()}"/></g>
             ${foreignPaths.map((d) => `<path d="${d}" class="foreign-line" vector-effect="non-scaling-stroke"/>`).join('')}
           </g>
           <g id="L-land">
@@ -183,7 +192,8 @@
     const Tx = c.x * (1 - r) + (rend.x - cam.x) * cam.k, Ty = c.y * (1 - r) + (rend.y - cam.y) * cam.k;
     // il margine disegnato copre ancora tutta la vista? e l'ingrandimento non sgrana troppo? altrimenti si ridisegna
     const covered = Tx - r * PAD <= 0 && Ty - r * PAD <= 0 && Tx + r * (W + PAD) >= W && Ty + r * (H + PAD) >= H;
-    if (!covered || r < (fly === true ? 0.55 : 0.62) || r > (fly === true ? 3 : 1.6)) { apply(); return; }
+    // ogni ridisegno a metà gesto è uno scatto: meglio una mappa un po' morbida per un attimo, nitida appena ci si ferma
+    if (!covered || r < 0.5 || r > (fly === true ? 3 : 2.6)) { apply(); return; }
     if (r === 1 && Tx === 0 && Ty === 0) { if (stageMoved) { stage.style.transform = ''; stageMoved = false; } return; }
     stage.style.transform = `translate(${Tx.toFixed(1)}px,${Ty.toFixed(1)}px) scale(${r.toFixed(5)})`;
     stageMoved = true;
@@ -392,7 +402,7 @@
       const w = toWorld(p.x, p.y), c = vc();
       cam.k = nk; cam.x = w.x - (p.x - c.x) / nk; cam.y = w.y - (p.y - c.y) / nk;
       clampCam(); gQueue();
-      clearTimeout(wheelT); wheelT = setTimeout(gEnd, 150);
+      clearTimeout(wheelT); wheelT = setTimeout(gEnd, 220);
     }, { passive: false });
 
     svg.addEventListener('dblclick', (e) => {

@@ -190,7 +190,7 @@
         html += `<p>${IM.esc(s.desc)}</p>
           <div class="street">${IM.art.streetMap(s)}<a class="btn small street-btn" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}" target="_blank" rel="noopener">${IM.ico('map')} Apri in Maps</a></div>
           <div class="hours">${DAYS.map((dn, i) => `<div class="${i + 1 === wd ? 'today' : ''}"><span>${dn}</span><b>${s.hours.days.includes(i + 1) ? s.hours.from + '–' + s.hours.to : 'Chiuso'}</b></div>`).join('')}</div>
-          <div class="kv"><span>${IM.ico('mail')} Email</span><b>${IM.esc(s.email)}</b></div>
+          ${IM.social.mail(s) ? `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(s))}">${IM.esc(IM.social.mail(s))}</a></b></div>` : ''}
           <div class="kv"><span>${IM.ico('calendar')} Dal</span><b>${s.founded}</b></div>
           <div class="kv"><span>${IM.ico('shield')} Verifica</span><b>Studio approvato da InkyRoad</b></div>
           <button class="link small" data-a="newTicket">${IM.ico('bug', 'tiny')} Qualcosa non va in questa pagina? Segnala un bug</button>`;
@@ -289,7 +289,8 @@
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
         <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
-        <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>`;
+        <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>${IM.social.row(a)}
+        ${IM.social.mail(a) ? `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(a))}">${IM.esc(IM.social.mail(a))}</a></b></div>` : ''}`;
       const mine = IM.role() === 'guest' && IM.myArtist() && IM.myArtist().id === a.id;
       if (IM.idee && !mine && a.kind !== 'piercer') html += IM.idee.followBtn(a);
       const canBook = a.guest ? IM.cal.futureStops(a).some((st) => st.studioId) : !!s;
@@ -541,19 +542,18 @@
   };
 })(window.IM);
 
-/* ===== bottoni WhatsApp e Instagram nella scheda dello studio ===== */
+/* ===== bottoni WhatsApp e social nella scheda dello studio (i social sono in js/social.js) ===== */
 (function (IM) {
-  const insta = (i) => String(i || '').replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, '');
+
   const wa = (p) => { let t = String(p || '').replace(/[^\d+]/g, '').replace(/^\+/, ''); if (t.startsWith('00')) t = t.slice(2); if (t && !t.startsWith('39')) t = '39' + t; return t; };
   IM.socialRow = (s) => {
-    const ig = insta(s.insta), w = s.waOn ? wa(s.wa) : '';
-    if (!ig && !w) return '';
+    const so = IM.social.btns(s), w = s.waOn ? wa(s.wa) : '';
+    if (!so && !w) return '';
     const text = encodeURIComponent(`Ciao ${s.name}! Ti ho trovato su InkyRoad e vorrei informazioni per un tatuaggio.`);
     const waBtn = !w ? '' : IM.me()
       ? `<a class="btn wa-btn" href="https://wa.me/${w}?text=${text}" target="_blank" rel="noopener">${IM.ico('chat')} Scrivi su WhatsApp</a>`
       : `<button class="btn wa-btn" data-a="waLogin">${IM.ico('chat')} Accedi per scrivere su WhatsApp</button>`;
-    const igBtn = ig ? `<a class="btn ig-btn" href="https://instagram.com/${ig}" target="_blank" rel="noopener">${IM.ico('camera')} Instagram</a>` : '';
-    return `<div class="social-row">${waBtn}${igBtn}</div>`;
+    return `<div class="social-row">${waBtn}${so}</div>`;
   };
   IM.A.waLogin = () => IM.requireAccount('scrivere allo studio su WhatsApp');
 })(window.IM);

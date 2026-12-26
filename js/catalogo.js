@@ -140,7 +140,7 @@
     const msg = encodeURIComponent(orderText(s, p));
     const btns = [];
     if (s.phone) btns.push(`<a class="btn primary" href="https://wa.me/${tel(s.phone)}?text=${msg}" target="_blank" rel="noopener" data-a="prOrder" data-sid="${s.id}">${IM.ico('chat')} Ordina su WhatsApp</a>`);
-    if (s.email) btns.push(`<a class="btn ${s.phone ? '' : 'primary'}" href="mailto:${esc(s.email)}?subject=${encodeURIComponent('Ordine da InkyRoad · ' + CODE)}&body=${msg}" data-a="prOrder" data-sid="${s.id}">${IM.ico('mail')} Ordina per email</a>`);
+    if (IM.social.mail(s)) btns.push(`<a class="btn ${s.phone ? '' : 'primary'}" href="mailto:${esc(IM.social.mail(s))}?subject=${encodeURIComponent('Ordine da InkyRoad · ' + CODE)}&body=${msg}" data-a="prOrder" data-sid="${s.id}">${IM.ico('mail')} Ordina per email</a>`);
     IM.sfx('pop');
     IM.modal(`<div class="pr-big ${pct >= HOT ? 'hot' : ''}">${CT.art(p)}${pct ? `<i class="pr-badge big">-${pct}%</i>` : ''}</div>
       ${p.brand ? `<p class="pr-brand big">${esc(p.brand)}</p>` : ''}<h3>${esc(p.name)}</h3>

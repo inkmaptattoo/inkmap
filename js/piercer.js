@@ -154,7 +154,7 @@
         <div class="row-btns"><button class="btn primary" type="submit">${IM.ico('upload')} Pubblica</button>${IM.cloud && IM.cloud.on ? '' : `<button class="btn" type="button" data-a="pcDemoWork">${IM.ico('sparkle')} Genera un piercing di prova</button>`}</div></form>`;
       html += H.sec('Le mie foto', `<small class="muted">${works.length}</small>`) + (works.length ? `<div class="gallery">${works.map(H.workTile).join('')}</div>` : H.empty('Nessuna foto ancora.', 'camera'));
     }
-    if (tab === 'prof') html += profileForm(a);
+    if (tab === 'prof') html += profileForm(a) + H.sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => kit().ticketCard(t, false)).join('') : H.empty('Nessun ticket.', 'bug'));
     return { title: 'La mia postazione', icon: 'gem', html, wide: true };
   };
@@ -218,7 +218,7 @@
     IM.modal(`<div class="modal-hero emoji bounce">💎</div><h3 class="pirate center">Lavori in uno studio?</h3>
       <p class="muted center">Scegli lo studio e racconta cosa fai: il Capitano verifica e ti collega. Da lì hai la tua agenda, le tue foto e il tuo profilo nella scheda dello studio.</p>
       <form data-form="pcReq" class="form">
-        <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40" value="${IM.esc(me.name || '')}"></label><label class="fld"><span>Email *</span><input name="email" type="email" required value="${IM.esc(me.email || '')}"></label></div>
+        <label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40" value="${IM.esc(me.name || '')}"></label>
         <label class="fld"><span>Studio in cui lavori *</span><select name="sid" required><option value="">— scegli lo studio —</option>${list.map((s) => `<option value="${s.id}">${IM.esc(s.city)} · ${IM.esc(s.name)}</option>`).join('')}</select></label>
         <label class="fld"><span>Anni di esperienza</span><input name="years" type="number" min="0" max="60" value="3"></label>
         <div class="fld"><span>Le tue specialità</span><div class="pc-tags">${PC.TAGS.map((t, i) => `<label><input type="checkbox" name="tag" value="${t}" ${i < 2 ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div></div>
@@ -231,7 +231,7 @@
     if (!s) { const e = IM.$('#pc-err'); if (e) e.textContent = 'Scegli lo studio in cui lavori.'; return; }
     const tags = Array.from(form.querySelectorAll('input[name=tag]:checked')).map((x) => x.value).slice(0, 8);
     D().requests.unshift({ id: IM.uid('r'), uid: IM.userId(), kind: 'piercer', status: 'pending', t: now(), note: '',
-      payload: { ownerUserId: IM.userId(), name: f.name.value.trim().slice(0, 40), email: f.email.value.trim().slice(0, 80), studioId: s.id, studioName: s.name, city: s.city,
+      payload: { ownerUserId: IM.userId(), name: f.name.value.trim().slice(0, 40), studioId: s.id, studioName: s.name, city: s.city,
         tags: tags.length ? tags : ['#lobo'], years: Math.max(0, Math.min(60, Math.floor(+f.years.value || 0))), bio: f.bio.value.trim().slice(0, 300) || 'Piercer.' } });
     IM.save(); IM.renderNav(); IM.sfx('level');
     const online = IM.cloud && IM.cloud.on;
@@ -244,7 +244,7 @@
   PC.reqBody = (r) => {
     const p = r.payload, s = IM.studio(p.studioId), H = h();
     return `${s ? `<button class="card row-card" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(s.address)}, ${IM.esc(s.city)}${s.ownerId ? '' : ' · senza titolare'}</small></span>${IM.ico('chevron')}</button>` : `<div class="note red">${IM.ico('info')} <span>Lo studio scelto non è più sulla mappa.</span></div>`}
-      <div class="kv"><span>Email</span><b>${IM.esc(p.email || '—')}</b></div><div class="kv"><span>Esperienza</span><b>${p.years || 0} anni</b></div>
+      ${IM.social.reqMailRow(r)}<div class="kv"><span>Esperienza</span><b>${p.years || 0} anni</b></div>
       <div class="tags">${(p.tags || []).map((t) => H.pill(IM.esc(t), 'orange')).join('')}</div><p>${IM.esc(p.bio || '')}</p>
       <div class="note">${IM.ico('info')} <span>Prima di approvare, se puoi, chiedi conferma allo studio. Approvando, il piercer compare nella scheda di <b>${IM.esc(p.studioName || (s && s.name) || 'questo studio')}</b> e il suo account viene collegato.</span></div>`;
   };
