@@ -169,7 +169,7 @@
 `;
       if (guests.length) {
         html += h.sec('Guest in arrivo qui');
-        html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${a.tags.join(' ')}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
+        html += guests.map(({ a, st }) => `<button class="card row-card" data-a="tour" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${IM.fmtRange(st.start, st.end)} · ${IM.esc(a.tags.join(" "))}</small></span>${IM.stopStatus(st) === 'now' ? h.pill('Qui ora!', 'orange') : IM.ico('chevron')}</button>`).join('');
       }
       const T = (k, label, n) => `<button class="tab ${tab === k ? 'on' : ''}" data-a="stab" data-t="${k}">${label}${n != null ? ` <i>${n}</i>` : ''}</button>`;
       html += `<div class="tabs scroll">${T('artisti', 'Artisti', arts.length)}${T('agenda', 'Agenda')}${T('lavori', 'Lavori', works.length)}${sks.length ? T('sketch', '✏️ Sketch', sks.length) : ''}${T('post', 'Post', posts.length)}${T('info', 'Info')}</div><div class="tab-body">`;
@@ -341,7 +341,7 @@
       const a = IM.artist(id);
       if (!a) return { title: 'Rotta', html: h.empty('Artista non trovato.') };
       const stops = sortedStops(a);
-      let html = `<div class="card row-card plain">${h.av(a, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${stops.length} tappe · ${a.tags.join(' ')}</small></span></div>
+      let html = `<div class="card row-card plain">${h.av(a, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}</b><small>${stops.length} tappe · ${IM.esc(a.tags.join(" "))}</small></span></div>
         <div class="row-btns"><button class="btn primary" data-a="replayTour" data-id="${id}">${IM.ico('replay')} Rigioca</button>${IM.cal.futureStops(a).some((st) => st.studioId) ? `<button class="btn" data-a="book" data-aid="${id}">${IM.ico('calendar')} Prenota</button>` : ''}<button class="btn" data-a="artist" data-id="${id}">${IM.ico('user')} Profilo</button></div>
         <div class="timeline">${stops.map((st, i) => {
           const s = st.studioId ? IM.studio(st.studioId) : null, stt = IM.stopStatus(st);

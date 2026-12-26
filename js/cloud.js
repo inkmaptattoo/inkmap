@@ -75,7 +75,7 @@
   const loadLib = () => new Promise((res, rej) => {
     if (window.supabase && window.supabase.createClient) return res();
     const s = document.createElement('script');
-    s.src = LIB; s.onload = () => res(); s.onerror = () => rej(new Error('failed to fetch supabase-js'));
+    s.src = LIB; s.integrity = 'sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u'; s.crossOrigin = 'anonymous'; s.onload = () => res(); s.onerror = () => rej(new Error('failed to fetch supabase-js'));
     document.head.appendChild(s);
   });
 
@@ -173,6 +173,15 @@
   };
   const busyRow = (b) => ({ id: b.id, studioId: b.studio_id, artistId: b.artist_id, date: b.day, time: b.start_time, dur: b.dur, status: b.status, kind: b.kind || 'small', clientId: null, clientName: 'Occupato', note: '', t: 0, _ro: 1 });
 
+  /* Tutto quello che arriva dal database può averlo scritto chiunque: tolgo i caratteri con cui si può infilare
+     del codice nella pagina (< > e le virgolette dritte diventano ‹ › e ”). Vale per ogni testo, anche annidato. */
+  const DIRTY = /[<>"]/, SWAP = { '<': '‹', '>': '›', '"': '”' };
+  const scrub = C.scrub = (v) => {
+    if (typeof v === 'string') return DIRTY.test(v) ? v.replace(/[<>"]/g, (c) => SWAP[c]) : v;
+    if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = scrub(v[i]); return v; }
+    if (v && typeof v === 'object') { Object.keys(v).forEach((k) => { if (DIRTY.test(k)) delete v[k]; else v[k] = scrub(v[k]); }); }
+    return v;
+  };
   const loadAll = async () => {
     const d = { users: {} };
     COLS.forEach((c) => { d[c] = []; });
@@ -180,7 +189,7 @@
     for (let from = 0; ; from += N) {
       const { data, error } = await sb.from('docs').select('col,id,data').order('col').order('id').range(from, from + N - 1);
       if (error) throw error;
-      data.forEach((row) => { if (d[row.col] && row.data) { const r = row.data; r.id = row.id; d[row.col].push(r); } });
+      data.forEach((row) => { if (d[row.col] && row.data) { const r = scrub(row.data); r.id = scrub(row.id); d[row.col].push(r); } });
       if (data.length < N) break;
     }
     const { data: busy } = await sb.rpc('busy_slots');
@@ -195,7 +204,7 @@
     if (!me) return;
     const { data, error } = await sb.from('studio_joins').select('uid,studio_id,data,status,note,t');
     if (error) { console.warn('InkyRoad: richieste agli studi', error.message); return; }
-    D().joins = (data || []).map((r) => Object.assign({}, r.data, { uid: r.uid, studioId: r.studio_id, status: r.status, note: r.note, t: Date.parse(r.t) || Date.now() }));
+    D().joins = (data || []).map((r) => Object.assign({}, scrub(r.data), { uid: r.uid, studioId: scrub(r.studio_id), status: r.status, note: scrub(r.note), t: Date.parse(r.t) || Date.now() }));
     if (uiReady) { IM.renderChrome(); C.softRefresh(); }
   };
   // rilegge tutto: dopo che un tatuatore entra, esce o cambia studio si spostano profilo, foto e appuntamenti
@@ -238,7 +247,7 @@
       if (ins.error) throw ins.error;
       P = ins.data;
     }
-    P.email = (C.user && C.user.email) || '';
+    P.name = scrub(P.name); P.email = (C.user && C.user.email) || '';
     C.profile = P;
     return P;
   };
@@ -376,8 +385,8 @@
     const key = APPEND[col];
     const { data } = await sb.from('docs').select('data').eq('col', col).eq('id', r.id).maybeSingle();
     if (!data || !data.data) return;
-    const remote = data.data[key] || [], local = r[key] || [];
-    const sig = (m) => `${m.t}|${m.from}|${m.text}`;
+    const remote = scrub(data.data[key] || []), local = r[key] || [];
+    const sig = (m) => `${m.t}|${m.from}|${scrub(m.text)}`;
     const have = new Set(local.map(sig));
     const extra = remote.filter((m) => !have.has(sig(m)));
     if (extra.length) { r[key] = local.concat(extra).sort((a, b) => a.t - b.t); kick(col); }
@@ -557,7 +566,7 @@
     }
   };
   const onDoc = (p) => {
-    const row = p.eventType === 'DELETE' ? p.old : p.new;
+    const row = scrub(p.eventType === 'DELETE' ? p.old : p.new);
     const col = row && row.col; if (!col || !D()[col]) return;
     const arr = D()[col], i = arr.findIndex((x) => x.id === row.id);
     if (p.eventType === 'DELETE') {
@@ -642,7 +651,7 @@
     const r = (data || [])[0] || {}; return { scans30: r.scans30 || 0, scans: r.scans || 0, signups: r.signups || 0, signups90: r.signups90 || 0 };
   };
   /* ---------- staff dello studio (supabase/staff.sql) ---------- */
-  const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(errText(error).replace(/^Qualcosa è andato storto: /, '')); return data; };
+  const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(errText(error).replace(/^Qualcosa è andato storto: /, '')); return scrub(data); };
   C.staffInvite = (kind) => rpcOrThrow('staff_invite', { p_kind: kind });
   C.staffJoin = (code) => rpcOrThrow('staff_join', { p_code: code });
   C.staffSet = (uid, kind, perms) => rpcOrThrow('staff_set', { p_uid: uid, p_kind: kind, p_perms: perms });
@@ -722,7 +731,7 @@
   const reloadDoc = async (col, id) => {
     const { data } = await sb.from('docs').select('id,data').eq('col', col).eq('id', id).maybeSingle();
     const arr = D()[col] || [], i = arr.findIndex((x) => x.id === id);
-    if (data && data.data) { const r = data.data; r.id = data.id; if (i >= 0) arr[i] = r; else arr.unshift(r); snapOf(col).set(id, JSON.stringify(r)); }
+    if (data && data.data) { const r = scrub(data.data); r.id = data.id; if (i >= 0) arr[i] = r; else arr.unshift(r); snapOf(col).set(id, JSON.stringify(r)); }
   };
   C.marketWant = async (id) => { await rpcOrThrow('market_want', { p_id: id }); await reloadDoc('market', id); };
   C.marketReport = async (id) => { const n = await rpcOrThrow('market_report', { p_id: id }); await reloadDoc('market', id); return n; };
@@ -956,7 +965,7 @@
       if (em.error) console.warn('InkyRoad: email della ciurma', em.error.message);
       const by = new Map((em.data || []).map((x) => [x.id, x.email])); data.forEach((p) => { p.email = by.get(p.id) || ''; });
     }
-    C.crew = data; C.crewAt = Date.now();
+    C.crew = scrub(data); C.crewAt = Date.now();
     return data;
   };
   const crewName = (uid) => { const p = (C.crew || []).find((x) => x.id === uid); return p ? p.name : null; };
