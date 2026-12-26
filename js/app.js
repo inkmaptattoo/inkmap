@@ -81,6 +81,8 @@
     if (IM.lineup) IM.lineup.migrate(S.data);
     // piercer negli studi della demo (aggiunti dopo)
     if (IM.pc) IM.pc.seed(S.data);
+    // tatuatore senza studio della demo (aggiunto dopo)
+    if (IM.res) IM.res.seed(S.data);
     // contest con battaglie navali (aggiunti dopo)
     if (IM.ct) IM.ct.seed(S.data);
     const cv3 = (S.data.conventions || []).find((c) => c.id === 'cv3' && c.demo); if (cv3 && !cv3.ownerId) cv3.ownerId = 'u-org';
@@ -142,18 +144,20 @@
   IM.userId = () => S.session.userId;
   IM.me = () => S.data.users[S.session.userId] || null;
   IM.myStudio = () => { const u = IM.me(); return IM.role() === 'studio' && u && u.studioId ? IM.studio(u.studioId) || null : null; };
-  IM.myArtist = () => { const u = IM.me(); return IM.role() === 'guest' && u && u.artistId ? IM.artist(u.artistId) || null : null; };
+  // guest in viaggio, oppure tatuatore che lavora in uno studio con il suo account (resident)
+  IM.myArtist = () => { const u = IM.me(); return (IM.role() === 'guest' || IM.role() === 'resident') && u && u.artistId ? IM.artist(u.artistId) || null : null; };
   // chi riceve gli avvisi di uno studio o di un guest artist
   IM.artistUser = (aid) => { const a = IM.artist(aid); if (a && a.userId) return a.userId; const u = Object.values(S.data.users || {}).find((x) => x.artistId === aid); return u ? u.id : null; };
   // chi firma le azioni della Plancia nel registro
   IM.byWho = () => (IM.cloud && IM.cloud.on && IM.cloud.isMod && IM.cloud.isMod() ? ((IM.me() && IM.me().name) || 'Moderatore') + ' (moderatore)' : 'Capitano');
   IM.notify = (userId, text) => { if (userId) S.data.notifs.unshift({ id: IM.uid('n'), userId, text, t: Date.now(), read: false }); };
-  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin', staff: 'Staff dello studio', school: 'Scuola' };
+  IM.ROLE_LABEL = { visitor: 'Visitatore', client: 'Cliente', studio: 'Studio', guest: 'Guest artist', resident: 'Tatuatore', tattoo: 'Tatuatore', piercer: 'Piercer', shop: 'Negozio', organizer: 'Organizzatore', admin: 'Admin', staff: 'Staff dello studio', school: 'Scuola' };
   IM.setRole = (role, opts = {}) => {
     if (IM.cloud && IM.cloud.on) return; // online il ruolo lo decide l'account
     const map = { client: 'u-client', studio: 'u-studio', guest: 'u-guest', piercer: 'u-pierc', shop: 'u-shop', organizer: 'u-org', admin: 'u-admin', school: 'u-school' };
     if (role === 'visitor') S.session = { role: 'visitor', userId: null };
     else if (role === 'staff') S.session = { role: S.data.users['u-staff'] && S.data.users['u-staff'].staff ? 'studio' : 'client', userId: 'u-staff' };
+    else if (role === 'tattoo') S.session = IM.res.demoSession();
     else if (opts.userId) S.session = { role, userId: opts.userId };
     else S.session = { role, userId: map[role] };
     S.ui.mtab = null;
@@ -480,19 +484,19 @@
     const role = IM.role(), d = S.data;
     if (role === 'studio') {
       const sid = (IM.me() || {}).studioId;
-      return d.threads.filter((t) => t.studioId === sid && t.unreadStudio).length + d.clientReqs.filter((r) => r.studioId === sid && r.status === 'nuova').length + d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+      return d.threads.filter((t) => t.studioId === sid && t.unreadStudio).length + d.clientReqs.filter((r) => r.studioId === sid && r.status === 'nuova').length + IM.res.count() + d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     }
-    if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length
+    if (role === 'admin') return d.requests.filter((r) => r.status === 'pending').length + IM.res.count() + d.tickets.filter((t) => t.status === 'aperto').length + d.reports.filter((r) => r.status === 'open').length
       + (d.shops || []).filter((s) => s.status === 'pending').length + (d.conventions || []).filter((c) => c.status === 'pending').length + (IM.school ? IM.school.pendingCount() : 0);
     if (role === 'shop' || role === 'organizer' || role === 'school') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     if (role === 'client' || false) return d.threads.filter((t) => t.clientId === IM.userId() && t.unreadClient).length + d.tickets.filter((t) => t.userId === IM.userId() && t.replies.length && t.unread).length + (IM.cloud && IM.cloud.on ? d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length : 0);
-    if (role === 'guest' || role === 'piercer') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+    if (role === 'guest' || role === 'piercer' || role === 'resident') return d.notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
     return 0;
   };
   IM.renderNav = () => {
     const role = IM.role();
-    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Il mio tour', piercer: 'Postazione', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia', school: 'Scuola' }[role];
-    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'route', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown', school: 'scroll' }[role];
+    const meLabel = { visitor: 'Accedi', client: 'Profilo', studio: 'Bottega', guest: 'Plancia', resident: 'Plancia', piercer: 'Postazione', shop: 'Negozio', organizer: 'Convention', admin: 'Plancia', school: 'Scuola' }[role];
+    const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'camera', resident: 'camera', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown', school: 'scroll' }[role];
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
@@ -586,12 +590,16 @@
     const n = IM.norm(q.trim());
     if (n.length < 2) { box.innerHTML = ''; box.classList.remove('open'); return; }
     const res = [];
+    const nn = n.replace(/^@/, '');
+    // i tatuatori: per nome, nome d'arte o nome sui social. Accanto c'è una loro foto
+    const arts = S.data.artists.filter((a) => a.status === 'approved' && (a.guest || IM.studio(a.studioId))).filter((a) => IM.norm([a.name, a.alias, a.insta, a.tiktok].filter(Boolean).join(' ')).includes(nn)).slice(0, 6);
+    arts.forEach((a) => { const s = a.studioId ? IM.studio(a.studioId) : null, w = IM.worksOfArtist(a.id)[0]; res.push({ k: 'artist', id: a.id, t: a.name + (a.alias ? ` «${a.alias}»` : ''), s: (a.kind === 'piercer' ? 'Piercer' : 'Tatuatore') + (s ? ` · ${s.name}, ${s.city}` : ' · guest' + (a.from ? `, ${a.from}` : '')), pic: w ? IM.art.tattoo(w) : IM.art.avatar(a.seed) }); });
     IM.visibleStudios().forEach((s) => { if (IM.norm(s.name).includes(n)) res.push({ k: 'studio', id: s.id, t: s.name, s: s.city, ico: 'door' }); });
-    S.data.artists.filter((a) => a.status === 'approved').forEach((a) => { if (IM.norm(a.name + ' ' + a.alias).includes(n)) res.push({ k: 'artist', id: a.id, t: a.name + (a.alias ? ` "${a.alias}"` : ''), s: a.guest ? 'Guest artist' : (IM.studio(a.studioId) || {}).name, ico: a.guest ? 'ship' : 'user' }); });
+
     G.REGIONS.forEach((rg) => { if (IM.norm(rg.name).includes(n)) res.push({ k: 'region', id: rg.id, t: rg.name, s: 'Regione', ico: 'map' }); });
     G.CITIES.forEach((c) => { if (IM.norm(c.name).includes(n)) res.push({ k: 'city', id: c.name, t: c.name, s: G.regionById(c.region).name, ico: 'pin' }); });
     IM.allTags().forEach(([t, c]) => { if (IM.norm(t).includes(n.replace('#', ''))) res.push({ k: 'tag', id: t, t, s: c + ' studi', ico: 'hash' }); });
-    box.innerHTML = res.slice(0, 9).map((r) => `<button class="sug" data-a="sug" data-k="${r.k}" data-id="${IM.esc(r.id)}">${IM.ico(r.ico)}<span><b>${IM.esc(r.t)}</b><small>${IM.esc(r.s || '')}</small></span></button>`).join('') ||
+    box.innerHTML = res.slice(0, 9).map((r) => `<button class="sug" data-a="sug" data-k="${r.k}" data-id="${IM.esc(r.id)}">${r.pic ? `<i class="sug-pic">${r.pic}</i>` : IM.ico(r.ico)}<span><b>${IM.esc(r.t)}</b><small>${IM.esc(r.s || '')}</small></span></button>`).join('') ||
       `<div class="sug none">Nessun risultato per «${IM.esc(q)}»</div>`;
     box.classList.add('open');
   }
@@ -632,7 +640,7 @@
     q.addEventListener('input', () => suggest(q.value));
     q.addEventListener('focus', () => suggest(q.value));
     q.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') { S.ui.filters.q = q.value.trim(); IM.$('#suggest').classList.remove('open'); q.blur(); const list = IM.applyFilters(); IM.root('explore'); if (list.length) IM.map.fitPoints(list, { maxRel: 6 }); }
+      if (e.key === 'Enter') { S.ui.filters.q = q.value.trim(); IM.$('#suggest').classList.remove('open'); q.blur(); const one = S.data.artists.find((a) => a.status === 'approved' && IM.norm(q.value.trim()) && [a.name, a.alias, a.insta].some((x) => x && IM.norm(x) === IM.norm(q.value.trim()).replace(/^@/, ''))); if (one) { S.ui.filters.q = ''; IM.openArtist(one.id, e); return; } const list = IM.applyFilters(); IM.root('explore'); if (list.length) IM.map.fitPoints(list, { maxRel: 6 }); }
     });
     document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.search')) IM.$('#suggest').classList.remove('open'); });
     let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { IM.setSheet(S.ui.sheet); }, 120); });

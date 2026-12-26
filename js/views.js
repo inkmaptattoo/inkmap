@@ -30,11 +30,11 @@
     const nx = IM.nextStop(a);
     return `<div class="card guest-card">
       <button class="gc-main" data-a="artist" data-id="${a.id}">${h.av(a.seed, 'lg')}<span><b>${IM.esc(a.name)}${a.alias ? ` <em>«${IM.esc(a.alias)}»</em>` : ''}</b>
-      <small>${IM.ico('shield', 'tiny')} Verificato · da ${IM.esc(a.from || 'Italia')}</small>
+      <small>${a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Verificato'}${a.from ? ' · da ' + IM.esc(a.from) : ''}</small>
       <span class="sc-tags">${a.tags.map((t) => `<i>${IM.esc(t)}</i>`).join('')}</span></span></button>
-      <div class="gc-route">${IM.ico('route')} <span>${h.route(a)}</span></div>
+      ${(a.tour || []).length ? `<div class="gc-route">${IM.ico('route')} <span>${h.route(a)}</span></div>` : `<div class="gallery">${IM.worksOfArtist(a.id).slice(0, 3).map(h.workTile).join('')}</div>`}
       ${nx ? `<div class="gc-next">${IM.stopStatus(nx) === 'now' ? h.pill('Ora a ' + IM.esc(nx.city), 'orange') : h.pill('Prossima: ' + IM.esc(nx.city), 'blue')} <small>${IM.fmtRange(nx.start, nx.end)}</small></div>` : ''}
-      <div class="row-btns gc-btns"><button class="btn primary" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta</button>${IM.cal.futureStops(a).some((st) => st.studioId) ? `<button class="btn" data-a="book" data-aid="${a.id}">${IM.ico('calendar')} Prenota</button>` : ''}</div>
+      <div class="row-btns gc-btns">${(a.tour || []).length ? `<button class="btn primary" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta</button>` : `<button class="btn primary" data-a="artist" data-id="${a.id}">${IM.ico('eye')} Vedi i lavori</button>`}${IM.cal.futureStops(a).some((st) => st.studioId) ? `<button class="btn" data-a="book" data-aid="${a.id}">${IM.ico('calendar')} Prenota</button>` : ''}</div>
     </div>`;
   };
   /* ---------- liste lunghe a pezzi ----------
@@ -159,6 +159,7 @@
         <a class="act" href="https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lon}" target="_blank" rel="noopener">${IM.ico('map')}<span>Indicazioni</span></a>
       </div>
       ${IM.socialRow ? IM.socialRow(s) : ''}
+      ${IM.res.studioBtn(s)}
       ${s.chatEnabled ? `<div class="note green">${IM.ico('chat')} <span>Chat attiva: di solito risponde <b>${IM.esc(s.reply)}</b>.</span></div>`
         : `<div class="note grey">${IM.ico('info')} <span>La chat di questo studio è <b>disattivata</b>. Manda una richiesta: ti rispondono appena possibile.</span></div>`}
       ${IM.ct ? IM.ct.studioBadge(id) : ''}${IM.qr ? IM.qr.badge(id) : ''}
@@ -285,18 +286,21 @@
       const a = IM.artist(id);
       if (!a) return { title: 'Artista', html: h.empty('Artista non trovato.') };
       const s = a.studioId ? IM.studio(a.studioId) : null, works = IM.worksOfArtist(id), nx = a.guest ? IM.nextStop(a) : null;
-      let html = `<div class="artist-hero">${h.av(a.seed, 'xl')}
+      const top3 = works.slice(0, 3), mineA = !!IM.myArtist() && IM.myArtist().id === a.id;
+      let html = `<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a.seed, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
-        <div class="tags center">${a.guest ? h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${h.pill(a.years + ' anni di esperienza')}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
-        ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Guest artist indipendente · base a ${IM.esc(a.from || '—')}</p>`}
-        <p>${IM.esc(a.bio)}</p>${h.tags(a.tags)}</div>${IM.social.row(a)}
+        <div class="tags center">${a.guest ? h.pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${a.years ? h.pill(a.years + (a.years === 1 ? ' anno' : ' anni') + ' di esperienza') : ''}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
+        ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Tatuatore guest${a.from ? ' · ' + IM.esc(a.from) : ''}</p>`}
+        ${a.bio ? `<p>${IM.esc(a.bio)}</p>` : ''}${h.tags(a.tags)}</div>${IM.social.row(a)}
+        ${mineA ? `<div class="note blue">${IM.ico('eye')} <span>Così ti vedono gli altri.</span><button class="btn small" data-a="mtabGo" data-t="foto">Modifica</button></div>` : ''}
         ${IM.social.mail(a) ? `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(a))}">${IM.esc(IM.social.mail(a))}</a></b></div>` : ''}`;
-      const mine = IM.role() === 'guest' && IM.myArtist() && IM.myArtist().id === a.id;
+      html += IM.res.adminBtns(a);
+      const mine = !!IM.myArtist() && IM.myArtist().id === a.id;
       if (IM.idee && !mine && a.kind !== 'piercer') html += IM.idee.followBtn(a);
       const canBook = a.guest ? IM.cal.futureStops(a).some((st) => st.studioId) : !!s;
       const ff = canBook && !a.guest ? IM.cal.firstFreeFor(a) : null;
       if (canBook) html += `<button class="btn ${a.guest ? '' : 'primary'} block big book-cta" data-a="book" data-aid="${a.id}"${s ? ` data-sid="${s.id}"` : ''}>${IM.ico('calendar')}<span><b>Prenota con ${IM.esc(a.name.split(' ')[0])}</b><small>${a.guest ? 'Solo nei giorni del tour' : ff ? 'Primo posto libero: ' + IM.fmtDay(ff) : 'Guarda i giorni liberi'}</small></span>${IM.ico('chevron')}</button>`;
-      if (a.guest) {
+      if (a.guest && (a.tour || []).length) {
         html += `<div class="card tour-teaser">${IM.ico('route', 'big')}<div><b>${(a.tour || []).length} tappe in Italia</b><small>${h.route(a)}</small>${nx ? `<small>${IM.stopStatus(nx) === 'now' ? 'Ora a' : 'Prossima tappa:'} <b>${IM.esc(nx.city)}</b> · ${IM.fmtRange(nx.start, nx.end)}</small>` : ''}</div></div>
           <button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Segui la rotta sulla mappa</button>`;
       }
@@ -312,16 +316,17 @@
   IM.V.guests = {
     render() {
       const q = S.ui.gq || '';
-      let html = `<div class="intro-card">${IM.ico('ship', 'big')}<div><b>Guest artist</b><span>Tatuatori in viaggio di studio in studio. Cerca un artista e segui la sua rotta tratteggiata sulla mappa.</span></div></div>
+      let html = `<div class="intro-card">${IM.ico('ship', 'big')}<div><b>Guest artist</b><span>Tatuatori indipendenti e in viaggio. Cerca un artista, guarda i suoi lavori e segui la sua rotta sulla mappa.</span></div></div>
         <label class="search-in">${IM.ico('search')}<input id="gq" type="search" placeholder="Cerca un artista per nome…" value="${IM.esc(q)}" data-in="gq" autocomplete="off"></label>
         <div id="gq-res">${guestResults(q)}</div>
-        <div class="pro-cta"><b>Fai guest spot?</b><span>Richiedi la verifica: una volta approvato, il tuo tour compare sulla mappa con le linee tratteggiate.</span><button class="btn primary" data-a="guestApply">${IM.ico('shield')} Diventa guest verificato</button></div>`;
+        ${IM.role() === 'visitor' ? `<div class="pro-cta"><b>Sei un tatuatore?</b><span>Registrati e carica le tue foto: hai subito il tuo profilo, anche senza uno studio.</span><button class="btn primary" data-a="guestApply">${IM.ico('camera')} Crea il mio profilo</button></div>` : ''}`;
       return { title: 'Guest & tour', icon: 'ship', html };
     }
   };
   function guestResults(q) {
     const n = IM.norm(q.trim());
-    if (!n) return IM.guests().map(h.guestCard).join('') || h.empty('Nessun guest artist verificato per ora.');
+    // senza cercare: chi ha un tour o almeno una foto
+    if (!n) return IM.guests().filter((a) => (a.tour || []).length || IM.worksOfArtist(a.id).length).map(h.guestCard).join('') || h.empty('Nessun guest artist per ora.');
     const all = S.data.artists.filter((a) => a.status === 'approved' && IM.norm(a.name + ' ' + a.alias + ' ' + a.tags.join(' ')).includes(n));
     if (!all.length) return h.empty(`Nessun artista trovato per «${IM.esc(q)}». Solo gli artisti registrati e approvati compaiono qui.`, 'search');
     return all.map((a) => (a.guest ? h.guestCard(a) : `<button class="card row-card" data-a="artist" data-id="${a.id}">${h.av(a.seed)}<span><b>${IM.esc(a.name)}</b><small>Resident · ${IM.esc((IM.studio(a.studioId) || {}).name || '')}</small></span>${IM.ico('chevron')}</button>`)).join('');
@@ -503,6 +508,7 @@
       ['studio', 'door', 'Studio · Inchiostro Corsaro', 'Marco gestisce lo studio: chat on/off, foto, artisti, richieste.'],
       ['staff', 'users', 'Staff · Sara Conti', 'Shop manager di Inchiostro Corsaro: agenda, chat e offerte, ma non la scheda dello studio.'],
       ['guest', 'ship', 'Guest artist · Luna Ferri', 'Gestisce le tappe del suo tour.'],
+      ['tattoo', 'camera', 'Tatuatore · Nico Ferrante', 'Appena registrato: carica le sue foto e, se vuole, entra in uno studio.'],
       ['piercer', 'gem', 'Piercer · Nadia Ferro', 'Lavora da Inchiostro Corsaro: agenda, foto dei piercing e profilo.'],
       ['shop', 'box', 'Negozio · Ago & Ancora', 'Vende materiale: lo vedono solo tatuatori e studi.'],
       ['organizer', 'tent', 'Organizzatore · Bruno Galli', 'Crea convention: il Capitano le approva.'],
@@ -510,13 +516,13 @@
       ['admin', 'crown', 'Admin · tu, l\'owner', 'Approva studi e guest, gestisce schede, hashtag e ticket.']
     ];
     IM.modal(`<h3>Con chi vuoi navigare?</h3><p class="muted">Questa è una demo: cambia ruolo per provare ogni parte dell'app. I dati restano in questo browser.</p>
-      <div class="roles">${R.map(([r, ico, n, d]) => `<button class="role-card ${(r === 'staff' ? IM.userId() === 'u-staff' : IM.role() === r && !(r === 'studio' && IM.userId() === 'u-staff')) ? 'on' : ''}" data-a="setRole" data-r="${r}"><span class="role-ico">${IM.ico(ico)}</span><span><b>${n}</b><small>${d}</small></span>${IM.role() === r ? IM.ico('check') : ''}</button>`).join('')}</div>`, { cls: 'narrow' });
+      <div class="roles">${R.map(([r, ico, n, d]) => `<button class="role-card ${(r === 'staff' ? IM.userId() === 'u-staff' : r === 'tattoo' ? IM.userId() === 'u-tat' : IM.role() === r && !(r === 'studio' && IM.userId() === 'u-staff') && !(r === 'guest' && IM.userId() === 'u-tat')) ? 'on' : ''}" data-a="setRole" data-r="${r}"><span class="role-ico">${IM.ico(ico)}</span><span><b>${n}</b><small>${d}</small></span>${IM.role() === r ? IM.ico('check') : ''}</button>`).join('')}</div>`, { cls: 'narrow' });
   };
   IM.A.setRole = (el) => {
     const r = el.dataset.r;
     IM.closeModal(); IM.setRole(r); IM.sfx('pop');
     IM.toast(`Ora navighi come <b>${IM.ROLE_LABEL[r]}</b>`, 'flag');
-    if (r === 'studio' || r === 'staff' || r === 'school' || r === 'admin' || r === 'guest' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
+    if (r === 'studio' || r === 'staff' || r === 'school' || r === 'admin' || r === 'guest' || r === 'tattoo' || r === 'piercer' || r === 'shop' || r === 'organizer') IM.root('me');
   };
 
   /* ---------- schermata iniziale ---------- */

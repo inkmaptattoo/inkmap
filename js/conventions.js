@@ -139,9 +139,9 @@
       html += IM.social.row(c);
       if (IM.social.mail(c)) html += `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(c))}">${IM.esc(IM.social.mail(c))}</a></b></div>`;
       if (c.contests && c.contests.length) html += `<div class="tags cv-contests">${c.contests.map((t) => H.pill('🏆 ' + IM.esc(t), 'orange')).join('')}</div>`;
-      const me = IM.role() === 'guest' ? IM.myArtist() : null, joined = me && (c.artistIds || []).includes(me.id);
+      const me = IM.myArtist(), joined = me && (c.artistIds || []).includes(me.id);
       if (st !== 'past' && me) html += `<div class="row-btns"><button class="btn ${joined ? 'green' : 'primary'}" data-a="cvJoin" data-id="${c.id}">${IM.ico(joined ? 'check' : 'flag')} ${joined ? 'Ci sei come artista!' : 'Partecipo come artista'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`
-        + (joined ? `<div class="note">${IM.ico('calendar')} <span>È nel tuo <b>diario di rotta</b>, in alto a sinistra, insieme alle tappe negli studi.</span></div>` : '');
+        + (joined && me.guest ? `<div class="note">${IM.ico('calendar')} <span>È nel tuo <b>diario di rotta</b>, in alto a sinistra, insieme alle tappe negli studi.</span></div>` : '');
       else if (st !== 'past' && IM.role() === 'shop') html += IM.lineup.shopJoinHTML(c) + `<button class="btn block" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button>`;
       else if (st !== 'past') html += `<div class="row-btns"><button class="btn ${going ? 'green' : 'primary'}" data-a="cvGoing" data-id="${c.id}">${IM.ico(going ? 'check' : 'flag')} ${going ? 'Ci vai!' : 'Ci vado!'}</button><button class="btn" data-a="cvIcs" data-id="${c.id}">${IM.ico('calendar')} Aggiungi al calendario</button></div>`;
       html += IM.lineup.section(c);
@@ -205,7 +205,7 @@
     const i = c.artistIds.indexOf(a.id);
     if (i >= 0) {
       c.artistIds.splice(i, 1); S.game.convs = S.game.convs.filter((x) => x !== c.id);
-      IM.sfx('click'); IM.toast(`Tolta «${IM.esc(c.name)}» dal tuo diario di rotta.`, 'info');
+      IM.sfx('click'); IM.toast(`Non partecipi più a «${IM.esc(c.name)}».`, 'info');
     } else {
       c.artistIds.unshift(a.id);
       if (!S.game.convs.includes(c.id)) S.game.convs.push(c.id);
@@ -214,8 +214,8 @@
       const rc = el.getBoundingClientRect(); IM.confetti({ n: 60, x: rc.left + rc.width / 2, y: rc.top });
       const clash = (a.tour || []).find((st) => st.start <= c.end && c.start <= st.end);
       IM.toast(clash ? `🎪 Nel diario di rotta! ⚠️ Si sovrappone alla tappa di <b>${IM.esc(clash.city)}</b> (${IM.esc(IM.fmtRange(clash.start, clash.end))}).`
-        : `🎪 Segnata nel tuo <b>diario di rotta</b>, in alto a sinistra!`, 'tent');
-      if (IM.rotta) { const r = IM.rotta.state(); r.sel = c.start; r.ym = c.start.slice(0, 7); }
+        : a.guest ? `🎪 Segnata nel tuo <b>diario di rotta</b>, in alto a sinistra!` : `🎪 Sei tra i tatuatori di «${IM.esc(c.name)}»!`, 'tent');
+      if (IM.rotta && a.guest) { const r = IM.rotta.state(); r.sel = c.start; r.ym = c.start.slice(0, 7); }
     }
     if (IM.cloud && IM.cloud.on) IM.cloud.convJoin(c.id, i < 0); // online: la presenza la registra il database
     IM.save(); IM.refresh();

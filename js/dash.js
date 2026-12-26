@@ -132,7 +132,7 @@
   IM.F.ticket = async (f) => {
     let shot = null; try { shot = await IM.readImage(f.shot.files[0], 640); } catch (e) { shot = null; }
     const role = IM.role(), me = IM.me();
-    const name = role === 'studio' ? me.name + ' · ' + IM.myStudio().name : role === 'guest' ? me.name + ' (guest)' : role === 'piercer' ? me.name + ' (piercer)' : me.name;
+    const name = role === 'studio' ? me.name + ' · ' + IM.myStudio().name : role === 'guest' ? me.name + ' (guest)' : role === 'piercer' ? me.name + ' (piercer)' : role === 'resident' ? me.name + ' (tatuatore)' : me.name;
     D().tickets.unshift({ id: IM.uid('tk'), userId: IM.userId(), userName: name, role, subject: f.subject.value.trim(), category: f.cat.value, body: f.body.value.trim(), shot, status: 'aperto', t: now(), replies: [] });
     S.game.tickets++;
     IM.closeModal(); IM.save(); IM.renderNav();
@@ -143,7 +143,7 @@
   const ticketCard = (t, admin) => {
     const [lbl, kind] = TK_STATUS[t.status];
     return `<details class="card ticket" ${admin && t.status === 'aperto' ? 'open' : ''}>
-      <summary><span class="tk-ico">${IM.ico('bug')}</span><span><b>${IM.esc(t.subject)}</b><small>${admin ? IM.esc(t.userName) + ' · ' : ''}${IM.esc(t.category)} · ${IM.timeAgo(t.t)}</small></span>${h.pill(lbl, kind)}</summary>
+      <summary><span class="tk-ico">${IM.ico(t.kind === 'photo' ? 'camera' : 'bug')}</span><span><b>${IM.esc(t.subject)}</b><small>${admin ? IM.esc(t.userName) + ' · ' : ''}${IM.esc(t.category)} · ${IM.timeAgo(t.t)}</small></span>${h.pill(lbl, kind)}</summary>
       <div class="tk-body"><p>${IM.esc(t.body)}</p>${t.shot ? `<img class="tk-shot" src="${t.shot}" alt="Screenshot allegato">` : ''}
       ${t.replies.map((r) => `<div class="msg ${r.from === 'admin' ? 'them' : 'me'} small"><p>${IM.esc(r.text)}</p><small>${r.from === 'admin' ? 'Owner InkyRoad' : 'Tu'} · ${IM.timeAgo(r.t)}</small></div>`).join('')}
       ${admin ? `<form data-form="tkReply" class="form inline"><input type="hidden" name="id" value="${t.id}"><textarea name="text" rows="2" placeholder="Rispondi all'utente…"></textarea>
@@ -166,6 +166,7 @@
       if (r === 'client') { const v = clientMe(); if (IM.learn && IM.me()) v.html += IM.learn.block(); if (IM.staff && IM.me()) v.html += IM.staff.joinBlock(); return v; }
       if (r === 'studio') return studioDash();
       if (r === 'guest') return guestDash();
+      if (r === 'resident') return IM.res.dash();
       if (r === 'piercer') return IM.pc.dash();
       if (r === 'shop') return IM.pro.shopDash();
       if (r === 'organizer') return IM.pro.orgDash();
@@ -246,7 +247,7 @@
       ${h.sec('Sei un tatuatore?')}
       <div class="pro-grid">
         <button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Mandi la richiesta, l'owner la approva e compari sulla mappa.</small></button>
-        <button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Diventa guest verificato</b><small>Pubblica le tappe del tuo tour con le rotte tratteggiate.</small></button>
+        <button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Crea il tuo profilo</b><small>Carichi le tue foto e i clienti ti trovano, anche senza uno studio.</small></button>
         ${IM.learn ? '<button class="card pro" data-a="alForm"><span class="al-big">🎓</span><b>Sto imparando a tatuare</b><small>Segui un corso o hai l\'attestato? Dopo la verifica vedi negozi e Isola del Tesoro.</small></button>' : ''}
       </div>
       ${h.sec('Sei un piercer, hai un negozio o organizzi convention?')}
@@ -271,7 +272,7 @@
     let html = '';
     if (S.session.pierc && !mine.some((r) => r.kind === 'piercer' && r.status !== 'rejected')) html += `<div class="note orange">${IM.ico('gem')} <span><b>Account da piercer.</b> Scegli lo studio in cui lavori: quando il Capitano ti verifica, compari nella scheda dello studio e hai la tua postazione con agenda, foto e profilo.</span></div>
       <button class="btn primary big block" data-a="pcApply">💎 Scegli il mio studio</button><button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale</button>`;
-    if (S.session.pro) html += `<div class="note orange">${IM.ico('door')} <span><b>Account da tatuatore.</b> Registra il tuo studio o il tuo profilo guest: quando il Capitano lo approva ti affida la tua Bottega, dove gestisci agenda, guest, appuntamenti e foto.</span></div>
+    if (S.session.pro) html += `<div class="note orange">${IM.ico('door')} <span><b>Account da tatuatore.</b> Stiamo preparando il tuo profilo: ricarica la pagina tra un attimo.</span></div>
       <div class="pro-grid"><button class="card pro" data-a="wizard">${IM.ico('door', 'big')}<b>Registra il tuo studio</b><small>Il Capitano lo approva e compare sulla mappa.</small></button><button class="card pro" data-a="guestApply">${IM.ico('ship', 'big')}<b>Sono un guest artist</b><small>Pubblica le tappe del tuo tour.</small></button></div>
       <button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale (solo per tatuatori)</button>`;
     if (mine.length) html += h.sec('Le mie richieste al Capitano') + mine.map((r) => { const [l, k] = RQ_STATUS[r.status] || ['?', 'grey']; return `<div class="card row-card plain">${IM.ico(r.kind === 'studio' ? 'door' : r.kind === 'piercer' ? 'gem' : 'ship')}<span><b>${IM.esc(r.payload.name)}</b><small>${r.kind === 'studio' ? IM.esc(r.payload.city) : r.kind === 'piercer' ? 'Piercer da ' + IM.esc(r.payload.studioName || '') : 'Guest artist'} · inviata ${IM.timeAgo(r.t)}${r.note ? ' · ' + IM.esc(r.note) : ''}</small></span>${h.pill(l, k)}</div>`; }).join('');
@@ -318,7 +319,7 @@
     let tab = S.ui.mtab || 'home';
     if (ST && !ST.tabOk(tab) || (tab === 'staff' && stf) || (stf && (tab === 'art' || tab === 'card'))) tab = 'home';
     let html = `<div class="dash-head"><span class="post-av lg">${IM.art.cover(s)}</span><div><h2 class="pirate">${IM.esc(s.name)}</h2><p class="muted">${IM.esc(IM.me().name)}${stf ? ' · ' + IM.esc(ST.label(IM.me())) : ''} · ${IM.esc(s.city)} ${h.pill(IM.ico('check', 'tiny') + ' Sulla mappa', 'green')}</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['agenda', 'Agenda', IM.cal.badge()], ['msg', 'Messaggi', unreadT], ['req', 'Richieste', newR], ['pub', 'Pubblica'], ['art', 'Artisti'], ['card', 'Scheda'], ['staff', 'Staff'], ['qr', 'QR'], ['tk', 'Ticket']].filter(([k]) => !stf ? (k !== 'staff' || !!ST) : ST.tabOk(k)), tab);
+    html += tabs([['home', 'Panoramica'], ['agenda', 'Agenda', IM.cal.badge()], ['msg', 'Messaggi', unreadT], ['req', 'Richieste', newR], ['pub', 'Pubblica'], ['art', 'Artisti', stf ? 0 : IM.res.forStudio(sid).length], ['card', 'Scheda'], ['staff', 'Staff'], ['qr', 'QR'], ['tk', 'Ticket']].filter(([k]) => !stf ? (k !== 'staff' || !!ST) : ST.tabOk(k)), tab);
     if (tab === 'staff' && ST) html += ST.ownerTab(s);
     if (tab === 'home' && stf) html += ST.homeNote(s);
     if (tab === 'home' || tab === 'qr') html += `<button class="btn primary big block qr-showbtn" data-a="qrShow"><span class="qr-mini">${IM.qr.svg(IM.qr.link(sid), 40)}</span> Mostra QR al cliente</button>`;
@@ -345,8 +346,11 @@
     if (tab === 'msg') html += threads.length ? threads.map((t) => { const last = t.messages[t.messages.length - 1]; return `<button class="card row-card" data-a="openThread" data-id="${t.id}">${h.av(IM.hash(t.clientId) % 9999)}<span><b>${IM.esc(t.clientName)}</b><small>${last ? (last.from === 'studio' ? 'Tu: ' : '') + IM.esc(last.text.slice(0, 70)) : ''}</small></span>${t.unreadStudio ? `<i class="badge static">${t.unreadStudio}</i>` : IM.ico('chevron')}</button>`; }).join('') : h.empty('Ancora nessun messaggio.', 'chat');
     if (tab === 'req') html += reqs.length ? reqs.map((r) => { const a = r.artistId ? IM.artist(r.artistId) : null; return `<div class="card req ${r.status}"><div class="req-h"><b>${IM.esc(r.clientName)}</b>${h.pill(r.status === 'nuova' ? 'Nuova' : r.status === 'risposta' ? 'Risposta' : 'Archiviata', r.status === 'nuova' ? 'orange' : r.status === 'risposta' ? 'green' : 'grey')}</div><p>${IM.esc(r.idea)}</p>${r.img ? `<img class="tk-shot" src="${r.img}" alt="Riferimento">` : ''}<small class="muted">${IM.esc(r.style)} · ${IM.esc(r.zone)} · taglia ${r.size} · ${IM.esc(r.budget)}${a ? ' · per ' + IM.esc(a.name) : ''} · ${IM.timeAgo(r.t)}</small>${r.status === 'nuova' ? `<div class="row-btns"><button class="btn primary" data-a="reqReply" data-id="${r.id}">${IM.ico('chat')} Rispondi in chat</button><button class="btn ghost" data-a="reqArchive" data-id="${r.id}">Archivia</button></div>` : ''}</div>`; }).join('') : h.empty('Nessuna richiesta ricevuta.', 'send');
     if (tab === 'pub') html += publishForms(sid, IM.artistsOf(sid));
+    if (tab === 'home' && !stf) html += IM.res.removedHTML();
+    if (tab === 'home' && !stf && IM.res.forStudio(sid).length) html += `<div class="note orange">${IM.ico('users')} <span><b>${IM.res.forStudio(sid).length === 1 ? 'Un tatuatore vuole' : IM.res.forStudio(sid).length + ' tatuatori vogliono'} entrare nel tuo studio.</b></span><button class="btn small" data-a="mtab" data-t="art">Rispondi</button></div>`;
     if (tab === 'art') {
-      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${stf ? '' : `<button class="icon-btn" data-a="soArtEdit" data-id="${a.id}" aria-label="Instagram, TikTok e Facebook di ${IM.esc(a.name)}">${IM.ico('insta')}</button>`}${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
+      html += IM.res.ownerBlock(sid);
+      html += `<div class="list">${IM.artistsOf(sid).map((a) => `<div class="card row-card plain">${h.av(a.seed)}<span><b>${IM.esc(a.name)}${a.alias ? ' «' + IM.esc(a.alias) + '»' : ''}${a.kind === 'piercer' ? ' 💎' : ''}</b><small>${a.kind === 'piercer' ? 'Piercer · ' : ''}${a.tags.join(' ')} · ${IM.worksOfArtist(a.id).length} ${a.kind === 'piercer' ? 'foto' : 'lavori'}${a.userId ? ' · ha il suo account' : ''}</small></span>${stf || a.kind === 'piercer' ? '' : `<button class="icon-btn" data-a="rsEdit" data-id="${a.id}" aria-label="Modifica ${IM.esc(a.name)}">${IM.ico('edit')}</button>`}${stf ? '' : `<button class="icon-btn" data-a="soArtEdit" data-id="${a.id}" aria-label="Instagram, TikTok e Facebook di ${IM.esc(a.name)}">${IM.ico('insta')}</button>`}${a.kind === 'piercer' ? `<button class="icon-btn" data-a="pcEditBy" data-id="${a.id}" aria-label="Modifica il piercer">${IM.ico('edit')}</button>` : ''}<button class="icon-btn" data-a="delArtist" data-id="${a.id}" aria-label="Rimuovi">${IM.ico('trash')}</button></div>`).join('')}</div>`;
       html += `<form data-form="addArtist" class="form card pad"><b>Aggiungi un artista resident</b>
         <div class="kind-seg" role="radiogroup" aria-label="Che cosa fa"><label><input type="radio" name="kind" value="tattoo" checked data-ch="artKind"><span>✒️ Tatuatore</span></label><label><input type="radio" name="kind" value="piercer" data-ch="artKind"><span>💎 Piercer</span></label></div>
         <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40"></label><label class="fld"><span>Soprannome</span><input name="alias" maxlength="20"></label></div>
@@ -425,10 +429,11 @@
         <textarea name="text" rows="3" maxlength="400" required placeholder="Es. Flash day sabato! Disegni pronti a prezzo fisso."></textarea>
         <button class="btn primary" type="submit">${IM.ico('send')} Pubblica il post</button></form>` : ''}${IM.idee ? IM.idee.pubForm(sid, arts) : ''}`;
   }
+
   IM.IN.previewImg = async (el) => { const src = await IM.readImage(el.files[0], 300).catch(() => null); if (src) IM.$('#img-prev').innerHTML = `<img src="${src}" alt="Anteprima">`; };
   const addWork = (artistId, sid, tag, img) => {
     const style = IM.dataDefs.TAG_RENDER[tag] || 'traditional';
-    const w = { id: IM.uid('w'), artistId, studioId: sid || null, tag, style, motif: IM.pick(Math.random, IM.dataDefs.MOTIFS[style]), seed: Math.floor(Math.random() * 99999), likes: 0, t: now(), img: img || null };
+    const w = { id: IM.uid('w'), artistId, studioId: sid || (IM.artist(artistId) || {}).studioId || null, tag, style, motif: IM.pick(Math.random, IM.dataDefs.MOTIFS[style]), seed: Math.floor(Math.random() * 99999), likes: 0, t: now(), img: img || null, status: IM.res.newStatus() };
     D().works.unshift(w); IM.save(); return w;
   };
   IM.F.pubWork = async (f) => {
@@ -451,13 +456,13 @@
 
   /* ---------- Tour (guest) ---------- */
   function guestDash() {
-    const a = IM.myArtist(), tab = S.ui.mtab || 'tour';
+    const a = IM.myArtist(), tab = S.ui.mtab || 'foto';
     const stops = (a.tour || []).slice().sort((x, y) => (x.start < y.start ? -1 : 1));
-    const notifs = D().notifs.filter((n) => n.userId === IM.userId());
-    const tks = D().tickets.filter((t) => t.userId === IM.userId());
-    const gCoins = IM.pro.coinsOfArtist(a.id);
-    let html = `<div class="dash-head">${h.av(a.seed, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${h.pill(IM.ico('shield', 'tiny') + ' Guest verificato', 'blue')} ${gCoins ? h.pill('🪙 ' + IM.fmtNum(gCoins) + ' dobloni', 'orange') : ''} ${a.tags.join(' ')}</p></div></div>`;
-    html += tabs([['tour', 'Il mio tour'], ['agenda', 'Agenda', IM.cal.badge()], ['pub', 'Pubblica'], ['tk', 'Ticket'], ['set', 'Altro']], tab);
+    const unread = D().notifs.filter((n) => n.userId === IM.userId() && !n.read).length;
+    let html = IM.res.head(a) + tabs([['foto', 'Le mie foto'], ['prof', 'Profilo'], ['tour', 'Tour'], ['agenda', 'Agenda', IM.cal.badge()], ['set', 'Altro', unread]], tab);
+    if (tab === 'foto') html += IM.res.photoTab(a);
+    if (tab === 'prof') html += IM.res.profileTab(a);
+    if (tab === 'set') html += IM.res.otherTab(a);
     if (tab === 'agenda') html += IM.cal.pro({ aid: a.id });
     if (tab === 'tour') {
       html += `<button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Guarda la mia rotta sulla mappa</button><button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale</button>`;
@@ -470,16 +475,7 @@
         <div class="two"><label class="fld"><span>Dal *</span><input type="date" name="start" required value="${IM.addDays(IM.today(), 60)}"></label><label class="fld"><span>Al *</span><input type="date" name="end" required value="${IM.addDays(IM.today(), 64)}"></label></div>
         <button class="btn primary" type="submit">${IM.ico('plus')} Aggiungi alla rotta</button></form>`;
     }
-    if (tab === 'pub') html += publishForms(null, [a]);
-    if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket.', 'bug'));
-    if (tab === 'set') {
-      html += h.sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
-      html += h.sec('Dobloni dai clienti', `<small class="muted">${IM.fmtNum(gCoins)} in tutto</small>`) + IM.pro.giftList((g) => g.artistId === a.id, 5);
-      html += h.sec('Notifiche') + (notifs.length ? notifs.map((n) => `<div class="notif ${n.read ? '' : 'unread'}">${IM.ico('bell')}<span>${IM.esc(n.text)}<small>${IM.timeAgo(n.t)}</small></span></div>`).join('') : h.empty('Nessuna notifica.', 'bell'));
-      notifs.forEach((n) => { n.read = true; }); IM.save(); setTimeout(IM.renderNav, 0);
-      html += settings();
-    }
-    return { title: 'Il mio tour', icon: 'route', html, wide: true };
+    return { title: 'La mia plancia', icon: 'camera', html, wide: true };
   }
   function syncHostSelect() {
     const sel = IM.$('#host-sel'); if (!sel) return;
@@ -507,7 +503,9 @@
     const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
     const reps = d.reports.filter((r) => r.status === 'open');
     let html = `<div class="dash-head">${h.av(4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
-    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma', IM.cloud.crew ? IM.cloud.crew.filter((p) => p.role === 'tattoo').length : 0]] : []), tab);
+    html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['foto', 'Approvazione foto', IM.res.toCheck().length], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma']] : []), tab);
+    if (tab === 'foto') html += IM.res.checkTab();
+    if (tab === 'home' && IM.res.toCheck().length) html += `<div class="note orange">${IM.ico('camera')} <span><b>${IM.res.toCheck().length}</b> ${IM.res.toCheck().length === 1 ? 'foto nuova' : 'foto nuove'} da guardare.</span><button class="btn small" data-a="mtab" data-t="foto">Guarda</button></div>`;
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
@@ -530,6 +528,7 @@
     if (tab === 'req') {
       const order = { pending: 0, changes: 1, approved: 2, rejected: 3 };
       const list = d.requests.slice().sort((a, b) => order[a.status] - order[b.status] || b.t - a.t);
+      html += IM.res.adminBlock();
       html += `<p class="muted small">Tocca una richiesta per vederla e decidere. Approvando uno studio compare subito il suo puntino arancione sulla mappa.</p>`;
       html += list.length ? list.map((r) => { const [l, k] = RQ_STATUS[r.status]; const p = r.payload; return `<button class="card row-card req-row ${r.status}" data-a="reqDetail" data-id="${r.id}"><span class="rq-ico ${r.kind}">${IM.ico(r.kind === 'studio' ? 'door' : r.kind === 'piercer' ? 'gem' : 'ship')}</span><span><b>${IM.esc(p.name)}${p.alias ? ' «' + IM.esc(p.alias) + '»' : ''}</b><small>${r.kind === 'studio' ? 'Studio · ' + IM.esc(p.city) + ' · ' + IM.esc(p.owner) : r.kind === 'piercer' ? 'Piercer · ' + IM.esc(p.studioName || '') + ', ' + IM.esc(p.city || '') : 'Guest artist · ' + (p.tour || []).length + ' tappe'} · ${IM.timeAgo(r.t)}</small></span>${h.pill(l, k)}</button>`; }).join('') : h.empty('Nessuna richiesta.', 'check');
     }
@@ -598,10 +597,10 @@
   IM.A.mergeTag = (el) => doMerge(el.dataset.from, el.dataset.to);
   IM.F.mergeTags = (f) => doMerge(f.from.value, f.to.value);
   IM.A.repRemove = (el) => {
+    // come in Approvazione foto: si scrive il motivo e il tatuatore lo riceve (js/resident.js)
     const r = D().reports.find((x) => x.id === el.dataset.id);
-    D().works = D().works.filter((w) => w.id !== r.workId); r.status = 'removed';
-    D().log.push({ id: IM.uid('l'), t: now(), text: 'Rimossa una foto segnalata: ' + r.reason, by: IM.byWho() });
-    IM.save(); IM.refresh(); IM.renderNav(); IM.toast('Foto rimossa.', 'trash');
+    if (IM.work(r.workId)) return IM.A.rsNoPh({ dataset: { id: r.workId, rep: r.id } });
+    r.status = 'removed'; IM.save(); IM.refresh(); IM.renderNav();
   };
   IM.A.repIgnore = (el) => { D().reports.find((x) => x.id === el.dataset.id).status = 'ignored'; IM.save(); IM.refresh(); IM.renderNav(); };
 
@@ -654,10 +653,13 @@
       const id = IM.uid('s');
       const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
       D().studios.push(s);
-      const a = { id: id + '-a0', name: p.owner, alias: '', studioId: id, guest: false, tags: p.tags.slice(0, 2), years: 5, seed: IM.hash(p.owner), bio: 'Fondatore di ' + p.name + '. Tatua su appuntamento.', status: 'approved' };
-      D().artists.push(a);
+      // se chi apre lo studio ha già il suo profilo da tatuatore, entra con quello (foto e dobloni compresi)
+      const own = who && D().artists.find((x) => x.userId === who && x.kind !== 'piercer' && x.status === 'approved');
+      const a = own || { id: id + '-a0', name: p.owner, alias: '', tags: p.tags.slice(0, 2), years: 5, seed: IM.hash(p.owner), bio: 'Fondatore di ' + p.name + '. Tatua su appuntamento.', status: 'approved' };
+      Object.assign(a, { studioId: id, guest: false }); if (!(a.tags || []).length) a.tags = p.tags.slice(0, 2);
+      if (own) D().works.forEach((w) => { if (w.artistId === own.id) w.studioId = id; }); else D().artists.push(a);
       // lavori disegnati di esempio solo nella demo: online lo studio parte con le sue foto vere
-      if (!(IM.cloud && IM.cloud.on)) for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
+      if (!(IM.cloud && IM.cloud.on) && !own) for (let i = 0; i < 3; i++) addWork(a.id, id, IM.pick(Math.random, a.tags), null);
       D().posts.push({ id: IM.uid('p'), studioId: id, text: '🏴‍☠️ Siamo sbarcati su InkyRoad! Scriveteci per le prime date.', t: now() });
       D().log.push({ id: IM.uid('l'), t: now(), text: `Approvato lo studio «${s.name}» (${s.city})`, by: IM.byWho() });
       IM.notify(who, `🎉 «${s.name}» è stato approvato ed è sulla mappa!`);
@@ -759,7 +761,8 @@
 
   /* ================= RICHIESTA GUEST ARTIST ================= */
   IM.A.guestApply = () => {
-    if ((IM.cloud && IM.cloud.on) && IM.role() === 'visitor') { IM.openAuth('Per diventare guest verificato crea prima un account da tatuatore (gratis, 20 secondi).', { kind: 'tattoo' }); return; }
+    if ((IM.cloud && IM.cloud.on) && IM.role() === 'visitor') { IM.openAuth('Crea il tuo account da tatuatore: hai subito il tuo profilo con le tue foto.', { kind: 'tattoo' }); return; }
+    if (IM.role() === 'visitor') { IM.setRole('tattoo'); IM.renderChrome(); IM.root('me'); IM.res.welcome(); return; }
     const cities = G.CITIES.slice().sort((x, y) => x.name.localeCompare(y.name));
     const me = (IM.cloud && IM.cloud.on && IM.role() !== 'visitor') ? IM.me() : {};
     const row = (i, c, a, b) => `<div class="three"><label class="fld"><span>Tappa ${i + 1}${i ? '' : ' *'}</span><select name="c${i}"><option value="">—</option>${cities.map((x) => `<option ${x.name === c ? 'selected' : ''}>${IM.esc(x.name)}</option>`).join('')}</select></label><label class="fld"><span>Dal</span><input type="date" name="a${i}" value="${a}"></label><label class="fld"><span>Al</span><input type="date" name="b${i}" value="${b}"></label></div>`;

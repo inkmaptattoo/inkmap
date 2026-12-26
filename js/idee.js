@@ -70,8 +70,8 @@
   const addSketch = (f, sid, img) => {
     const tag = f.tag.value, style = IM.dataDefs.TAG_RENDER[tag] || 'traditional';
     const price = String(f.price.value || '').replace(/[^\d]/g, '').slice(0, 5);
-    const w = { id: IM.uid('w'), artistId: f.artist.value, studioId: sid || null, tag, style, motif: IM.pick(Math.random, IM.dataDefs.MOTIFS[style]), seed: Math.floor(Math.random() * 99999),
-      likes: 0, t: Date.now(), img: img || null, sketch: true, note: String(f.note.value || '').trim().slice(0, 120), price: price || null, taken: false };
+    const w = { id: IM.uid('w'), artistId: f.artist.value, studioId: sid || (IM.artist(f.artist.value) || {}).studioId || null, tag, style, motif: IM.pick(Math.random, IM.dataDefs.MOTIFS[style]), seed: Math.floor(Math.random() * 99999),
+      likes: 0, t: Date.now(), img: img || null, status: IM.res.newStatus(), sketch: true, note: String(f.note.value || '').trim().slice(0, 120), price: price || null, taken: false };
     D().works.unshift(w); IM.save();
     return w;
   };

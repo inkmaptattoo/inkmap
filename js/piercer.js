@@ -173,7 +173,7 @@
     IM.sfx('pop'); IM.modal(`<h3>💎 ${IM.esc(a.name)}</h3>${a.userId ? '<p class="muted small">Ha il suo account: può modificare il profilo anche da solo.</p>' : ''}${profileForm(a)}`, { cls: 'narrow' });
   };
   const addWork = (a, tag, img) => {
-    const w = { id: IM.uid('w'), artistId: a.id, studioId: a.studioId || null, tag, style: 'piercing', motif: PC.motifFor(tag), seed: Math.floor(Math.random() * 99998) + 1, likes: 0, t: now(), img: img || null };
+    const w = { id: IM.uid('w'), artistId: a.id, studioId: a.studioId || null, tag, style: 'piercing', motif: PC.motifFor(tag), seed: Math.floor(Math.random() * 99998) + 1, likes: 0, t: now(), img: img || null, status: IM.res.newStatus() };
     D().works.unshift(w); IM.save(); return w;
   };
   IM.F.pcWork = async (f) => {

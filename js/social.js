@@ -7,7 +7,7 @@
      nascosta (lo impone anche il database: supabase/social-privacy.sql). I clienti non hanno questa scelta. */
 'use strict';
 (function (IM) {
-  const SO = IM.social = {};
+  const SO = IM.social = {}, S0 = IM.S, D0 = () => IM.S.data.works;
   const online = () => !!(IM.cloud && IM.cloud.on);
   const NET = {
     insta: { label: 'Instagram', host: /^instagram\.com$/, ph: '@nome o link' },
@@ -116,5 +116,6 @@
     const ml = SO.readMail(f); if (!ml) return;
     SO.apply(a, so, ml);
     IM.save(); IM.closeModal(); IM.sfx('pop'); IM.toast('Social salvati: si vedono nel profilo.', 'check'); IM.refresh();
+    if (isSelf(a) && !D0().some((w) => w.artistId === a.id) && IM.res.upBtn) setTimeout(() => { if (IM.role() === 'guest') { S0.ui.mtab = 'foto'; IM.root('me'); } }, 0);
   };
 })(window.IM);

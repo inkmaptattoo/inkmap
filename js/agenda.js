@@ -284,6 +284,7 @@
     const forStudio = !!s.ownerId, forGuest = a.guest && C.managed(a);
     const when = `${IM.fmtDay(b.date)} alle ${b.time}`;
     if (forStudio) IM.notify(s.ownerId, `Nuova prenotazione da ${me.name}: ${when} con ${a.name} 📅`);
+    if (!a.guest && a.userId && a.userId !== s.ownerId) IM.notify(a.userId, `Nuova prenotazione da ${me.name}: ${when} 📅`);
     if (forGuest) IM.notify(IM.artistUser(a.id), `Nuova prenotazione da ${me.name}: ${when} a ${s.city} 📅`);
     S.game.bookings = (S.game.bookings || 0) + 1;
     IM.save(); IM.renderNav();
@@ -388,7 +389,7 @@
       const r = IM.role();
       if (r === 'studio') return { title: 'Agenda dello studio', icon: 'calendar', html: C.pro({ sid: IM.myStudio().id }), wide: true };
       if (r === 'guest') return { title: 'Agenda del tour', icon: 'calendar', html: C.pro({ aid: IM.myArtist().id }), wide: true };
-      if (r === 'piercer' && IM.myPiercer()) { const p = IM.myPiercer(); return { title: 'La mia agenda', icon: 'calendar', html: C.pro({ sid: p.studioId, aid: p.id }), wide: true }; }
+      if ((r === 'piercer' && IM.myPiercer()) || (r === 'resident' && IM.myArtist())) { const p = IM.myPiercer() || IM.myArtist(); return { title: 'La mia agenda', icon: 'calendar', html: C.pro({ sid: p.studioId, aid: p.id }), wide: true }; }
       return { title: r === 'admin' ? 'Agenda generale' : 'Agenda', icon: 'calendar', html: clientAgenda() };
     },
     after() {
@@ -530,7 +531,7 @@
     const r = IM.role(), today = IM.today(), bs = D().bookings || [];
     if (r === 'client') return bs.filter((b) => b.clientId === IM.userId() && b.unreadClient).length;
     if (r === 'studio') { const sid = (IM.me() || {}).studioId; return bs.filter((b) => b.studioId === sid && b.status === 'in_attesa' && b.date >= today).length; }
-    if (r === 'guest' || r === 'piercer') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && b.status === 'in_attesa' && b.date >= today).length; }
+    if (r === 'guest' || r === 'piercer' || r === 'resident') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && b.status === 'in_attesa' && b.date >= today).length; }
     return 0;
   };
   C.mine = () => (D().bookings || []).filter((b) => b.clientId === IM.userId()).sort(byDate);

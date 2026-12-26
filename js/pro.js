@@ -17,7 +17,7 @@
 
   /* ---------- chi vede cosa ---------- */
   // i negozi li vedono tatuatori (anche senza studio), titolari, guest e staff
-  P.canSeeShops = IM.canSeeShops = () => { const r = IM.role(); return r === 'studio' || r === 'guest' || r === 'piercer' || r === 'admin' || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
+  P.canSeeShops = IM.canSeeShops = () => { const r = IM.role(); return r === 'studio' || r === 'guest' || r === 'resident' || r === 'piercer' || r === 'admin' || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
   P.get = (id) => (D().shops || []).find((s) => s.id === id);
   P.list = () => (D().shops || []).filter((s) => s.status === 'approved');
   P.mine = () => (D().shops || []).find((s) => s.ownerId && s.ownerId === IM.userId());
@@ -283,7 +283,7 @@
   P.coinsOfStudio = (sid) => D().works.filter((w) => w.studioId === sid).reduce((n, w) => n + (w.coins || 0), 0);
   const isMine = (w) => {
     const r = IM.role(), u = IM.me();
-    return !!u && ((r === 'studio' && !!w.studioId && w.studioId === u.studioId) || ((r === 'guest' || r === 'piercer') && !!w.artistId && w.artistId === u.artistId));
+    return !!u && ((r === 'studio' && !!w.studioId && w.studioId === u.studioId) || ((r === 'guest' || r === 'piercer' || r === 'resident') && !!w.artistId && w.artistId === u.artistId));
   };
   const giftedToday = () => (S.game.giftDay === IM.today() ? S.game.giftToday || 0 : 0);
   IM.A.giftWork = (el) => {

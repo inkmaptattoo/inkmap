@@ -29,7 +29,7 @@
   ];
 
   /* ---------- chi vede e chi pubblica ---------- */
-  const canSee = IS.canSee = () => { const r = IM.role(); return ['studio', 'guest', 'piercer', 'shop', 'admin'].includes(r) || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
+  const canSee = IS.canSee = () => { const r = IM.role(); return ['studio', 'guest', 'resident', 'piercer', 'shop', 'admin'].includes(r) || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
   const isAdmin = () => IM.role() === 'admin';
   // chi può vendere (gli allievi senza attestato possono solo comprare)
   IS.canSell = () => canSee() && !(IM.learn && IM.learn.student());
