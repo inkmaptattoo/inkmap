@@ -2247,6 +2247,20 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .artist-hero.has-cover > .av { position: relative; z-index: 1; box-shadow: 0 0 0 4px var(--card); }
 .sug-pic { flex: none; width: 38px; height: 38px; border: 2px solid var(--ink); border-radius: 50%; overflow: hidden; background: #f0dcae; }
 .sug-pic img, .sug-pic svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* foto personale e contatore degli ingressi (js/volto.js) */
+.av-pic, .role-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vo-face { position: relative; flex: none; cursor: pointer; }
+.vo-face i { position: absolute; right: -4px; bottom: -2px; width: 32px; height: 32px; display: grid; place-items: center; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--orange); color: #fff; }
+.vo-face i .ico { width: 17px; height: 17px; }
+.vo-face input, .vo-btn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.vo-btn { position: relative; cursor: pointer; }
+.vo-face:focus-within .av, .vo-btn:focus-within { outline: 3px solid var(--red); outline-offset: 3px; }
+.vo-btns { margin: 10px 0; }
+.vo-busy { opacity: .6; pointer-events: none; }
+.vo-card { align-items: center; text-align: center; }
+.vo-on.live b::before { content: ''; display: inline-block; width: 13px; height: 13px; margin-right: 7px; border: 2px solid var(--ink); border-radius: 50%; background: #3fae49; vertical-align: middle; }
+.rs-row { flex-wrap: wrap; }
+.rs-row .mini-acts { align-items: center; }
 /* fornitori alla convention: carta azzurra e tendina azzurra sulla mappa degli stand */
 .lu-cell { display: flex; flex-direction: column; min-width: 0; }
 .lu-cell .lu-card { width: 100%; }
