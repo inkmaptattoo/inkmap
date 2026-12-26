@@ -2211,7 +2211,31 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .social-row { display: flex; gap: 8px; margin: 10px 0; }
 .social-row .btn { flex: 1; justify-content: center; }
 .wa-btn { background: #25d366; color: #fff; border-color: #1a9e4b; }
-.ig-btn { background: linear-gradient(45deg, #f9a03f, #e1306c 55%, #833ab4); color: #fff; border-color: #8a2a6a; }
+/* Instagram, TikTok e Facebook (js/social.js) */
+.social-row { flex-wrap: wrap; }
+.social-row .btn { min-width: 118px; }
+.btn.so-insta, .so-icons .so-insta { background: linear-gradient(45deg, #c2521a, #c81f5b 55%, #833ab4); color: #fff; }
+.btn.so-tiktok, .so-icons .so-tiktok { background: #161823; color: #fff; }
+.btn.so-fb, .so-icons .so-fb { background: #1767d1; color: #fff; }
+.so-icons { display: flex; gap: 6px; justify-content: center; margin-top: 8px; }
+.so-icons a { width: 34px; height: 34px; display: grid; place-items: center; border: 2.5px solid var(--ink); border-radius: 50%; }
+.so-icons .ico { width: 18px; height: 18px; }
+.so-in { display: flex; align-items: center; gap: 8px; }
+.so-in .ico { flex: none; width: 24px; height: 24px; color: var(--brown); }
+.so-in input { flex: 1; min-width: 0; }
+.so-mail[hidden] { display: none; }
+.hatch { fill: none; stroke: #b89a66; stroke-width: .55; opacity: .55; }
+/* fornitori alla convention: carta azzurra e tendina azzurra sulla mappa degli stand */
+.lu-cell { display: flex; flex-direction: column; min-width: 0; }
+.lu-cell .lu-card { width: 100%; }
+.lu-card.shop { background: #dcecf5; }
+.av.lu-shop { border-radius: 14px; background: #fff7e0; }
+.av.lu-shop img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fl-st.on.shop { background: #dcecf5; }
+.fl-st.on.shop .fl-aw { background: repeating-linear-gradient(90deg, #2f7fb3 0 7px, #fff4dc 7px 14px); }
+.av.lu-shop.fl-face { border-radius: 8px; }
+.fl-st.on.shop.sel { background: var(--gold); }
+.fl-legend .lg.fl-lg-shop { background: #dcecf5; border-top: 4px solid #2f7fb3; }
 .qr-linkbox { word-break: break-all; background: #fffaf0; border: 1px dashed var(--ink, #3b2a1a); border-radius: 8px; padding: 8px 10px; font-size: 13px; user-select: all; }
 .sc-biz { margin: 8px 0; display: grid; gap: 3px; }
 .sc-det summary { cursor: pointer; margin-top: 6px; }
