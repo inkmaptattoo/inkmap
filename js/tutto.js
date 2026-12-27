@@ -1,4 +1,4 @@
-/* InkyRoad 20270122: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270123: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -1262,6 +1262,15 @@ window.IM = window.IM || {};
     msg: () => { tone(660, 0.07, 'sine', 0.1); tone(990, 0.12, 'sine', 0.1, 0.07); },
     error: () => tone(190, 0.22, 'square', 0.05, 0, 130),
     shake: () => { for (let i = 0; i < 5; i++) tone(200 + i * 30, 0.05, 'triangle', 0.06, i * 0.07); },
+    // battaglie navali
+    cannon: () => { tone(110, 0.35, 'sine', 0.3, 0, 38); noise(0.3, 0.16, 700, 120); },
+    boom: () => { tone(90, 0.6, 'sine', 0.34, 0, 28); noise(0.55, 0.2, 1400, 90); tone(60, 0.5, 'triangle', 0.16, 0.04, 30); },
+    crack: () => { for (let i = 0; i < 4; i++) noise(0.05, 0.14, 2600, 900, i * 0.045); tone(180, 0.18, 'square', 0.06, 0.05, 70); },
+    gong: () => { [98, 147, 233].forEach((f) => tone(f, 1.3, 'triangle', 0.1)); noise(0.2, 0.06, 3000, 800); },
+    charge: () => { tone(180, 0.75, 'sawtooth', 0.045, 0, 880); tone(270, 0.75, 'triangle', 0.05, 0, 1320); },
+    bubbles: () => { for (let i = 0; i < 7; i++) tone(260 + (i * 97) % 240, 0.09, 'sine', 0.07, i * 0.11, 620 + (i * 53) % 300); },
+    monster: () => { tone(70, 0.9, 'sawtooth', 0.09, 0, 120); tone(52, 1, 'square', 0.05, 0.05, 90); },
+    slam: () => { tone(160, 0.22, 'square', 0.12, 0, 45); noise(0.14, 0.16, 1200, 200); },
     arr: () => { tone(220, 0.25, 'sawtooth', 0.05, 0, 160); tone(165, 0.3, 'sawtooth', 0.04, 0.18, 120); }
   };
   IM.sfx = (name) => { if (!IM.soundOn) return; try { SFX[name] && SFX[name](); } catch (e) { /* audio non disponibile */ } };
@@ -2962,6 +2971,7 @@ window.IM = window.IM || {};
     if (IM.tm) IM.tm.init();
     if (IM.push) IM.push.init();
     if (IM.coins) IM.coins.start(); // dobloni rimasti in fila perché mancava la rete
+    if (IM.cap) IM.cap.start(); // il mio pirata e la mia nave
     // il carattere antico delle scritte sulla mappa non serve per partire: arriva dopo
     setTimeout(() => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap'; document.head.appendChild(l); }, 300);
   };
@@ -4200,6 +4210,7 @@ window.IM = window.IM || {};
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
       ${IM.push ? IM.push.row() : ''}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
+      <p class="tiny muted"><b>InkyRoad 1.0</b></p>
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
@@ -4232,6 +4243,7 @@ window.IM = window.IM || {};
     if (sc) items.push(`la scheda della scuola <b>«${esc(sc.name)}»</b>`);
     items.push('le tue chat, richieste e prenotazioni: chi aveva un appuntamento futuro con te riceve un avviso');
     items.push('le foto che hai caricato, i dobloni, i timbri e i preferiti');
+    if (IM.cap) items.push('il tuo pirata, la tua nave e tutto quello che hai comprato nella Baia');
     if (online && P.role === 'mod') items.push('i tuoi poteri da moderatore');
     return items;
   };
@@ -10003,7 +10015,7 @@ window.IM = window.IM || {};
 
       if (ph === 'voto') {
         const block = CT.voteBlock();
-        html += `<div class="ct-sea-cta"><b>⚔️ Battaglia navale</b><small>Due navi, due tatuaggi anonimi. Tocca la vela che ti piace di più: la tua nave spara e l'altra affonda!</small>`;
+        html += `<div class="ct-sea-cta"><b>⚔️ Battaglia navale</b><small>Due navi, due tatuaggi anonimi. Tocca la nave con quello che ti piace di più: spara e l'altra affonda!</small>`;
         if (block === 'account') html += `<button class="btn primary big block" data-a="auth">Crea un account per votare</button>`;
         else if (block.startsWith('eta:')) html += `<p class="ct-wait">Il tuo account è nuovo: potrai votare da <b>${dayW(block.slice(4))}</b>. Così i voti restano onesti.</p>`;
         else if (inGame.filter((e) => !isMine(e)).length < 2) html += `<p class="ct-wait">Servono almeno due foto in gara (non tue) per iniziare.</p>`;
@@ -10012,6 +10024,7 @@ window.IM = window.IM || {};
       }
       if (ph === 'finito') {
         const pod = c.podium || [];
+        if (pod.length > 1) html += `<div class="ct-sea-cta"><b>La battaglia finale</b><small>${IM.esc(whoOf(pod[0]).name)} contro ${IM.esc(whoOf(pod[1]).name)}: le loro navi, i loro pirati e i tatuaggi in gara sulle vele.</small><button class="btn primary big block ct-go" data-a="ctFinal" data-id="${c.id}">${IM.ico('play')} Guarda la finale</button></div>`;
         html += h.sec(IM.ico('trophy') + ' Il podio');
         html += pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${IM.esc(x.name)}</b><small>${IM.esc(x.place)}</small><small class="ct-pct">${p.pct}% delle battaglie vinte</small></button>`; }).join('')}</div>`
           : (isStaff() || !online() ? h.empty('Sto calcolando il podio…', 'trophy') : h.empty('Il podio arriva a breve: lo staff lo sta proclamando.', 'trophy'));
@@ -10038,7 +10051,7 @@ window.IM = window.IM || {};
       }
 
       html += h.sec('Come funziona');
-      html += `<ul class="ct-rules"><li>🕵️ Durante il voto le foto sono <b>anonime</b>: i nomi si scoprono alla fine.</li><li>⚔️ Le sfide sono a coppie <b>a caso</b>: non si può puntare su una foto.</li><li>⏳ Votano gli account con almeno <b>7 giorni</b>, fino a ${MAX_DAY} battaglie al giorno.</li><li>🪙 Ogni battaglia ti fa guadagnare un doblone.</li><li>👑 Il vincitore ha la <b>corona sulla mappa</b> per una settimana.</li></ul>`;
+      html += `<ul class="ct-rules"><li>🕵️ Durante il voto le foto sono <b>anonime</b>: i nomi si scoprono alla fine.</li><li>⚔️ Le sfide sono a coppie <b>a caso</b>: non si può puntare su una foto.</li><li>⏳ Votano gli account con almeno <b>7 giorni</b>, fino a ${MAX_DAY} battaglie al giorno.</li><li>🪙 Ogni battaglia ti fa guadagnare un doblone.</li><li>👑 Il vincitore ha la <b>corona sulla mappa</b> per una settimana.</li><li>⛵ A voti chiusi c'è la <b>battaglia finale</b> con le navi vere dei tatuatori. La grandezza della nave non conta.</li></ul>`;
 
       if (isStaff()) html += staffBlock(c, ph);
       return { title: 'Contest', icon: 'trophy', html };
@@ -10049,6 +10062,7 @@ window.IM = window.IM || {};
       if (c && isStaff() && CT.phase(c) !== 'iscrizioni') loadBoard(c.id);
     }
   };
+  IM.A.ctFinal = (el) => { const c = CT.get(el.dataset.id); if (!c || !c.podium || c.podium.length < 2) return; IM.sfx('pop'); IM.cap.final(c.id, 'Finale ' + c.tag, c.podium.map((p) => { const x = whoOf(p); return { name: x.name.split(' ')[0].slice(0, 12), sub: x.s ? x.s.name : 'Guest artist', work: IM.work(p.workId), pct: p.pct, entryId: p.entryId, artistId: p.artistId, studioId: p.studioId }; })); };
   IM.A.mtabGo = (el) => { S.ui.mtab = el.dataset.t; IM.root('me'); };
 
   // parte riservata allo staff: foto da approvare, classifica in tempo reale, annulla
@@ -10154,7 +10168,6 @@ window.IM = window.IM || {};
   };
 
   /* ---------- la battaglia navale ---------- */
-  const HULL = `<svg class="bt-hull" viewBox="0 0 170 74" aria-hidden="true"><path d="M6 16 H164 L146 58 Q85 72 24 58 Z" fill="#8a5a33" stroke="#2b1a10" stroke-width="4" stroke-linejoin="round"/><path d="M12 28 H158" stroke="#2b1a10" stroke-width="3"/><path d="M20 42 Q85 50 150 42" stroke="#6a4224" stroke-width="3" fill="none"/><circle cx="52" cy="36" r="5" fill="#2b1a10"/><circle cx="85" cy="37" r="5" fill="#2b1a10"/><circle cx="118" cy="36" r="5" fill="#2b1a10"/></svg>`;
   let B = null; // stato della battaglia aperta
   const myPairs = (cid) => {
     if (!online()) {
@@ -10196,66 +10209,51 @@ window.IM = window.IM || {};
     }
     openBattle();
   };
+  let V = null; // la scena disegnata (js/battaglia.js)
   const openBattle = () => {
     closeBattle();
     const w = document.createElement('div');
     w.id = 'battle'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Battaglia navale');
-    w.innerHTML = `<div class="bt-top"><div><b class="pirate">⚔️ Battaglia ${IM.esc(B.c.tag)}</b><small class="bt-count"></small></div><button class="icon-btn bt-x" aria-label="Chiudi">${IM.ico('x')}</button></div>
-      <p class="bt-ask">Quale tatuaggio ti piace di più? <b>Tocca la sua vela!</b></p>
-      <div class="bt-sea">
-        <div class="bt-waves w1"></div>
-        <div class="bt-ship s0"><span class="bt-flag">🏴‍☠️</span><button class="bt-sail" data-side="0" aria-label="Vota il tatuaggio a sinistra"></button><i class="bt-mast"></i>${HULL}</div>
-        <div class="bt-ship s1"><span class="bt-flag">🏴‍☠️</span><button class="bt-sail" data-side="1" aria-label="Vota il tatuaggio a destra"></button><i class="bt-mast"></i>${HULL}</div>
-        <div class="bt-ball" aria-hidden="true"><i></i></div>
-        <div class="bt-boom" aria-hidden="true">💥</div>
-        <div class="bt-kraken" aria-hidden="true">🐙</div>
-        <div class="bt-waves w2"></div>
-      </div>
-      <p class="bt-foot">🕵️ Foto anonime: i nomi si scoprono a fine contest.</p>`;
+    w.innerHTML = `<div class="bt-top"><div><b class="pirate">Battaglia ${IM.esc(B.c.tag)}</b><small class="bt-count"></small></div><button class="icon-btn bt-x" aria-label="Chiudi">${IM.ico('x')}</button></div>
+      <p class="bt-ask">Quale tatuaggio ti piace di più? <b>Tocca la sua nave!</b></p>
+      <div class="bt-sea"><button class="bt-hit h1" data-side="1" aria-label="Vota il primo tatuaggio"></button><button class="bt-hit h0" data-side="0" aria-label="Vota il secondo tatuaggio"></button></div>
+      <p class="bt-foot">Foto anonime e navi tutte uguali: i nomi si scoprono a fine contest.</p>`;
     document.body.appendChild(w);
     document.documentElement.classList.add('battle-open');
     w.querySelector('.bt-x').addEventListener('click', closeBattle);
-    w.addEventListener('click', (e) => {
-      const sail = e.target.closest('.bt-sail');
-      if (sail && !B.busy) { vote(+sail.dataset.side); return; }
-      if (B.busy && B.skip) B.skip(); // un tocco durante l'animazione passa subito alla prossima sfida
+    w.querySelector('.bt-sea').addEventListener('click', (e) => {
+      const b = e.target.closest('.bt-hit'); if (!b || !V) return;
+      if (!V.busy() && !B.busy) vote(+b.dataset.side); else V.skip(); // un tocco durante l'animazione la fa correre
     });
-    nextDuel(true);
+    const mine2 = B;
+    IM.bt.vote(w.querySelector('.bt-sea')).then((v) => { if (B !== mine2 || !w.isConnected) { v.stop(); return; } V = v; nextDuel(); });
   };
   const closeBattle = () => {
-    const w = document.getElementById('battle'); if (w) w.remove();
+    const w = document.getElementById('battle'); if (V) { V.stop(); V = null; } if (w) w.remove();
     document.documentElement.classList.remove('battle-open');
-    if (B && B.timer) clearTimeout(B.timer);
     if (B && B.n) { IM.refresh(); }
   };
   const countText = () => `Battaglia ${B.n + 1} · oggi ${B.today}/${MAX_DAY}`;
-  const nextDuel = (first) => {
-    const w = document.getElementById('battle'); if (!w) return;
-    B.busy = false; B.skip = null;
-    w.querySelectorAll('.bt-ship').forEach((s) => s.classList.remove('sink', 'win', 'in'));
-    w.querySelector('.bt-boom').className = 'bt-boom';
-    w.querySelector('.bt-ball').className = 'bt-ball';
+  const nextDuel = () => {
+    const w = document.getElementById('battle'); if (!w || !V) return;
+    B.busy = false;
     if (B.today >= MAX_DAY) return endBattle(`Oggi hai fatto ${MAX_DAY} battaglie: torna domani! ⚓`);
     const pair = pickPair();
     if (!pair) return endBattle('Hai votato tutte le sfide di questo contest. Grazie, capitano! ⚓');
     B.pair = pair;
     w.querySelector('.bt-count').textContent = countText();
-    pair.forEach((e, i) => {
-      const wk = IM.work(e.workId), sail = w.querySelector(`.bt-ship.s${i} .bt-sail`);
-      sail.style.setProperty('--bg', wk.img ? '#d8c7a6' : IM.art.tattooBg(wk));
-      sail.innerHTML = IM.art.tattoo(wk);
-    });
-    if (!first) { void w.offsetWidth; w.querySelectorAll('.bt-ship').forEach((s) => s.classList.add('in')); }
+    V.next(pair.map((e) => IM.work(e.workId)));
   };
   const endBattle = (msg) => {
     const w = document.getElementById('battle'); if (!w) return;
+    if (V) { V.stop(); V = null; }
     w.querySelector('.bt-sea').innerHTML = `<div class="bt-end"><b class="pirate">${msg}</b><small>Hai fatto ${B.n} ${B.n === 1 ? 'battaglia' : 'battaglie'} in questa sessione.</small><button class="btn primary" data-close="1">Torna al contest</button></div>`;
     w.querySelector('.bt-ask').textContent = '';
     w.querySelector('[data-close]').addEventListener('click', closeBattle);
   };
   const vote = async (side) => {
-    const w = document.getElementById('battle'); if (!w || !B.pair) return;
-    B.busy = true;
+    const w = document.getElementById('battle'); if (!w || !B.pair || !V) return;
+    B.busy = true; const mine3 = B;
     const win = B.pair[side], lose = B.pair[1 - side];
     const key = win.id < lose.id ? win.id + '|' + lose.id : lose.id + '|' + win.id;
     B.voted.add(key);
@@ -10268,33 +10266,19 @@ window.IM = window.IM || {};
       IM.save();
       res = Promise.resolve({ ok: true, n: B.today + 1 });
     }
-    const ws = w.querySelector(`.bt-ship.s${side}`), ls = w.querySelector(`.bt-ship.s${1 - side}`);
-    const ball = w.querySelector('.bt-ball'), boom = w.querySelector('.bt-boom'), sea = w.querySelector('.bt-sea').getBoundingClientRect();
-    const r0 = ws.getBoundingClientRect(), r1 = ls.getBoundingClientRect();
-    ball.style.setProperty('--x0', (r0.left + r0.width / 2 - sea.left) + 'px');
-    ball.style.setProperty('--dx', ((r1.left + r1.width / 2) - (r0.left + r0.width / 2)) + 'px');
-    boom.style.setProperty('--x', (r1.left + r1.width / 2 - sea.left) + 'px');
-    ball.classList.add('fly'); IM.sfx('whoosh');
-    let done = false;
-    const finish = () => { if (done) return; done = true; clearTimeout(B.timer); B.n++; nextDuel(false); };
-    B.skip = finish;
-    B.timer = setTimeout(() => {
-      boom.classList.add('on'); ls.classList.add('sink'); ws.classList.add('win'); IM.sfx('splash');
-      // online il doblone lo mette il database insieme al voto: qui arriva solo il saldo nuovo
-      const sr = ws.getBoundingClientRect(), pt = { x: sr.left + sr.width / 2, y: sr.top + 30 }; if (IM.coins && IM.coins.on()) res.then((v) => { if (v && v.ok) IM.coins.sync(1, pt); }); else IM.earn(1, pt);
-      if (Math.random() < 0.1) { const k = w.querySelector('.bt-kraken'); k.classList.remove('on'); void k.offsetWidth; k.classList.add('on'); }
-      B.timer = setTimeout(finish, 1100);
-    }, 520);
-    const r = await res;
+    const show = V.fire(side);
+    const r = await res; if (B !== mine3) return;
     if (!r.ok) {
-      clearTimeout(B.timer); done = true;
       IM.toast(IM.esc(r.msg || 'Voto non salvato.'), 'info');
       if (/giorni|chiuse|non esiste|60 battaglie/i.test(r.msg || '')) { closeBattle(); IM.refresh(); return; }
-      B.n++; nextDuel(false);
+      await show; if (B === mine3 && V) { B.n++; nextDuel(); }
       return;
     }
     B.today = r.n;
-    const cnt = w.querySelector('.bt-count'); if (cnt) cnt.textContent = countText();
+    const pt = await show; if (B !== mine3 || !V) return;
+    // online il doblone lo mette il database insieme al voto: qui arriva solo il saldo nuovo
+    const at = w.querySelector('.bt-sea').getBoundingClientRect(), p = { x: at.left + pt.x, y: at.top + pt.y }; if (IM.coins && IM.coins.on()) IM.coins.sync(1, p); else IM.earn(1, p);
+    B.n++; const cnt = w.querySelector('.bt-count'); if (cnt) cnt.textContent = countText(); nextDuel();
   };
 
   CT.closeBattle = () => closeBattle();
@@ -10851,10 +10835,10 @@ window.IM = window.IM || {};
   const NAME = { inizio: 'Quelli che avevi già', forziere: 'Forziere del giorno', bottiglia: 'Messaggio in bottiglia', tesoro: 'La X del tesoro', studio: 'Studio scoperto', salvato: 'Studio nel Bottino', artista: 'Tatuatore scoperto', segui: 'Tatuatore seguito',
     rotta: 'Tour seguito', stile: 'Stile provato', regione: 'Regione visitata', mipiace: 'Tatuaggio nel Bottino', bacheca: 'Idea salvata', fiera: 'Convention segnata', gusti: 'I tuoi stili', sbarco: 'Benvenuto a bordo', prenotazione: 'Prima prenotazione',
     chat: 'Primo messaggio', richiesta: 'Prima richiesta', ticket: 'Prima segnalazione', cura: 'Cura del tatuaggio', 'cura-fine': 'Cura finita', invitato: 'Invito di un amico', amici: 'Un amico a bordo', impresa: 'Impresa', voto: 'Battaglia votata',
-    timbro: 'Timbro di uno studio', dono: 'Donati a un lavoro', 'dono-ricevuto': 'Ricevuti per un lavoro' };
+    bottega: 'Comprato nella Baia', nave: 'Nave più grande', vernice: 'Vernice per la nave', nome: 'Nome della nave', stemma: 'Stemma sulla vela', ricamo: 'Ricamo', timbro: 'Timbro di uno studio', dono: 'Donati a un lavoro', 'dono-ricevuto': 'Ricevuti per un lavoro' };
   let hist = null;
   const load = async () => { const { data, error } = await IM.cloud.sb.rpc('coin_history'); if (error) throw error; hist = data || []; };
-  const about = (x) => { const o = x.kind === 'studio' || x.kind === 'salvato' ? IM.studio(x.ref) : x.kind === 'artista' || x.kind === 'segui' || x.kind === 'rotta' ? IM.artist(x.ref) : x.kind === 'regione' ? IM.geo.regionById(x.ref) : x.kind === 'impresa' ? (IM.ACH.find((a) => a.id === x.ref) || {}) : null; return o ? o.name || o.n || '' : ''; };
+  const about = (x) => { const o = x.kind === 'studio' || x.kind === 'salvato' ? IM.studio(x.ref) : x.kind === 'artista' || x.kind === 'segui' || x.kind === 'rotta' ? IM.artist(x.ref) : x.kind === 'regione' ? IM.geo.regionById(x.ref) : x.kind === 'impresa' ? (IM.ACH.find((a) => a.id === x.ref) || {}) : x.kind === 'bottega' && IM.cap && IM.cap.mine() ? IM.cap.mine().own.find((i) => i.id === x.ref) : x.kind === 'nave' ? IM.navi.SHIPS[+x.ref] : null; return o ? o.name || o.n || '' : ''; };
   CN.btn = () => (CN.on() ? `<button class="card row-card" data-a="coinLog">${IM.ico('scroll')}<span><b>Il registro dei tuoi dobloni</b><small>Ogni guadagno e ogni spesa, uno per uno</small></span>${IM.ico('chevron')}</button>` : '');
   IM.A.coinLog = () => { hist = null; IM.sfx('pop'); IM.go('registro'); if (IM.isMobile()) IM.setSheet('full'); };
   IM.V.registro = {
@@ -10863,7 +10847,7 @@ window.IM = window.IM || {};
       if (!hist) load().catch(() => { hist = []; IM.toast('Non riesco a leggere il registro. Riprova tra poco.', 'info'); }).then(() => { if (IM.top().v === 'registro') IM.refresh(); });
       const html = `<div class="cn-top">${IM.art.coinSpin()}<b>${IM.fmtNum(S.game.coins)}</b><span>dobloni</span></div>
         ${!hist ? '<p class="muted center">Apro il registro…</p>' : hist.length ? `<div class="cn-list">${hist.map((x) => { const a = about(x); return `<div class="cn-row"><span><b>${NAME[x.kind] || 'Dobloni'}</b><small>${a ? esc(a) + ' · ' : ''}${IM.timeAgo(x.t)}</small></span><i class="${x.n < 0 ? 'out' : ''}">${x.n > 0 ? '+' : '−'}${Math.abs(x.n)}</i></div>`; }).join('')}</div>${hist.length > 99 ? '<p class="tiny muted center">Vedi gli ultimi 100 movimenti.</p>' : ''}` : IM.h.empty('Ancora nessun movimento. Apri il forziere di oggi!', 'chest')}
-        <p class="tiny muted">I dobloni si guadagnano usando l'app e passano tra persone solo donandoli a un lavoro. Nessuno può regalarli o crearli, nemmeno chi gestisce InkyRoad.</p>`;
+        <p class="tiny muted">I dobloni si guadagnano usando l'app, si spendono nella Baia dei Pirati e passano tra persone solo donandoli a un lavoro. Nessuno può regalarli o crearli, nemmeno chi gestisce InkyRoad.</p>`;
       return { title: 'Registro dei dobloni', icon: 'scroll', html };
     }
   };
@@ -11767,10 +11751,9 @@ window.IM = window.IM || {};
 })();
 /* js/baia.js */
 ;(function () {
-/* InkyRoad — la Baia dei Pirati: un'isola in mezzo al mare, per chi ha un account.
-   Per ora ci sono sei botteghe, tutte chiuse, con il cartellino «Apre a breve». Quando una apre:
-   si mette open: 'nomeAzione' nella sua riga di SHOPS e il tocco porta lì (IM.A.nomeAzione).
-   Sulla mappa l'isola la disegna M.setBay (map.js). */
+/* InkyRoad — la Baia dei Pirati: un'isola in mezzo al mare, per chi ha un account, con sei botteghe.
+   open: 'nomeAzione' nella riga di una bottega dice dove porta il tocco (IM.A.nomeAzione, in capitano.js). Senza open
+   la bottega resta sbarrata con il cartellino «Apre a breve». Sulla mappa l'isola la disegna M.setBay (map.js). */
 'use strict';
 (function (IM) {
   const BA = IM.baia = {};
@@ -11788,12 +11771,12 @@ window.IM = window.IM || {};
     palla: `<path d="M0 -10 V-13 M-7 -7 L-10 -9 M-10 0 H-13 M-7 7 L-10 9 M0 10 V12 M7 7 L9 9 M7 -7 L9 -9" stroke="${O}" stroke-width="2" stroke-linecap="round"/><path d="M9 0 L15 -5 V5Z" fill="#e8a13a" stroke="${O}" stroke-width="2" stroke-linejoin="round"/><circle r="9.5" fill="#ffd34d" stroke="${O}" stroke-width="2.2"/><circle cx="-4" cy="-2.5" r="2.4" fill="#fff" stroke="${O}" stroke-width="1.2"/><circle cx="-4.4" cy="-2.5" r="1" fill="${O}"/><path d="M-6.5 3 Q-4 5 -1.5 3" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>`
   };
   const SHOPS = BA.SHOPS = [
-    { id: 'ancora', n: 'Bottega dell\'Ancora', wall: '#d9a05b', dark: '#a86c33', roof: 'hull', rc: '#7a4a24', prop: 'casse' },
-    { id: 'teschio', n: 'Bottega del Teschio', wall: '#9fb7a8', dark: '#6d8a7a', roof: 'gable', rc: '#b8452f', prop: 'corda' },
-    { id: 'uncino', n: 'Bottega dell\'Uncino', wall: '#e0b98a', dark: '#b3854f', roof: 'thatch', rc: '#e7c25d', prop: 'gatto' },
-    { id: 'bussola', n: 'Bottega della Bussola', wall: '#8fb4c6', dark: '#5f8799', roof: 'sail', rc: '#c94a36', prop: 'barile' },
-    { id: 'barile', n: 'Bottega del Barile', wall: '#c98a5a', dark: '#965b30', roof: 'gable', rc: '#4f7f78', prop: 'barile' },
-    { id: 'palla', n: 'Bottega del Pesce Palla', wall: '#e3c07c', dark: '#b58f45', roof: 'hull', rc: '#8f5a2b', prop: 'rete' }
+    { id: 'ancora', n: 'Sartoria dell\'Ancora', open: 'cpShop', wall: '#d9a05b', dark: '#a86c33', roof: 'hull', rc: '#7a4a24', prop: 'casse' },
+    { id: 'teschio', n: 'Tatuaggi del Teschio', open: 'cpShop', wall: '#9fb7a8', dark: '#6d8a7a', roof: 'gable', rc: '#b8452f', prop: 'corda' },
+    { id: 'uncino', n: 'Accessori dell\'Uncino', open: 'cpShop', wall: '#e0b98a', dark: '#b3854f', roof: 'thatch', rc: '#e7c25d', prop: 'gatto' },
+    { id: 'bussola', n: 'Cantiere della Bussola', open: 'cpShop', wall: '#8fb4c6', dark: '#5f8799', roof: 'sail', rc: '#c94a36', prop: 'barile' },
+    { id: 'barile', n: 'Vele e polene del Barile', open: 'cpShop', wall: '#c98a5a', dark: '#965b30', roof: 'gable', rc: '#4f7f78', prop: 'barile' },
+    { id: 'palla', n: 'Ricami del Pesce Palla', open: 'cpShop', wall: '#e3c07c', dark: '#b58f45', roof: 'hull', rc: '#8f5a2b', prop: 'rete' }
   ];
 
   /* ---------- una bottega: palafitta, porta sbarrata, imposte chiuse, lanterna spenta e cartellino ---------- */
@@ -11820,14 +11803,14 @@ window.IM = window.IM || {};
     // finestra con le imposte chiuse
     g += `<rect x="36" y="92" width="32" height="32" rx="2" fill="${s.dark}" stroke="${O}" stroke-width="3.2"/><path d="M52 92 V124 M40 99 h8 M40 106 h8 M40 113 h8 M56 99 h8 M56 106 h8 M56 113 h8" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>`;
     // porta sbarrata
-    g += `<path d="M78 152 V104 C78 88 118 88 118 104 V152Z" fill="#6b4423" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><path d="M91 94 V152 M105 94 V152" stroke="${O}" stroke-width="2" opacity=".6"/>`;
-    g += `<path d="M72 146 L125 132" stroke="${O}" stroke-width="13" stroke-linecap="round"/><path d="M72 146 L125 132" stroke="#c98d4e" stroke-width="7" stroke-linecap="round"/><circle cx="75" cy="145.3" r="1.7" fill="${O}"/><circle cx="122" cy="132.8" r="1.7" fill="${O}"/>`;
+    g += `<path d="M78 152 V104 C78 88 118 88 118 104 V152Z" fill="${s.open ? '#ffd98a' : '#6b4423'}" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><path d="M91 94 V152 M105 94 V152" stroke="${O}" stroke-width="2" opacity=".6"/>`;
+    if (!s.open) g += `<path d="M72 146 L125 132" stroke="${O}" stroke-width="13" stroke-linecap="round"/><path d="M72 146 L125 132" stroke="#c98d4e" stroke-width="7" stroke-linecap="round"/><circle cx="75" cy="145.3" r="1.7" fill="${O}"/><circle cx="122" cy="132.8" r="1.7" fill="${O}"/>`;
     g += PROP[s.prop];
     g += ROOF[s.roof](s.rc);
     // insegna tonda sotto il colmo
     g += `<circle cx="90" cy="51" r="17.5" fill="#f6e7c1" stroke="${O}" stroke-width="3.5"/><g transform="translate(${s.id === 'palla' ? 88.5 : 90} 51)">${SIGN[s.id]}</g>`;
     // cartellino appeso davanti alla porta
-    g += `<g class="ba-tag"><g transform="rotate(${[-4, 3, -2, 4, -3, 2][i % 6]} 98 84)"><path d="M98 83 L70 97 M98 83 L126 97" stroke="${O}" stroke-width="2.4"/><circle cx="98" cy="83" r="3.2" fill="#f2b632" stroke="${O}" stroke-width="2"/><rect x="53" y="96" width="90" height="25" rx="4" fill="#fff7e0" stroke="${O}" stroke-width="3.5"/><text x="98" y="114" text-anchor="middle" font-family="Pirata One, serif" font-size="16.5" fill="#b3261a">Apre a breve</text></g></g>`;
+    g += `<g class="ba-tag"><g transform="rotate(${[-4, 3, -2, 4, -3, 2][i % 6]} 98 84)"><path d="M98 83 L70 97 M98 83 L126 97" stroke="${O}" stroke-width="2.4"/><circle cx="98" cy="83" r="3.2" fill="#f2b632" stroke="${O}" stroke-width="2"/><rect x="53" y="96" width="90" height="25" rx="4" fill="#fff7e0" stroke="${O}" stroke-width="3.5"/><text x="98" y="114" text-anchor="middle" font-family="Pirata One, serif" font-size="16.5" fill="${s.open ? '#2f8a4a' : '#b3261a'}">${s.open ? 'Aperto' : 'Apre a breve'}</text></g></g>`;
     // pontile: continua nella bottega accanto. Sul bordo c'è il nome
     g += `<path d="M-4 151 H184 V172 H-4Z" fill="#8f5a2b" stroke="${O}" stroke-width="4"/><path d="M-4 155 H184" stroke="#c98d4e" stroke-width="3"/><text x="90" y="168" text-anchor="middle" font-family="Pirata One, serif" font-size="13.5" fill="#ffe9b8">${IM.esc(s.n)}</text>`;
     return g + '</svg>';
@@ -11864,7 +11847,7 @@ window.IM = window.IM || {};
       if (!BA.canSee()) return { title: 'Baia dei Pirati', icon: 'flag', html: IM.h.empty('Nella Baia dei Pirati sbarca chi ha un account. È gratis.', 'flag', `<button class="btn primary" data-a="joinNow">Iscriviti ora</button>`) };
       const open = SHOPS.filter((s) => s.open).length;
       return { title: 'Baia dei Pirati', icon: 'flag', html: `<div class="ba-scene">${heroSVG()}
-        <p class="ba-lead">${open ? 'Bentornato alla baia! Tocca una bottega aperta per entrare.' : '<b>Terra! Sei nella Baia dei Pirati.</b> Le botteghe sono ancora chiuse: apriranno a breve.'}</p>
+        <p class="ba-lead">${open ? 'Bentornato alla baia! Tocca una bottega per entrare: qui si paga solo in dobloni.' : '<b>Terra! Sei nella Baia dei Pirati.</b> Le botteghe sono ancora chiuse: apriranno a breve.'}</p>
         <div class="ba-pier">${SHOPS.map((s, i) => `<button class="ba-shop" data-a="baShop" data-id="${s.id}" aria-label="${IM.esc(s.n)}: ${s.open ? 'aperta' : 'chiusa, apre a breve'}">${shackSVG(s, i)}</button>`).join('')}</div></div>` };
     }
   };
@@ -12629,7 +12612,7 @@ window.IM = window.IM || {};
   };
   C.afterStart = () => {
     bootUI(null);
-    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'Versione di prova: grazie per il tuo aiuto!';
+    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.0';
     let after = null; try { after = sessionStorage.getItem('inkmap.after'); sessionStorage.removeItem('inkmap.after'); } catch (e) { /* niente */ }
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
@@ -13621,9 +13604,9 @@ window.IM = window.IM || {};
       go: () => { role('client'); root('guests'); sheet('half'); }, at: () => $('#panel [data-a="tour"]'), click: true },
     { t: 'Il contest della settimana', s: 'Ogni contest ha uno stile. I tatuatori iscrivono le foto, e tu scegli il tatuaggio più bello.',
       go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#panel .ct-banner .btn'), click: true },
-    { t: 'Battaglia navale!', s: 'Due navi, due tatuaggi anonimi. Tocca la vela che ti piace: la tua nave spara e l\'altra affonda!',
+    { t: 'Battaglia navale!', s: 'Due navi, due tatuaggi anonimi. Tocca la nave con quello che ti piace: spara e l\'altra affonda!',
       go: () => { role('client'); IM.go('contest', { id: 'ct-demo-black' }); sheet('full'); }, at: () => $('#panel [data-a="ctBattle"]'), click: true,
-      after: async (tk) => { await wait(1500, tk); const s = $('#battle .bt-ship.s0 .bt-sail'); if (s) { cur = s; follow(); await wait(900, tk); tap(); cur = null; s.click(); } } },
+      after: async (tk) => { await wait(1500, tk); const s = $('#battle .bt-hit.h0'); if (s) { cur = s; follow(); await wait(900, tk); tap(); cur = null; s.click(); } } },
     { t: 'Il vincitore', s: 'A fine contest c\'è il podio. Il vincitore ha la corona sulla mappa per una settimana.',
       go: () => { role('client'); IM.go('contest', { id: 'ct-demo-fine' }); sheet('full'); }, at: () => $('#panel .ct-podium') },
     { t: 'Crea il tuo account', s: 'Con un account gratuito prenoti, chatti, voti e raccogli dobloni. Buon viaggio, marinaio! ⚓',
@@ -13893,5 +13876,1601 @@ window.IM = window.IM || {};
     }, 600);
   });
 })();
+
+})();
+/* js/pirata.js */
+;(function () {
+/* InkyRoad — il pirata: corpo intero disegnato a pezzi, tutto da personalizzare.
+   PI.draw(look, gear, tats, opt) torna un SVG. look = come sei fatto (gratis), gear = quello che indossi (si compra),
+   tats = i tatuaggi per punto del corpo. Tutto è disegno: nessuna immagine da scaricare. */
+'use strict';
+(function (IM) {
+  const PI = IM.pir = {};
+  const O = PI.O = '#2b1a10', CX = 100;
+  const n1 = (n) => Math.round(n * 10) / 10;
+  let uid = 0;
+
+  /* ---------- colori ---------- */
+  const hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const mix = PI.mix = (a, b, t) => { const p = hx(a), q = hx(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const dk = PI.dk = (c, t = 0.28) => mix(c, O, t), lt = PI.lt = (c, t = 0.35) => mix(c, '#ffffff', t);
+  PI.lum = (c) => { const p = hx(c); return (p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11) / 255; };
+  PI.SKIN = ['#fbe0cc', '#f6d3b3', '#f0c39c', '#e5b083', '#d79a6c', '#c58555', '#ad6f45', '#935a37', '#7a472b', '#623722', '#4c2a1a', '#3d2217'];
+  PI.HAIR = [['nero', '#262128'], ['moro', '#40291b'], ['castano', '#664026'], ['nocciola', '#8f5a34'], ['ramato', '#b95d2b'], ['rosso', '#cc3b2e'], ['biondo scuro', '#c99442'], ['biondo', '#ecc45e'], ['platino', '#f5e7bb'], ['grigio', '#9d9ca0'], ['bianco', '#f2f0ea'], ['rosa', '#f27fb0'], ['viola', '#8f55c4'], ['blu', '#3f7fcf'], ['turchese', '#33b3a6'], ['verde', '#64b04a']];
+  PI.EYE = [['castani', '#6b4324'], ['neri', '#2b1a10'], ['nocciola', '#a6752f'], ['verdi', '#4f9a52'], ['azzurri', '#4b9fd6'], ['ghiaccio', '#a9d8e6'], ['grigi', '#7f8b95'], ['viola', '#8b57c0'], ['rossi', '#c93a2e'], ['oro', '#e7ae2b']];
+  PI.COL = [['nero', '#2c2830'], ['antracite', '#4c505c'], ['grigio nebbia', '#9aa0a6'], ['bianco', '#fbf7ee'], ['panna', '#f2e2b8'], ['sabbia', '#d9bb8a'], ['cuoio', '#a8693a'], ['marrone', '#74452a'], ['rosso corsaro', '#c93a2e'], ['bordeaux', '#80283a'], ['corallo', '#f0786e'], ['rosa', '#f0a2c0'], ['arancio', '#f07a26'], ['ocra', '#dc9d2e'], ['oro', '#f4c33c'], ['verde alga', '#74a048'], ['verde bottiglia', '#2d6e4c'], ['turchese', '#2fa7a0'], ['azzurro', '#74bade'], ['blu mare', '#2c64a6'], ['blu notte', '#26345e'], ['viola', '#70489a']];
+  const COLN = PI.COLN = (h) => (PI.COL.find((c) => c[1] === h) || ['misto'])[0];
+
+  /* ---------- curve: ogni braccio e ogni gamba è una curva sola, così maniche e pantaloni la seguono ---------- */
+  const lp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const pt = (q, t) => lp(lp(q[0], q[1], t), lp(q[1], q[2], t), t);
+  const sub = (q, a, b) => { const p0 = pt(q, a), p2 = pt(q, b), c = lp(lp(q[0], q[1], a), lp(q[1], q[2], a), b); return `M${n1(p0[0])} ${n1(p0[1])}Q${n1(c[0])} ${n1(c[1])} ${n1(p2[0])} ${n1(p2[1])}`; };
+  const tan = (q, t) => { const a = lp(q[0], q[1], t), b = lp(q[1], q[2], t), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+  const cross = (q, t, w, c, sw, k = 0) => { const p = pt(q, t), d = tan(q, t), nx = -d[1], ny = d[0]; return `<path d="M${n1(p[0] - nx * w)} ${n1(p[1] - ny * w)}Q${n1(p[0] + d[0] * k)} ${n1(p[1] + d[1] * k)} ${n1(p[0] + nx * w)} ${n1(p[1] + ny * w)}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-linecap="round"/>`; };
+  // un tubo con il contorno, l'ombra e, se serve, il bordo in fondo
+  const limb = (q, a, b, w, f, o = {}) => {
+    const d = sub(q, a, b), s = pt(q, a), cap = o.cap || 'butt';
+    let g = `<path d="${d}" fill="none" stroke="${O}" stroke-width="${n1(w + 5.4)}" stroke-linecap="${cap}"/>`;
+    if (a === 0 && cap === 'butt') g += `<circle cx="${n1(s[0])}" cy="${n1(s[1])}" r="${n1(w / 2 + 2.7)}" fill="${O}"/>`;
+    if (a === 0) g += `<circle cx="${n1(s[0])}" cy="${n1(s[1])}" r="${n1(w / 2)}" fill="${f}"/>`;
+    g += `<path d="${d}" fill="none" stroke="${f}" stroke-width="${n1(w)}" stroke-linecap="${cap}"/>`;
+    if (!o.flat) g += `<path d="${d}" fill="none" stroke="${O}" stroke-width="${n1(w * 0.3)}" stroke-linecap="${cap}" opacity=".15" transform="translate(${n1(w * 0.34)} 0)"/>`;
+    if (cap === 'butt') g += cross(q, b, w / 2 + 1, O, 2.7, o.k == null ? 2 : o.k);
+    return g;
+  };
+  const P = (d, f, w = 2.7, x = '') => `<path d="${d}" fill="${f}" stroke="${O}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${x}/>`;
+  const L = (d, c = O, w = 2, x = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+  const C = (x, y, r, f, w = 2.2) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${r}" fill="${f}" ${w ? `stroke="${O}" stroke-width="${w}"` : ''}/>`;
+  const E = (x, y, a, b, f, w = 2.2, t = '') => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${a}" ry="${b}" fill="${f}" ${w ? `stroke="${O}" stroke-width="${w}"` : ''} ${t}/>`;
+  const both = (f) => f(-1) + f(1);
+
+  /* ---------- piccoli simboli: stemmi, loghi, bandiere. In una scatola di 24 centrata sullo 0 ---------- */
+  const LG = PI.LOGO = {
+    teschio: ['Teschio', 'M0-10C-7-10-10-6-10-1C-10 3-7 4-6 6V10H6V6C7 4 10 3 10-1C10-6 7-10 0-10ZM-4.2-3A2.6 2.6 0 1 0-4.1 2.200A2.6 2.6 0 1 0-4.2-3ZM4.2-3A2.6 2.6 0 1 0 4.300 2.200A2.6 2.6 0 1 0 4.2-3ZM-1 4L0 2L1 4ZM-2.600 7H-1.400V10H-2.600ZM1.400 7H2.600V10H1.400Z'],
+    ossa: ['Teschio e ossa', 'M0-11C-6-11-8-7-8-4C-8-1-6 0-5 1V4H5V1C6 0 8-1 8-4C8-7 6-11 0-11ZM-3.300-5.500A2 2 0 1 0-3.200-1.500A2 2 0 1 0-3.300-5.500ZM3.300-5.500A2 2 0 1 0 3.400-1.500A2 2 0 1 0 3.300-5.500ZM-10 3L10 10L9 12.500L-11 5.500ZM10 3L-10 10L-9 12.500L11 5.500Z'],
+    ancora: ['Ancora', 'M0-11A3.200 3.200 0 0 0-1.500-5V-3H-5V0H-1.500V7C-5 6.500-7 4-7.500 1L-10 5C-8 9-4 11 0 11C4 11 8 9 10 5L7.500 1C7 4 5 6.500 1.500 7V0H5V-3H1.500V-5A3.200 3.200 0 0 0 0-11ZM0-9.200A1.300 1.300 0 1 1-.1-9.200Z'],
+    cuore: ['Cuore', 'M0 10C-9 3-11-1-10-5C-9-10-2-10 0-5C2-10 9-10 10-5C11-1 9 3 0 10Z'],
+    stella: ['Stella', 'M0-11L3-3.500L11-3L5 2L7 10L0 5.500L-7 10L-5 2L-11-3L-3-3.500Z'],
+    fulmine: ['Fulmine', 'M3-12L-7 2H-1L-3 12L8-3H1.500Z'],
+    luna: ['Luna', 'M3-11C-5-10-10-5-10 1C-10 7-5 11 1 11C5 11 8 9 10 6C2 8-4 3-3-3C-2.500-7 0-10 3-11Z'],
+    onda: ['Onda', 'M-12 8C-10-4-3-10 4-9C10-8 12-3 9 0C7 2 3 1 4-2C-1-4-4 1-3 5C-2 8 3 9 12 8V11H-12Z'],
+    pugnale: ['Pugnale', 'M0-12C2-12 2-9 1.500-7H6V-4H2.500V5L0 12L-2.500 5V-4H-6V-7H-1.500C-2-9-2-12 0-12Z'],
+    corona: ['Corona', 'M-11-6L-5 0L0-9L5 0L11-6L8.500 8H-8.500Z'],
+    fiamma: ['Fiamma', 'M1-12C3-6 9-3 8 4C7 9 4 11 0 11C-5 11-8 8-8 3C-8-1-5-3-4-7C-2-5-1-3-1-1C1-4 2-8 1-12ZM0 2C-2 4-3.500 5-3 7.500C-2.500 9-1 9.500 0 9.500C2 9.500 3 8 3 6.500C3 4.500 1 4 0 2Z'],
+    rosa: ['Rosa', 'M0-10C6-11 10-6 9-1C8 3 4 5 1 5V8C4 6 8 6 10 8C7 11 3 11 1 9.500V12H-1V9.500C-3 11-7 11-10 8C-8 6-4 6-1 8V5C-5 5-9 2-9-2C-9-7-5-10 0-10ZM0-7C-4-7-6-4-5-1C-4 2 2 2 3-1C4-4 1-5-1-4C1-5 4-4 3 0'],
+    rondine: ['Rondine', 'M12-8C5-8 2-5 0-2C-4-6-8-7-12-6C-9-4-7-1-4 1C-7 3-9 6-10 10L-4 6L-3 11C0 9 2 6 3 3C7 2 9-2 12-8Z'],
+    ferro: ['Ferro di cavallo', 'M-9-10H-4V0C-4 4-2 6 0 6C2 6 4 4 4 0V-10H9V1C9 8 5 11 0 11C-5 11-9 8-9 1ZM-7.200-6H-5.800V-4.500H-7.200ZM5.800-6H7.200V-4.500H5.800ZM-7.200 0H-5.800V1.500H-7.200ZM5.800 0H7.200V1.500H5.800Z'],
+    otto: ['Palla otto', 'M0-11A11 11 0 1 0 .1-11ZM0-7A7 7 0 1 1-.1-7ZM0-4.500A2.600 2.600 0 0 0-1.600 0A2.900 2.900 0 1 0 1.600 0A2.600 2.600 0 0 0 0-4.500ZM0-3A1.100 1.100 0 1 1-.1-3ZM0 1.200A1.300 1.300 0 1 1-.1 1.200Z'],
+    ragno: ['Ragno', 'M0-7A3 3 0 0 0-2.500-2.500L-8-7L-9-11L-10.500-10L-9.500-6L-4-1L-11-1.500L-12 1L-5 1L-10 5L-9 10L-7.500 9.500L-8 6L-4 3.500A4.500 5 0 0 0 4 3.500L8 6L7.500 9.500L9 10L10 5L5 1L12 1L11-1.500L4-1L9.500-6L10.500-10L9-11L8-7L2.500-2.500A3 3 0 0 0 0-7Z'],
+    picche: ['Asso di picche', 'M0-11C2-6 10-3 10 2C10 6 5 7 2 4.500C2 8 3 10 5 11H-5C-3 10-2 8-2 4.500C-5 7-10 6-10 2C-10-3-2-6 0-11Z'],
+    occhio: ['Occhio', 'M-12 0C-7-8 7-8 12 0C7 8-7 8-12 0ZM0-5A5 5 0 1 0 .1-5ZM0-2.500A2.500 2.500 0 1 1-.1-2.500Z'],
+    macchinetta: ['Macchinetta', 'M-7-10H4V-6H7V-1H3V2L5 4L-1 12L-2.500 11L0 3H-3V-1H-7ZM-4.500-7.500V-3.500H1V-7.500Z'],
+    timone: ['Timone', 'M-1.300-12H1.300V-8.500A8.500 8.500 0 0 1 5.100-6.900L7.600-9.400L9.400-7.600L6.900-5.100A8.500 8.500 0 0 1 8.500-1.300H12V1.300H8.500A8.500 8.500 0 0 1 6.900 5.100L9.400 7.600L7.600 9.400L5.100 6.900A8.500 8.500 0 0 1 1.300 8.500V12H-1.300V8.500A8.500 8.500 0 0 1-5.100 6.900L-7.600 9.400L-9.400 7.600L-6.900 5.100A8.500 8.500 0 0 1-8.500 1.300H-12V-1.300H-8.500A8.500 8.500 0 0 1-6.900-5.100L-9.400-7.600L-7.600-9.400L-5.100-6.900A8.500 8.500 0 0 1-1.300-8.500ZM0-5.500A5.500 5.500 0 1 1-.1-5.500ZM0-2.500A2.500 2.500 0 1 0 .1-2.500Z'],
+    pesce: ['Pesce', 'M-12-6L-5-1C-2-6 6-7 11 0C6 7-2 6-5 1L-12 6L-10 0ZM6-2.500A1.500 1.500 0 1 0 6.100-2.500Z'],
+    zampa: ['Zampa', 'M0-1C4-1 8 4 6 8C4 11 2 8 0 8C-2 8-4 11-6 8C-8 4-4-1 0-1ZM-4-11A2.500 3.500 0 1 0-3.900-11ZM4-11A2.500 3.500 0 1 0 4.100-11ZM-9.500-5A2.200 3 0 1 0-9.400-5ZM9.500-5A2.200 3 0 1 0 9.600-5Z'],
+    polpo: ['Polpo', 'M0-11C-7-11-8-5-7 0C-9 3-12 2-12 5C-9 8-6 5-5 4C-5 8-9 8-8 11C-4 12-2 8-1.500 5H1.500C2 8 4 12 8 11C9 8 5 8 5 4C6 5 9 8 12 5C12 2 9 3 7 0C8-5 7-11 0-11ZM-3-4A1.600 1.600 0 1 0-2.900-4ZM3-4A1.600 1.600 0 1 0 3.100-4Z'],
+    bomba: ['Bomba', 'M-2-5A8 8 0 1 0 4-3.500L6-6L8-5C8-8 10-7 11-10L9-11C8-9 6-10 5.500-7.500L2.500-5.200ZM-5 0A4 4 0 0 0-6 4L-4.500 4A3 3 0 0 1-4 1Z']
+  };
+  // con il bordo chiaro o scuro si legge su qualunque stoffa
+  PI.logoB = (k, x, y, s, c) => { const e = PI.lum(c) > 0.55 ? O : '#fff4dc'; return LG[k] ? `<path transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s / 24 * 100) / 100})" d="${LG[k][1]}" fill="${c}" fill-rule="evenodd" stroke="${e}" stroke-width="3.200" stroke-linejoin="round" paint-order="stroke"/>` : ''; };
+  PI.logo = (k, x, y, s, c) => (LG[k] ? `<path transform="translate(${n1(x)} ${n1(y)}) scale(${n1(s / 24 * 100) / 100})" d="${LG[k][1]}" fill="${c}" fill-rule="evenodd"/>` : '');
+  PI.word = (t, x, y, size, max, c, edge) => { const s = Math.min(size, max / Math.max(1, t.length * 0.43)); return `<text x="${n1(x)}" y="${n1(y + s * 0.33)}" text-anchor="middle" font-family="'Pirata One',serif" font-size="${n1(s)}" fill="${c}"${edge ? ` stroke="${edge}" stroke-width="${n1(s * 0.16)}" paint-order="stroke" stroke-linejoin="round"` : ''}>${IM.esc(t)}</text>`; };
+
+  /* ---------- fantasie delle stoffe (e delle vele): c1 fondo, c2 disegno ---------- */
+  PI.PAT = { tinta: 'tinta unita', righe: 'a righe', larghe: 'a righe larghe', verticali: 'a righe sottili', quadri: 'a quadri', scacchi: 'a scacchi', pois: 'a pois', rombi: 'a rombi', onde: 'a onde', squame: 'a squame', teschi: 'con i teschietti', ancore: 'con le ancorette', stelle: 'con le stelle', cuori: 'con i cuori', fulmini: 'con i fulmini', mimetico: 'in mimetica', fiamme: 'in fiamme', galassia: 'galassia', oro: 'd\'oro zecchino', fantasma: 'fantasma', lava: 'di lava' };
+  const pat = (id, w, h, bg, inner, tr) => `<pattern id="${id}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"${tr ? ` patternTransform="${tr}"` : ''}><rect width="${w}" height="${h}" fill="${bg}"/>${inner}</pattern>`;
+  const lgi = (k, s, c, w, h) => PI.logo(k, w / 4, h / 4, s, c) + PI.logo(k, w * 3 / 4, h * 3 / 4, s, c);
+  // z: grandezza del disegno (1 per i vestiti, di più per le vele). Torna { defs, fill }
+  PI.fill = (it, z = 1) => {
+    const a = it.c[0], b = it.c[1] || dk(a), id = 'pf' + (++uid), p = it.p || 'tinta', k = (n) => n1(n * z);
+    if (p === 'tinta') return { defs: '', fill: a };
+    let d = '';
+    if (p === 'righe') d = pat(id, k(8), k(8), a, `<rect width="${k(8)}" height="${k(3.4)}" fill="${b}"/>`);
+    else if (p === 'larghe') d = pat(id, k(18), k(18), a, `<rect width="${k(18)}" height="${k(9)}" fill="${b}"/>`);
+    else if (p === 'verticali') d = pat(id, k(9), k(9), a, `<rect width="${k(2.2)}" height="${k(9)}" fill="${b}"/>`);
+    else if (p === 'quadri') d = pat(id, k(14), k(14), a, `<rect width="${k(6)}" height="${k(14)}" fill="${b}" opacity=".6"/><rect width="${k(14)}" height="${k(6)}" fill="${b}" opacity=".6"/><path d="M${k(10)} 0V${k(14)}M0 ${k(10)}H${k(14)}" stroke="${lt(b, 0.6)}" stroke-width="${k(0.9)}"/>`);
+    else if (p === 'scacchi') d = pat(id, k(12), k(12), a, `<rect width="${k(6)}" height="${k(6)}" fill="${b}"/><rect x="${k(6)}" y="${k(6)}" width="${k(6)}" height="${k(6)}" fill="${b}"/>`);
+    else if (p === 'pois') d = pat(id, k(11), k(11), a, `<circle cx="${k(3)}" cy="${k(3)}" r="${k(1.8)}" fill="${b}"/><circle cx="${k(8.5)}" cy="${k(8.5)}" r="${k(1.8)}" fill="${b}"/>`);
+    else if (p === 'rombi') d = pat(id, k(12), k(18), a, `<path d="M${k(6)} 0L${k(12)} ${k(9)}L${k(6)} ${k(18)}L0 ${k(9)}Z" fill="${b}"/>`);
+    else if (p === 'onde') d = pat(id, k(16), k(9), a, `<path d="M0 ${k(5)}Q${k(4)} 0 ${k(8)} ${k(5)}T${k(16)} ${k(5)}" fill="none" stroke="${b}" stroke-width="${k(2.2)}"/>`);
+    else if (p === 'squame') d = pat(id, k(12), k(12), a, `<path d="M0 0A${k(6)} ${k(6)} 0 0 0 ${k(12)} 0M${k(-6)} ${k(6)}A${k(6)} ${k(6)} 0 0 0 ${k(6)} ${k(6)}A${k(6)} ${k(6)} 0 0 0 ${k(18)} ${k(6)}" fill="none" stroke="${b}" stroke-width="${k(1.7)}"/>`);
+    else if (LGP[p]) d = pat(id, k(20), k(20), a, lgi(LGP[p], k(8.5), b, k(20), k(20)));
+    else if (p === 'mimetico') d = pat(id, k(34), k(30), a, `<path d="M${k(2)} ${k(4)}q${k(6)}-${k(6)} ${k(12)} 0t${k(4)} ${k(8)}q-${k(9)} ${k(4)}-${k(14)}-${k(1)}zM${k(20)} ${k(18)}q${k(7)}-${k(4)} ${k(11)} ${k(1)}q${k(2)} ${k(7)}-${k(7)} ${k(8)}q-${k(9)}-${k(1)}-${k(4)}-${k(9)}z" fill="${b}"/><path d="M${k(18)} ${k(3)}q${k(7)}-${k(3)} ${k(9)} ${k(3)}q-${k(3)} ${k(7)}-${k(8)} ${k(4)}zM${k(3)} ${k(19)}q${k(6)}-${k(3)} ${k(9)} ${k(3)}q-${k(3)} ${k(6)}-${k(9)} ${k(3)}z" fill="${dk(b, 0.4)}"/>`);
+    else if (p === 'fiamme') d = pat(id, k(26), k(30), a, `<path d="M0 ${k(30)}V${k(16)}Q${k(4)} ${k(20)} ${k(5)} ${k(8)}Q${k(11)} ${k(14)} ${k(10)} ${k(20)}Q${k(15)} ${k(16)} ${k(15)} ${k(3)}Q${k(23)} ${k(12)} ${k(20)} ${k(21)}Q${k(25)} ${k(19)} ${k(26)} ${k(14)}V${k(30)}Z" fill="${b}"/><path d="M${k(2)} ${k(30)}Q${k(6)} ${k(22)} ${k(7)} ${k(17)}Q${k(11)} ${k(24)} ${k(12)} ${k(30)}ZM${k(14)} ${k(30)}Q${k(17)} ${k(22)} ${k(17)} ${k(14)}Q${k(21)} ${k(22)} ${k(23)} ${k(30)}Z" fill="${lt(b, 0.5)}"/>`);
+    else if (p === 'galassia') d = pat(id, k(40), k(40), '#251b4d', `<circle cx="${k(12)}" cy="${k(14)}" r="${k(13)}" fill="#6a3fa8" opacity=".6"/><circle cx="${k(30)}" cy="${k(30)}" r="${k(11)}" fill="#2f86c8" opacity=".5"/><g fill="#fff">${[[5, 6, 1], [16, 9, 0.7], [27, 5, 1.2], [36, 14, 0.8], [9, 25, 1.1], [21, 21, 0.7], [33, 27, 1], [14, 36, 0.8], [26, 37, 1.1]].map((s) => `<circle cx="${k(s[0])}" cy="${k(s[1])}" r="${k(s[2])}"/>`).join('')}</g>`);
+    else if (p === 'oro') d = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${k(60)}" y2="${k(60)}" spreadMethod="reflect"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#f7c93f"/><stop offset=".7" stop-color="#d9962a"/><stop offset="1" stop-color="#b87217"/></linearGradient>`;
+    else if (p === 'fantasma') d = `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="${k(90)}" spreadMethod="reflect"><stop offset="0" stop-color="#e9fff8"/><stop offset=".5" stop-color="#8fe6d0"/><stop offset="1" stop-color="#3f9f9a"/></linearGradient>`;
+    else if (p === 'lava') d = pat(id, k(30), k(30), '#2b1a1c', `<path d="M0 ${k(8)}L${k(9)} ${k(12)}L${k(14)} ${k(4)}L${k(24)} ${k(9)}L${k(30)} ${k(8)}M${k(9)} ${k(12)}L${k(11)} ${k(22)}L${k(3)} ${k(30)}M${k(11)} ${k(22)}L${k(22)} ${k(20)}L${k(24)} ${k(9)}M${k(22)} ${k(20)}L${k(28)} ${k(30)}M${k(14)} ${k(4)}V0" fill="none" stroke="#ff7a1a" stroke-width="${k(2.4)}"/><path d="M0 ${k(8)}L${k(9)} ${k(12)}L${k(14)} ${k(4)}L${k(24)} ${k(9)}L${k(30)} ${k(8)}M${k(9)} ${k(12)}L${k(11)} ${k(22)}M${k(11)} ${k(22)}L${k(22)} ${k(20)}" fill="none" stroke="#ffd34d" stroke-width="${k(0.9)}"/>`);
+    return { defs: d, fill: `url(#${id})` };
+  };
+  const LGP = { teschi: 'teschio', ancore: 'ancora', stelle: 'stella', cuori: 'cuore', fulmini: 'fulmine' };
+
+  /* ---------- corporature: mezze larghezze di spalle, vita, fianchi, spessore di braccia e gambe ---------- */
+  PI.BODY = { medio: ['Media', 33, 26, 27, 16, 20], minuto: ['Minuta', 26, 19, 22, 13, 16], asciutto: ['Asciutta', 30, 21, 23, 14, 17], atletico: ['Muscolosa', 43, 28, 27, 23, 23], robusto: ['Robusta', 40, 44, 39, 20, 26], morbido: ['Morbida', 30, 21, 33, 15, 23] };
+  PI.TALL = { basso: ['Bassa', -18], medio: ['Media', 0], alto: ['Alta', 14] };
+  const geo = (lk) => {
+    const b = PI.BODY[lk.bd] || PI.BODY.medio, dh = (PI.TALL[lk.al] || PI.TALL.medio)[1];
+    const g = { sw: b[1], wa: b[2], hp: b[3], aw: b[4], lw: b[5], dh };
+    g.arm = (s) => [[CX + s * (g.sw - g.aw * 0.36), 133], [CX + s * (g.sw + 15), 160], [CX + s * (g.sw + 13), 195]];
+    g.leg = (s) => [[CX + s * (g.hp - g.lw / 2 - 0.5), 196 - dh], [CX + s * (g.hp - g.lw / 2 + 2.5), 232 - dh / 2], [CX + s * (g.hp - g.lw / 2 + 3), 271]];
+    return g;
+  };
+  PI.geoOf = (lk) => geo(Object.assign(PI.base(), lk));
+  // sagoma del busto. e = quanto è più larga (vestiti), yb = fin dove scende, fl = svasatura in fondo
+  const side = (g, s, e, yb, fl) => {
+    const S = g.sw + e, W = g.wa + e, H = g.hp + e + fl, x = (v) => n1(CX + s * v);
+    return { down: `C${x(17)} 121 ${x(S - 11)} ${n1(121.5 - e * 0.5)} ${x(S - 5)} ${n1(124 - e * 0.4)}Q${x(S)} 127 ${x(S)} 137C${x(S)} 152 ${x(W)} 158 ${x(W)} 171C${x(W)} 183 ${x(H)} 188 ${x(H)} ${yb}`, x };
+  };
+  const rev = (g, s, e, yb, fl) => { const S = g.sw + e, W = g.wa + e, H = g.hp + e + fl, x = (v) => n1(CX + s * v); return `L${x(H)} ${yb}C${x(H)} 188 ${x(W)} 183 ${x(W)} 171C${x(W)} 158 ${x(S)} 152 ${x(S)} 137Q${x(S)} 127 ${x(S - 5)} ${n1(124 - e * 0.4)}C${x(S - 11)} ${n1(121.5 - e * 0.5)} ${x(17)} 121 ${x(11)} 117`; };
+  const torso = (g, e = 0, yb = 200, fl = 0) => `M${CX + 11} 117${side(g, 1, e, yb, fl).down}Q${CX} ${yb + 4} ${n1(CX - g.hp - e - fl)} ${yb}${rev(g, -1, e, yb, fl)}Z`;
+  // mezza giacca: a = apertura in alto, z = apertura in fondo
+  const half = (g, s, e, yb, fl, a, z) => `M${CX + s * a} 117${side(g, s, e, yb, fl).down}L${n1(CX + s * z)} ${yb + 2}Q${n1(CX + s * (z * 0.4 + a * 0.4))} 160 ${CX + s * a} 117Z`;
+  let ck = 0;
+  // riempie una sagoma e le mette l'ombra sul lato destro
+  const solid = (d, f, w = 2.7, sh = 7) => { const id = 'pc' + (++ck); return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${f}"/><g clip-path="url(#${id})"><path d="M-900-900H900V900H-900Z ${d}" transform="translate(${-sh} -1.500)" fill="${O}" fill-rule="evenodd" opacity=".15"/></g><path d="${d}" fill="none" stroke="${O}" stroke-width="${w}" stroke-linejoin="round"/>`; };
+
+  /* ---------- teste ---------- */
+  PI.FACE = { ovale: ['Ovale', 33, 22, 93, 12, 107], tonda: ['Tonda', 36, 28, 90, 17, 104], quadrata: ['Quadrata', 34, 30, 95, 23, 106], lunga: ['Lunga', 31, 21, 99, 12, 114], cuore: ['A cuore', 35, 18, 90, 7, 109], mascella: ['Mascellona', 32, 32, 92, 21, 110] };
+  const head = (F) => { const [, rx, jw, jy, ch, cy] = F, x = (s, v) => n1(CX + s * v); return `M100 33C${x(1, rx * 0.74)} 33 ${x(1, rx)} 47 ${x(1, rx)} 67C${x(1, rx)} ${jy - 9} ${x(1, jw + 4)} ${jy - 2} ${x(1, jw)} ${jy + 1}Q${x(1, ch)} ${cy} 100 ${cy}Q${x(-1, ch)} ${cy} ${x(-1, jw)} ${jy + 1}C${x(-1, jw + 4)} ${jy - 2} ${x(-1, rx)} ${jy - 9} ${x(-1, rx)} 67C${x(-1, rx)} 47 ${x(-1, rx * 0.74)} 33 100 33Z`; };
+
+  /* ---------- occhi, sopracciglia, naso, bocca ---------- */
+  const EY = 71;
+  const ball = (s, rx, ry, ic, r) => { const x = CX + s * 14; return E(x, EY, rx, ry, '#fff', 2.2) + C(x + 0.6, EY + 0.8, r, ic, 0) + C(x + 0.6, EY + 0.8, n1(r * 0.52), O, 0) + C(x + 2, EY - 1.4, n1(r * 0.34), '#fff', 0); };
+  PI.EYES = {
+    punto: ['Puntini', () => both((s) => C(CX + s * 14, EY, 3.8, O, 0) + C(CX + s * 14 + 1.4, EY - 1.4, 1.2, '#fff', 0))],
+    tondi: ['Tondi', (ic) => both((s) => ball(s, 7, 8, ic, 4.6))],
+    ciglia: ['Con le ciglia', (ic) => both((s) => ball(s, 7.2, 8, ic, 4.8) + L(`M${CX + s * 7.500} 67Q${CX + s * 14} 58.500 ${CX + s * 21} 66L${CX + s * 25.500} 62M${CX + s * 18.500} 62.500L${CX + s * 21.500} 58.500`, O, 2.8))],
+    mandorla: ['A mandorla', (ic) => both((s) => { const x = CX + s * 14, id = 'pe' + (++ck), d = `M${x - s * 7.500} 73Q${x} 63 ${x + s * 9} 68.500Q${x + s * 2} 79 ${x - s * 7.500} 73Z`; return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="#fff"/><g clip-path="url(#${id})">${C(x + 0.5, 71, 4.8, ic, 0)}${C(x + 0.5, 71, 2.5, O, 0)}${C(x + 2, 69, 1.4, '#fff', 0)}</g>` + P(d, 'none', 2.4); })],
+    furbi: ['Furbi', (ic, sk) => both((s) => ball(s, 7.2, 7.4, ic, 4.6) + P(`M${CX + s * 14 - 7.500} 70.500C${CX + s * 14 - 8} 61 ${CX + s * 14 + 8} 61 ${CX + s * 14 + 7.500} 70.500Z`, dk(sk, 0.12), 2.2))],
+    stanchi: ['Assonnati', (ic, sk) => both((s) => ball(s, 7.2, 6.6, ic, 4.2) + P(`M${CX + s * 14 - 7.500} 71.500C${CX + s * 14 - 8} 62 ${CX + s * 14 + 8} 62 ${CX + s * 14 + 7.500} 71.500Z`, dk(sk, 0.12), 2.2) + L(`M${CX + s * 14 - 5} 81Q${CX + s * 14} 83.500 ${CX + s * 14 + 5} 81`, O, 1.5, 'opacity=".5"'))],
+    felici: ['Felici', () => both((s) => L(`M${CX + s * 14 - 7} 74Q${CX + s * 14} 62 ${CX + s * 14 + 7} 74`, O, 3.2))],
+    cattivi: ['Cattivi', (ic, sk) => both((s) => ball(s, 7, 7.4, ic, 4) + P(`M${CX + s * 5} 70.500L${CX + s * 23} 62.500L${CX + s * 23} 60L${CX + s * 5} 60Z`, sk, 0) + L(`M${CX + s * 6.500} 70L${CX + s * 22.500} 63.500`, O, 3))],
+    grandi: ['Grandissimi', (ic) => both((s) => { const x = CX + s * 14.500; return E(x, 72, 9, 10.5, '#fff', 2.2) + C(x, 73, 6.6, ic, 0) + C(x, 73, 3.8, O, 0) + C(x + 2.4, 69.5, 2.3, '#fff', 0) + C(x - 2.4, 76, 1.2, '#fff', 0); })],
+    occhiolino: ['Occhiolino', (ic) => ball(-1, 7, 8, ic, 4.6) + L('M107 72Q114 66 121 72', O, 3.2)]
+  };
+  PI.BROWS = {
+    sottili: ['Sottili', (c) => both((s) => L(`M${CX + s * 7} 58Q${CX + s * 14} 53.500 ${CX + s * 21.500} 57`, c, 2.6))],
+    folte: ['Folte', (c) => both((s) => L(`M${CX + s * 7} 58Q${CX + s * 14} 53.500 ${CX + s * 22} 57`, O, 7.4) + L(`M${CX + s * 7} 58Q${CX + s * 14} 53.500 ${CX + s * 22} 57`, c, 4.4))],
+    dritte: ['Dritte', (c) => both((s) => L(`M${CX + s * 7} 57H${CX + s * 21.500}`, c, 4))],
+    arcuate: ['Arcuate', (c) => both((s) => L(`M${CX + s * 7} 59Q${CX + s * 15} 48 ${CX + s * 23} 57`, c, 2.8))],
+    cattive: ['Arrabbiate', (c) => both((s) => L(`M${CX + s * 6} 62L${CX + s * 21} 53.500`, c, 4.4))],
+    tristi: ['Dispiaciute', (c) => both((s) => L(`M${CX + s * 7} 53L${CX + s * 21} 58.500`, c, 3.6))],
+    taglio: ['Con il taglietto', (c, sk) => both((s) => L(`M${CX + s * 7} 58Q${CX + s * 14} 53.500 ${CX + s * 22} 57`, c, 4.6)) + L('M116 60L119 51', sk, 2.6)],
+    unica: ['Tutt\'uno', (c) => L('M78 57Q88 53 100 58Q112 53 122 57', c, 5)],
+    niente: ['Senza', () => '']
+  };
+  PI.NOSE = {
+    curvo: ['Semplice', () => L('M100 74Q95.500 82 101.500 83', O, 2.4)],
+    patata: ['A patata', (k) => E(100, 81, 7, 5.6, k, 2.3) + L('M96 79Q98 77 100.500 77', '#fff', 1.6, 'opacity=".6"')],
+    dritto: ['Dritto', () => L('M103 71L104.500 82Q100 85.500 95.500 82', O, 2.3)],
+    punta: ['A punta', (k) => P('M98 72Q99 78 108 82Q103 85.500 97 84', k, 2.3)],
+    largo: ['Largo', (k) => P('M91 82Q92 76.500 97 78Q100 74.500 103 78Q108 76.500 109 82Q105 86 100 84.500Q95 86 91 82Z', k, 2.2)],
+    aquilino: ['Aquilino', () => L('M103 66Q109 74 106 80Q102 86 96 82', O, 2.4)],
+    piccolo: ['Piccolissimo', () => L('M97 82Q100 84.500 103 82', O, 2.3)],
+    rosso: ['Da marinaio', () => E(100, 81, 7.4, 6, '#e8604c', 2.3) + L('M96 78.500Q98 76.500 100.500 76.500', '#fff', 1.8, 'opacity=".75"')]
+  };
+  const MY = 93;
+  PI.MOUTH = {
+    sorriso: ['Sorriso', () => L(`M89 ${MY - 2}Q100 ${MY + 7} 111 ${MY - 2}`, O, 2.7)],
+    ghigno: ['Ghigno', () => L(`M90 ${MY + 1}Q101 ${MY + 5} 112 ${MY - 4}M111 ${MY - 7}Q114.500 ${MY - 5} 113.500 ${MY - 1}`, O, 2.7)],
+    risata: ['Risata', () => P(`M87 ${MY - 4}Q100 ${MY - 1} 113 ${MY - 4}C112 ${MY + 9} 88 ${MY + 9} 87 ${MY - 4}Z`, '#7a1f2a', 2.4) + `<path d="M89 ${MY - 2.5}Q100 ${MY + 0.5} 111 ${MY - 2.5}L110 ${MY + 0.6}Q100 ${MY + 3} 90 ${MY + 0.6}Z" fill="#fff"/>`],
+    denti: ['Denti stretti', () => P(`M88 ${MY - 3}Q100 ${MY} 112 ${MY - 3}Q112 ${MY + 5} 100 ${MY + 5}Q88 ${MY + 5} 88 ${MY - 3}Z`, '#fff', 2.3) + L(`M94 ${MY - 1.5}V${MY + 4}M100 ${MY - 1}V${MY + 5}M106 ${MY - 1.5}V${MY + 4}M89 ${MY + 1.5}H111`, O, 1.2)],
+    oro: ['Dente d\'oro', () => P(`M88 ${MY - 4}Q100 ${MY - 1} 112 ${MY - 4}C111 ${MY + 7} 89 ${MY + 7} 88 ${MY - 4}Z`, '#fff', 2.3) + L(`M94.500 ${MY - 2}V${MY + 4}M100 ${MY - 1.5}V${MY + 5}M105.500 ${MY - 2}V${MY + 4}`, O, 1.2) + `<path d="M94.500 ${MY - 2}L100 ${MY - 1.5}V${MY + 4.6}L94.500 ${MY + 4}Z" fill="#f7c93f" stroke="${O}" stroke-width="1.200"/>`],
+    serio: ['Serio', () => L(`M91 ${MY}H109`, O, 2.8)],
+    lingua: ['Linguaccia', () => P(`M96 ${MY}V${MY + 7}Q102 ${MY + 12} 108 ${MY + 6}V${MY - 1}Z`, '#f0788a', 2.2) + L(`M102 ${MY + 1}V${MY + 6}`, O, 1.2) + L(`M88 ${MY - 3}Q100 ${MY + 4} 112 ${MY - 3}`, O, 2.7)],
+    labbra: ['Labbra', () => P(`M88 ${MY}Q95 ${MY - 6} 100 ${MY - 3}Q105 ${MY - 6} 112 ${MY}Q100 ${MY + 9} 88 ${MY}Z`, '#d6485c', 2.2) + L(`M89 ${MY}Q100 ${MY + 2.5} 111 ${MY}`, O, 1.6)],
+    oh: ['Sorpreso', () => E(100, MY + 1, 5, 6, '#7a1f2a', 2.4)],
+    storto: ['Perplesso', () => L(`M90 ${MY + 2}Q95 ${MY - 4} 100 ${MY}T111 ${MY - 1}`, O, 2.6)]
+  };
+  PI.EXTRA = {
+    guance: ['Guance rosse', () => both((s) => E(CX + s * 22, 84, 5.5, 3.6, '#f2596b', 0, 'opacity=".4"'))],
+    lentiggini: ['Lentiggini', () => both((s) => [[17, 81], [22, 79.5], [26, 82], [20, 85]].map(([x, y]) => C(CX + s * x, y, 1.1, '#8a4a22', 0)).join(''))],
+    neo: ['Neo', () => C(113, 88, 1.7, O, 0)],
+    cicatrice: ['Cicatrice', () => L('M118 55L112 87M112.500 63L119.500 65M111 78L117 80', '#a8433a', 2.4)],
+    rughe: ['Rughe', () => L('M84 47Q100 43 116 47M88 41.500Q100 38.500 112 41.500', O, 1.6, 'opacity=".45"') + both((s) => L(`M${CX + s * 27} 69L${CX + s * 31} 67M${CX + s * 27} 73L${CX + s * 31} 74`, O, 1.5, 'opacity=".5"'))],
+    trucco: ['Trucco agli occhi', () => both((s) => L(`M${CX + s * 6} 66Q${CX + s * 14} 58 ${CX + s * 23} 64`, '#7a4bb0', 6, 'opacity=".55"'))],
+    carbone: ['Occhi al carbone', () => both((s) => E(CX + s * 14, 72, 11.5, 10.5, '#1f191d', 0, 'opacity=".62"') + L(`M${CX + s * 13} 80L${CX + s * 12} 88`, '#1f191d', 2.6, 'opacity=".5"'))],
+    barbaombra: ['Barba di tre giorni', () => `<path d="M70 80Q72 104 100 108Q128 104 130 80Q124 88 112 86Q100 84 88 86Q76 88 70 80Z" fill="${O}" opacity=".17"/>`]
+  };
+
+  /* ---------- capelli: dietro la testa (b) e davanti (f) ---------- */
+  const cap = (h) => `M64 72C61 40 78 24 100 24C122 24 139 40 136 72${h}Z`;
+  const HL = { tondo: 'C134 58 124 50 100 48C76 50 66 58 64 72', riga: 'C134 60 126 56 116 50C104 58 82 60 72 54C68 60 65 66 64 72', alto: 'C133 56 122 44 100 43C78 44 67 56 64 72' };
+  const curls = (a, r, c) => a.map(([x, y]) => C(x, y, r, c, 2.5)).join('') + a.map(([x, y]) => C(x, y, r - 1.4, c, 0)).join('');
+  const hair = {
+    rasata: ['Testa rasata', null, () => L('M80 44Q88 38 98 37', '#fff', 3, 'opacity=".55"')],
+    corti: ['Cortissimi', null, (c) => P(cap(HL.alto), c, 2.5) + `<path d="${cap(HL.alto)}" fill="#fff" opacity=".07"/>`],
+    riga: ['Con la riga', null, (c) => P('M63 72C58 38 78 21 102 22C126 23 141 40 137 72C134 62 131 58 126 54C112 58 92 52 82 40C80 50 70 56 63 72Z', c) + L('M86 30Q98 26 110 30', lt(c), 2.6, 'opacity=".55"')],
+    ciuffo: ['Ciuffo', null, (c) => P('M64 72C60 56 63 46 70 42C62 24 88 8 116 18C132 22 140 36 136 72C134 58 128 52 120 50C106 50 84 50 74 50C68 56 65 64 64 72Z', c) + L('M78 36Q94 20 116 28M92 40Q104 32 120 38', dk(c), 2.2)],
+    pompadour: ['Pompadour', null, (c) => P('M64 72C59 48 62 30 74 20C92 4 126 6 134 24C142 34 140 54 136 72C134 60 130 54 126 50C130 40 122 34 108 36C92 38 78 42 74 52C68 58 65 64 64 72Z', c) + L('M76 28Q96 12 124 22', lt(c), 3, 'opacity=".6"') + L('M84 40Q102 28 126 36', dk(c), 2)],
+    spettinati: ['Spettinati', null, (c) => P('M63 74L58 60L64 58L56 44L68 44L64 28L78 32L82 16L94 26L104 12L112 25L126 18L124 32L140 32L134 44L145 50L137 58L142 66L137 74C134 60 128 54 122 50L114 58L106 48L96 58L88 48L78 58L74 52C68 58 65 64 63 74Z', c)],
+    cresta: ['Cresta', null, (c) => P(cap(HL.alto), dk(c, 0.1), 2.4, 'opacity=".32"') + P('M88 46C84 26 80 14 78 0L90 10L96-8L103 6L114-6L113 10L124 4C120 18 116 30 113 46Q100 40 88 46Z', c) + L('M96 36L94 14M104 36L106 12', dk(c), 2)],
+    undercut: ['Rasati di lato', null, (c) => P(cap(HL.alto), dk(c, 0.05), 2.2, 'opacity=".38"') + P('M74 50C68 26 90 14 112 20C134 24 144 44 139 66C132 58 128 50 122 46C108 54 88 56 74 50Z', c) + L('M88 32Q108 26 126 42', lt(c), 2.4, 'opacity=".5"')],
+    ricci: ['Ricci', null, (c) => curls([[68, 58], [66, 46], [74, 35], [85, 27], [98, 24], [111, 26], [123, 32], [132, 43], [134, 56], [82, 42], [95, 38], [108, 39], [120, 45]], 8.5, c)],
+    afro: ['Afro', (c) => C(100, 50, 48, c, 2.8), (c) => P('M66 66C58 36 80 26 100 26C120 26 142 36 134 66C130 54 120 48 100 47C80 48 70 54 66 66Z', c, 0) + L('M66 66C70 54 80 48 100 47C120 48 130 54 134 66', O, 2.4)],
+    caschetto: ['Caschetto', (c) => P('M60 66C54 30 80 20 100 20C120 20 146 30 140 66L142 100Q132 108 122 104L78 104Q68 108 58 100Z', c), (c) => P('M62 74C58 36 80 22 100 22C120 22 142 36 138 74C136 66 134 62 131 58L128 56H72L69 58C66 62 64 66 62 74Z', c) + L('M82 34Q94 28 108 31', lt(c), 2.8, 'opacity=".55"')],
+    lisci: ['Lunghi lisci', (c) => P('M62 60C58 26 82 18 100 18C118 18 142 26 138 60L146 150Q136 158 126 152L74 152Q64 158 54 150Z', dk(c, 0.12)), (c) => P('M62 80C56 38 78 20 100 20C122 20 144 38 138 80C136 64 126 50 100 40C76 52 66 64 62 80Z', c) + L('M100 40Q84 30 74 40M100 40Q116 30 126 40', dk(c), 2)],
+    mossi: ['Lunghi mossi', (c) => P('M62 58C54 26 82 16 100 16C118 16 146 26 138 58C150 70 140 82 148 94C156 108 144 118 150 132C152 148 130 152 122 142H78C70 152 48 148 50 132C56 118 44 108 52 94C60 82 50 70 62 58Z', dk(c, 0.12)), (c) => P('M61 82C52 40 78 18 104 20C128 22 146 42 139 82C138 66 130 56 118 48C100 60 78 58 70 56C66 62 64 72 61 82Z', c) + L('M82 34Q100 24 118 34', lt(c), 2.6, 'opacity=".5"')],
+    frangia: ['Lunghi con frangia', (c) => P('M62 60C58 26 82 18 100 18C118 18 142 26 138 60L144 140Q134 148 124 143L76 143Q66 148 56 140Z', dk(c, 0.12)), (c) => P('M61 84C55 38 78 20 100 20C122 20 145 38 139 84L132 72L130 58H70L68 72Z', c) + L('M80 57V48M90 57V46M100 57V45M110 57V46M120 57V48', dk(c), 2)],
+    coda: ['Coda alta', (c) => P('M122 26C146 14 166 34 160 62C158 86 164 100 154 116C142 104 146 88 142 72C140 52 132 42 120 38Z', dk(c, 0.1)), (c) => P(cap(HL.alto), c) + E(121, 30, 5, 7, '#c93a2e', 2.2, 'transform="rotate(40 121 30)"') + L('M80 36Q96 28 112 32M74 46Q90 34 112 34', dk(c), 1.8)],
+    codini: ['Codini', (c) => both((s) => P(`M${CX + s * 34} 52C${CX + s * 56} 40 ${CX + s * 66} 66 ${CX + s * 58} 90C${CX + s * 56} 102 ${CX + s * 52} 106 ${CX + s * 46} 112C${CX + s * 40} 94 ${CX + s * 42} 74 ${CX + s * 32} 64Z`, dk(c, 0.08))), (c) => P(cap(HL.riga), c) + both((s) => C(CX + s * 36, 57, 5, '#f4c33c', 2.2)) + L('M100 26V50', dk(c), 2)],
+    trecce: ['Trecce', (c) => both((s) => { let g = ''; for (let i = 0; i < 6; i++) g += E(CX + s * (37 + i * 1.5), 78 + i * 13, 8 - i * 0.7, 7.6, i % 2 ? dk(c, 0.12) : c, 2.4, `transform="rotate(${s * (i % 2 ? 24 : -24)} ${CX + s * (37 + i * 1.5)} ${78 + i * 13})"`); return g + P(`M${CX + s * 41} 150l${s * 3} 14l${s * 5}-2l${s * -1}-13Z`, c, 2.2) + E(CX + s * 44, 150, 5, 3.4, '#c93a2e', 2); }), (c) => P(cap(HL.riga), c) + L('M100 26Q98 40 100 52M82 30Q74 40 72 52M118 30Q126 40 126 50', dk(c), 2)],
+    dread: ['Dreadlocks', (c) => [-44, -37, -30, -22, 22, 30, 37, 44].map((x, i) => { const l = [36, 58, 72, 78, 78, 72, 58, 36][i]; return `<path d="M${CX + x * 0.8} 52Q${CX + x * 1.12} ${70 + l * 0.3} ${CX + x} ${74 + l}" fill="none" stroke="${O}" stroke-width="11.500" stroke-linecap="round"/><path d="M${CX + x * 0.8} 52Q${CX + x * 1.12} ${70 + l * 0.3} ${CX + x} ${74 + l}" fill="none" stroke="${i % 2 ? dk(c, 0.12) : c}" stroke-width="7" stroke-linecap="round"/><path d="M${CX + x - 3.5} ${62 + l}h7" stroke="#f4c33c" stroke-width="3"/>`; }).join(''), (c) => P(cap(HL.tondo), c) + L('M100 25V47M86 28Q80 38 80 50M114 28Q120 38 120 50M74 38Q70 46 69 58M126 38Q130 46 131 58', dk(c), 2.4)],
+    chignon: ['Chignon', (c) => C(100, 16, 14, c, 2.7) + L('M91 14Q100 6 109 14M92 20Q100 26 108 19', dk(c), 2), (c) => P(cap(HL.alto), c) + L('M78 42Q90 28 100 26M122 42Q110 28 100 26', dk(c), 1.8)],
+    codinoB: ['Codino da corsaro', (c) => P('M112 90C134 96 138 118 130 142C122 136 118 126 116 112Z', dk(c, 0.1)) + P('M112 96l12-6l2 10l-10 4Z', '#c93a2e', 2.2), (c) => P('M63 78C58 38 78 22 100 22C122 22 142 38 137 78C134 62 126 48 108 42C100 36 90 38 84 42C74 48 66 62 63 78Z', c) + L('M88 40Q80 46 74 58M112 42Q122 48 128 60M100 24Q96 30 98 38', dk(c), 1.8)],
+    cornrows: ['Treccine aderenti', (c) => both((s) => L(`M${CX + s * 34} 72Q${CX + s * 42} 92 ${CX + s * 37} 118`, O, 9) + L(`M${CX + s * 34} 72Q${CX + s * 42} 92 ${CX + s * 37} 118`, c, 5)), (c) => P(cap(HL.alto), c) + [-24, -14, -5, 5, 14, 24].map((x) => L(`M${CX + x} ${46 + Math.abs(x) * 0.15}Q${CX + x * 0.9} 34 ${CX + x * 0.5} 25`, lt(c, 0.5), 1.8, 'stroke-dasharray="2.5 2.5"')).join('')],
+    mullet: ['Mullet', (c) => P('M64 60C56 30 80 20 100 20C120 20 144 30 136 60C142 86 150 104 146 124Q138 116 132 124Q126 114 118 122Q100 112 82 122Q74 114 68 124Q62 116 54 124C50 104 58 86 64 60Z', dk(c, 0.1)), (c) => P('M64 70C60 40 78 22 100 22C122 22 140 40 136 70L128 54L118 60L110 49L100 58L90 49L82 60L72 54Z', c)],
+    monaco: ['Corona di capelli', null, (c) => both((s) => P(`M${CX + s * 35} 78C${CX + s * 42} 66 ${CX + s * 42} 50 ${CX + s * 32} 44C${CX + s * 28} 50 ${CX + s * 30} 60 ${CX + s * 31} 70Z`, c)) + L('M84 42Q92 37 102 37', '#fff', 3, 'opacity=".55"')]
+  };
+  PI.HAIRS = Object.fromEntries(Object.entries(hair).map(([k, v]) => [k, v[0]]));
+
+  /* ---------- barbe e baffi. cy = punta del mento ---------- */
+  const jaw = (cy, k, inn = 'C124 84 116 84 108 86Q100 82 92 86C84 84 76 84 67 72') => `M67 72C68 ${92 + k * 0.4} 80 ${cy + k} 100 ${cy + k}C120 ${cy + k} 132 ${92 + k * 0.4} 133 72${inn}Z`;
+  const MOFF = 'M89 91Q100 87 111 91Q112 100 100 101Q88 100 89 91Z';
+  const beards = {
+    niente: ['Niente barba', () => ''],
+    mosca: ['Mosca', (c, cy) => P(`M95 ${cy - 7}Q100 ${cy - 10} 105 ${cy - 7}L102 ${cy + 3}Q100 ${cy + 5} 98 ${cy + 3}Z`, c, 2)],
+    pizzetto: ['Pizzetto', (c, cy) => P(`M88 ${cy - 8}Q100 ${cy - 12} 112 ${cy - 8}Q112 ${cy + 8} 100 ${cy + 11}Q88 ${cy + 8} 88 ${cy - 8}Z`, c, 2.4)],
+    corta: ['Corta', (c, cy) => P(jaw(cy, 2), c, 2.4) + `<path d="${MOFF}" fill="var(--sk)"/>`],
+    piena: ['Piena', (c, cy) => P(jaw(cy, 12), c) + `<path d="${MOFF}" fill="var(--sk)"/>` + L(`M86 ${cy + 1}Q90 ${cy + 6} 88 ${cy + 8}M100 ${cy + 2}V${cy + 8}M114 ${cy + 1}Q110 ${cy + 6} 112 ${cy + 8}`, dk(c), 2)],
+    lunga: ['Lunga', (c, cy) => P(`M67 70C66 100 76 ${cy + 10} 84 ${cy + 24}Q92 ${cy + 40} 100 ${cy + 44}Q108 ${cy + 40} 116 ${cy + 24}C124 ${cy + 10} 134 100 133 70C126 84 116 84 108 86Q100 82 92 86C84 84 74 84 67 70Z`, c) + `<path d="${MOFF}" fill="var(--sk)"/>` + L(`M86 ${cy + 4}Q92 ${cy + 16} 94 ${cy + 28}M100 ${cy + 6}V${cy + 32}M114 ${cy + 4}Q108 ${cy + 16} 106 ${cy + 28}`, dk(c), 2)],
+    trecciata: ['Intrecciata', (c, cy) => { let g = P(jaw(cy, 8), c); [-9, 9].forEach((x) => { for (let i = 0; i < 3; i++) g += E(CX + x, cy + 12 + i * 9, 5.6 - i * 0.7, 5.6, i % 2 ? dk(c, 0.15) : c, 2.2); g += E(CX + x, cy + 38, 3.6, 3, '#f4c33c', 2); }); return g + `<path d="${MOFF}" fill="var(--sk)"/>`; }],
+    biforcuta: ['A due punte', (c, cy) => P(`M67 72C68 96 78 ${cy + 8} 86 ${cy + 26}Q94 ${cy + 18} 100 ${cy + 10}Q106 ${cy + 18} 114 ${cy + 26}C122 ${cy + 8} 132 96 133 72C124 84 116 84 108 86Q100 82 92 86C84 84 76 84 67 72Z`, c) + `<path d="${MOFF}" fill="var(--sk)"/>`],
+    basette: ['Basettoni', (c) => both((s) => P(`M${CX + s * 34} 64C${CX + s * 36} 84 ${CX + s * 30} 98 ${CX + s * 18} 99C${CX + s * 20} 92 ${CX + s * 26} 86 ${CX + s * 27} 72Z`, c, 2.4))],
+    collana: ['Senza baffi', (c, cy) => P(`M67 68C66 96 78 ${cy + 10} 100 ${cy + 10}C122 ${cy + 10} 134 96 133 68C130 88 118 ${cy - 4} 100 ${cy - 4}C82 ${cy - 4} 70 88 67 68Z`, c)],
+    nero: ['Barba fumante', (c, cy) => P(`M66 68C60 100 70 ${cy + 16} 78 ${cy + 34}L86 ${cy + 26}L92 ${cy + 44}L100 ${cy + 32}L108 ${cy + 44}L114 ${cy + 26}L122 ${cy + 34}C130 ${cy + 16} 140 100 134 68C126 84 116 84 108 86Q100 82 92 86C84 84 74 84 66 68Z`, c) + `<path d="${MOFF}" fill="var(--sk)"/>` + both((s) => L(`M${CX + s * 22} ${cy + 6}Q${CX + s * 32} ${cy + 6} ${CX + s * 34} ${cy - 2}`, '#d9bb8a', 2.6) + C(CX + s * 34, cy - 4, 3.2, '#ff7a1a', 1.6) + L(`M${CX + s * 36} ${cy - 10}q${s * 5}-5 ${s * 1}-10t${s * 3}-9`, '#cfc8bd', 2.4, 'opacity=".8"'))]
+  };
+  PI.BEARDS = Object.fromEntries(Object.entries(beards).map(([k, v]) => [k, v[0]]));
+  const mustaches = {
+    niente: ['Niente baffi', () => ''],
+    sottili: ['Sottili', (c) => both((s) => L(`M${CX + s * 2} 88Q${CX + s * 8} 86.500 ${CX + s * 14} 90.500`, c, 2.6))],
+    chevron: ['Folti', (c) => P('M84 92Q88 84 100 86Q112 84 116 92Q108 90 100 91Q92 90 84 92Z', c, 2.2)],
+    manubrio: ['A manubrio', (c) => P('M100 86C92 84 88 90 82 90C77 90 75 86 77 82C70 86 73 96 82 96C90 96 96 92 100 91C104 92 110 96 118 96C127 96 130 86 123 82C125 86 123 90 118 90C112 90 108 84 100 86Z', c, 2.2)],
+    tricheco: ['Da tricheco', (c) => P('M100 84C88 83 82 88 80 102C86 100 94 98 100 94C106 98 114 100 120 102C118 88 112 83 100 84Z', c, 2.3)],
+    cinesi: ['Lunghi spioventi', (c) => both((s) => P(`M${CX + s * 2} 87C${CX + s * 14} 84 ${CX + s * 19} 90 ${CX + s * 18} 122C${CX + s * 14} 104 ${CX + s * 13} 94 ${CX + s * 2} 91Z`, c, 2.1))],
+    dali: ['All\'insù', (c) => both((s) => L(`M${CX + s * 2} 89C${CX + s * 14} 92 ${CX + s * 24} 88 ${CX + s * 25} 74`, O, 5) + L(`M${CX + s * 2} 89C${CX + s * 14} 92 ${CX + s * 24} 88 ${CX + s * 25} 74`, c, 2.4))]
+  };
+  PI.MUST = Object.fromEntries(Object.entries(mustaches).map(([k, v]) => [k, v[0]]));
+
+  PI.k = { n1, pt, sub, tan, cross, limb, P, L, C, E, both, torso, half, solid, dk, lt, mix, CX, side };
+  PI.GEAR = {}; // i vestiti li aggiunge guardaroba.js: { tipo: { slot, n, draw } }
+
+  /* ---------- tatuaggi: dove possono stare e quanto sono grandi ---------- */
+  PI.SPOT = {
+    braccioS: ['Braccio destro', 'M'], braccioD: ['Braccio sinistro', 'M'], avambraccioS: ['Avambraccio destro', 'S'], avambraccioD: ['Avambraccio sinistro', 'S'],
+    petto: ['Petto', 'L'], pancia: ['Pancia', 'L'], collo: ['Collo', 'S'], viso: ['Viso', 'S'], manoS: ['Mano destra', 'S'], manoD: ['Mano sinistra', 'S'], polpaccioS: ['Polpaccio destro', 'M'], polpaccioD: ['Polpaccio sinistro', 'M']
+  };
+  // la cornicetta attorno al disegno: moltiplica i disegni diversi, così due pezzi uguali non esistono
+  const FR = PI.CORNICI = { '': () => '', puntini: () => Array.from({ length: 16 }, (_, i) => C(50 + 47 * Math.cos(i * Math.PI / 8), 50 + 47 * Math.sin(i * Math.PI / 8), 1.7, '#161616', 0)).join(''), stelline: () => [[10, 12], [90, 14], [11, 88], [89, 87]].map(([x, y]) => PI.logo('stella', x, y, 15, '#161616')).join(''), raggi: () => Array.from({ length: 20 }, (_, i) => { const a = i * Math.PI / 10; return `M${n1(50 + 42 * Math.cos(a))} ${n1(50 + 42 * Math.sin(a))}L${n1(50 + (i % 2 ? 47 : 50) * Math.cos(a))} ${n1(50 + (i % 2 ? 47 : 50) * Math.sin(a))}`; }).join('').replace(/^/, '<path d="').replace(/$/, '" stroke="#161616" stroke-width="1.800" stroke-linecap="round"/>'), cerchio: () => '<circle cx="50" cy="50" r="48" fill="none" stroke="#161616" stroke-width="2"/>', gocce: () => [[50, 91], [50, 96.5], [42, 92], [58, 92]].map(([x, y], i) => C(x, y, i ? 1.4 : 2, '#161616', 0)).join('') };
+  const tatArt = PI.tatArt = (t) => (FR[t.f || ''] || FR[''])() + IM.art.tattoo({ id: 'pt' + t.id, seed: t.seed, style: t.s, motif: t.m }).replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').replace(/<path d="M0 88 C10 82[^>]*>/, '');
+  const ink = (t, x, y, s, rot = 0) => `<g transform="translate(${n1(x)} ${n1(y)}) rotate(${n1(rot)}) scale(${n1(s) / 100}) translate(-50 -50)" opacity=".94">${tatArt(t)}</g>`;
+
+  // sulle braccia e sui polpacci il disegno è più largo dell'arto e gira intorno: lo taglia una maschera a forma d'arto
+  const wrapInk = (t, q, at, w, s, rot) => { const id = 'pm' + (++uid), p = pt(q, at); return `<mask id="${id}" maskUnits="userSpaceOnUse" x="-60" y="-60" width="320" height="420"><path d="${sub(q, 0, 1)}" fill="none" stroke="#fff" stroke-width="${n1(w)}"/></mask><g mask="url(#${id})">${ink(t, p[0], p[1], s, rot)}</g>`; };
+
+  PI.base = () => ({ sk: 1, bd: 'medio', al: 'medio', fa: 'ovale', ey: 'tondi', ec: 0, br: 'sottili', no: 'curvo', mo: 'sorriso', ex: [], ha: 'riga', hc: 2, be: 'niente', mu: 'niente', bc: -1 });
+
+  /* ---------- il disegno intero ---------- */
+  PI.draw = (look, gear = {}, tats = {}, opt = {}) => {
+    const lk = Object.assign(PI.base(), look), g = geo(lk), GR = PI.GEAR;
+    const sk = PI.SKIN[lk.sk] || PI.SKIN[1], hc = (PI.HAIR[lk.hc] || PI.HAIR[0])[1], bc = lk.bc >= 0 ? (PI.HAIR[lk.bc] || PI.HAIR[0])[1] : hc;
+    const F = PI.FACE[lk.fa] || PI.FACE.ovale, cy = F[5];
+    let defs = '';
+    // ogni capo diventa { it, d: definizione, f: riempimento }
+    const on = {};
+    Object.keys(gear).forEach((s) => { const it = gear[s]; if (!it || !GR[it.k]) return; const f = PI.fill(it); defs += f.defs; on[s] = { it, d: GR[it.k], f: f.fill, c1: it.c[0], c2: it.c[1] || dk(it.c[0]), c3: it.c[2] || '#f4c33c' }; });
+    const part = (s, name) => { const o = on[s]; return o && o.d[name] ? o.d[name](o, g, { sk, hc, F, look: lk }) : ''; };
+    const hatCut = on.testa && on.testa.d.cut, cutId = 'ph' + (++uid);
+    if (hatCut) defs += `<clipPath id="${cutId}"><rect x="-40" y="${hatCut}" width="280" height="300"/></clipPath>`;
+    const H = hair[lk.ha] || hair.riga, wrapH = (s) => (hatCut && s ? `<g clip-path="url(#${cutId})">${s}</g>` : s);
+    const hideHair = on.testa && on.testa.d.bald;
+
+    /* gambe, pantaloni e scarpe: stanno ferme a terra */
+    let legs = '';
+    [-1, 1].forEach((s) => {
+      const q = g.leg(s);
+      const peg = on.scarpe && on.scarpe.d.peg && s === 1;
+      legs += limb(q, 0, peg ? 0.55 : 1, g.lw, sk, { cap: 'round' });
+      const t = peg ? null : tats[s < 0 ? 'polpaccioS' : 'polpaccioD']; if (t) legs += wrapInk(t, q, 0.7, g.lw, g.lw * 1.5, 0);
+      const p = pt(q, 1);
+      if (!on.scarpe || on.scarpe.d.bare) legs += foot(p, s, sk, g);
+    });
+    if (on.gambe) legs += on.gambe.d.legs(on.gambe, g, {}); else if (GR.corti) legs += GR.corti.legs({ f: '#fbf7ee', c1: '#fbf7ee', c2: '#c93a2e', it: {} }, g);
+    if (on.scarpe) legs += [-1, 1].map((s) => on.scarpe.d.shoe(on.scarpe, g, s, pt(g.leg(s), 1), g.leg(s), (p) => foot(p, s, sk, g))).join('');
+
+    /* braccia */
+    let arms = '';
+    [-1, 1].forEach((s) => {
+      const q = g.arm(s), hand = pt(q, 1);
+      arms += limb(q, 0, 1, g.aw, sk, { cap: 'round' });
+      const S = s < 0 ? 'S' : 'D', t1 = tats['braccio' + S], t2 = tats['avambraccio' + S], tm = tats['mano' + S];
+      if (t1) arms += wrapInk(t1, q, 0.3, g.aw, g.aw * 1.75, s * -14);
+      if (t2) arms += wrapInk(t2, q, 0.72, g.aw, g.aw * 1.4, s * -4);
+      const it = s < 0 ? on.mano : null;
+      const hk = it && it.d.hook;
+      arms += '\u0001' + (s < 0 ? 'A' : 'B'); // qui sopra andranno le maniche
+      const fist = P(`M${n1(hand[0] - s * 8.5)} ${n1(hand[1] + 1)}C${n1(hand[0] - s * 10)} ${n1(hand[1] - 7)} ${n1(hand[0] + s * 8)} ${n1(hand[1] - 8)} ${n1(hand[0] + s * 8.5)} ${n1(hand[1] + 2)}C${n1(hand[0] + s * 9)} ${n1(hand[1] + 13)} ${n1(hand[0] - s * 7)} ${n1(hand[1] + 14)} ${n1(hand[0] - s * 8.5)} ${n1(hand[1] + 1)}Z`, sk, 2.6) + L(`M${n1(hand[0] - s * 8)} ${n1(hand[1] + 1)}Q${n1(hand[0] - s * 3)} ${n1(hand[1] + 1)} ${n1(hand[0] - s * 3)} ${n1(hand[1] + 6)}`, O, 2);
+      if (it) arms += hk ? it.d.item(it, hand, g) : it.d.item(it, [hand[0], hand[1] + 3], g) + fist;
+      else arms += fist;
+      if (tm && !hk) arms += ink(tm, hand[0] + s * 1.5, hand[1] + 3, 11);
+    });
+    const sl = (s) => part2('maglia', 'sleeve', s) + part2('giacca', 'sleeve', s);
+    const part2 = (slot, name, s) => { const o = on[slot]; return o && o.d[name] ? o.d[name](o, g, s, g.arm(s)) : ''; };
+    arms = arms.replace('\u0001A', sl(-1)).replace('\u0001B', sl(1));
+
+    /* busto */
+    const neckW = lk.bd === 'atletico' ? 12.5 : lk.bd === 'robusto' ? 12 : 10;
+    let body = P(`M${CX - neckW} 96V120Q${CX} 130 ${CX + neckW} 120V96Z`, sk, 2.6) + `<path d="M${CX - neckW + 1.2} 104Q${CX} 116 ${CX + neckW - 1.2} 104V110Q${CX} 122 ${CX - neckW + 1.2} 110Z" fill="${O}" opacity=".18"/>`;
+    const neckB = body;
+    body = solid(torso(g, 0, 200), sk);
+    const seam = (f, w) => both((s) => { const p = g.arm(s)[0]; return `<circle cx="${n1(p[0] + s * 0.4)}" cy="${n1(p[1] + 1.4)}" r="${n1(w / 2 - 1.2)}" fill="${f}"/>`; });
+    body += seam(sk, g.aw);
+    if (lk.bd === 'atletico') body += L(`M${CX} 138V160M${CX - 26} 148Q${CX - 12} 156 ${CX} 148Q${CX + 12} 156 ${CX + 26} 148M${CX - 9} 168H${CX + 9}M${CX - 9} 180H${CX + 9}`, O, 1.7, 'opacity=".4"');
+    if (lk.bd === 'robusto') body += L(`M${CX - 24} 186Q${CX} 196 ${CX + 24} 186M${CX} 178v3`, O, 1.9, 'opacity=".45"'); else body += L(`M${CX} 180v3.500`, O, 2, 'opacity=".45"');
+    if (tats.petto) body += ink(tats.petto, CX, 140, 40);
+    if (tats.pancia) body += ink(tats.pancia, CX, 174, 34);
+    body += neckB.replace('Z"', '"').replace(`stroke-width="2.6"`, 'stroke-width="0"') + L(`M${CX - neckW} 100V117M${CX + neckW} 100V117`, O, 2.6);
+    if (tats.collo) body += ink(tats.collo, CX - 4, 115, 13);
+    if (on.maglia) { body += on.maglia.d.body(on.maglia, g); if (on.maglia.d.sleeve) body += seam(on.maglia.f, g.aw + (on.maglia.d.sw || 5)); if (on.maglia.d.over) body += on.maglia.d.over(on.maglia, g); body += stamp(on.maglia, g, CX, on.maglia.d.ty || 151, 26, g.wa * 2 - 8); }
+    body += part('cintura', 'belt');
+    if (on.giacca) { body += on.giacca.d.body(on.giacca, g); if (on.giacca.d.sleeve) body += seam(on.giacca.f, g.aw + (on.giacca.d.sw || 8)); if (on.giacca.d.over) body += on.giacca.d.over(on.giacca, g); body += stamp(on.giacca, g, CX + g.sw * 0.62, 146, 13, g.sw * 0.8); }
+    body += part('collo', 'neck');
+
+    /* testa */
+    let hd = '';
+    if (!hideHair && H[1]) hd += wrapH(H[1](hc));
+    const backHair = hd; hd = '';
+    hd += both((s) => E(CX + s * (F[1] + 1), 73, 6, 8.4, sk, 2.5) + L(`M${CX + s * (F[1] + 1.5)} 69Q${CX + s * (F[1] - 2)} 73 ${CX + s * (F[1] + 1.5)} 77`, O, 1.7, 'opacity=".55"'));
+    hd += solid(head(F), sk, 2.7, 6);
+    const ex = (k) => (lk.ex.includes(k) ? PI.EXTRA[k][1]() : '');
+    hd += ex('barbaombra') + ex('guance') + ex('lentiggini') + ex('trucco') + ex('carbone') + ex('rughe');
+    if (tats.viso) hd += ink(tats.viso, CX + 24, 87, 12);
+    const bd = beards[lk.be] || beards.niente, mu = mustaches[lk.mu] || mustaches.niente;
+    hd += bd[1](bc, cy).replace(/var\(--sk\)/g, sk);
+    hd += `<g class="pi-eyes">${(PI.EYES[lk.ey] || PI.EYES.tondi)[1]((PI.EYE[lk.ec] || PI.EYE[0])[1], sk)}</g>`;
+    hd += (PI.BROWS[lk.br] || PI.BROWS.sottili)[1](PI.lum(hc) > 0.8 ? dk(hc, 0.35) : dk(hc, 0.2), sk);
+    hd += (PI.MOUTH[lk.mo] || PI.MOUTH.sorriso)[1]() + mu[1](bc) + (PI.NOSE[lk.no] || PI.NOSE.curvo)[1](dk(sk, 0.06));
+    hd += ex('neo') + ex('cicatrice') + part('piercing', 'pierce') + part('orecchie', 'ear');
+    if (!hideHair) hd += wrapH(H[2](hc));
+    hd += part('viso', 'face') + part('testa', 'hat');
+    if (on.testa && on.testa.d.tx) { const T = on.testa.d.tx; hd += stamp(on.testa, g, T[0], T[1], T[2], T[3]); }
+
+    const back = part('schiena', 'back'), pet = part('spalla', 'pet'), petBehind = on.spalla && on.spalla.d.behind;
+    const up = (s) => (s ? `<g transform="translate(0 ${-g.dh})">${s}</g>` : '');
+    const V = { full: '-4 -26 208 322', bust: '34 -6 132 132', torso: '28 92 144 126', head: '46 6 108 108' }[opt.vb || 'full'];
+    const all = (opt.shadow === false || (opt.vb && opt.vb !== 'full') ? '' : `<ellipse cx="100" cy="285" rx="52" ry="7" fill="${O}" opacity=".22"/>`)
+      + up(back) + up(backHair) + legs + `<g class="pi-up">${up((petBehind ? pet : '') + arms + body + hd + (petBehind ? '' : pet))}</g>`;
+    if (opt.raw) return `<defs>${defs}</defs>${all}`;
+    const bg = opt.bg ? `<circle cx="100" cy="60" r="54" fill="${opt.bg}"/>` : '';
+    return `<svg class="pi-svg ${opt.cls || ''}" xmlns="http://www.w3.org/2000/svg" viewBox="${opt.vb && opt.vb !== 'full' && g.dh ? V.split(' ').map((v, i) => (i === 1 ? +v - g.dh : v)).join(' ') : V}" aria-hidden="true"><defs>${defs}</defs>${bg}${all}</svg>`;
+  };
+  // la scritta o il logo comprati dal ricamatore
+  const stamp = (o, g, x, y, s, max) => (o.it.t ? PI.word(o.it.t, x, y, s * 0.62, max, o.it.tc || '#fbf7ee') : o.it.l ? PI.logo(o.it.l, x, y, s, o.it.tc || '#fbf7ee') : '');
+  PI.stamp = stamp;
+  function foot(p, s, f, g) {
+    const x = p[0], w = g.lw / 2;
+    return P(`M${n1(x - s * w)} 268L${n1(x - s * (w + 0.5))} 280Q${n1(x - s * w)} 284 ${n1(x)} 284H${n1(x + s * 18)}Q${n1(x + s * 23)} 283 ${n1(x + s * 21)} 278Q${n1(x + s * 16)} 272 ${n1(x + s * w)} 268`, f, 2.7) + L(`M${n1(x + s * 12)} 283V279.500M${n1(x + s * 16.500)} 283V280`, O, 1.6);
+  }
+
+  /* ---------- immagini già pronte: una volta disegnato, un pirata pesa un elemento solo ---------- */
+  const memo = new Map();
+  PI.img = (look, gear, tats, opt = {}) => {
+    const key = JSON.stringify([look, gear, tats, opt]);
+    let u = memo.get(key);
+    if (!u) { if (memo.size > 400) memo.clear(); let x = PI.draw(look, gear, tats, opt); if (x.includes('url(#im')) x = x.replace('<defs>', '<defs>' + IM.art.defs().replace(/^[^]*?<defs>/, '').replace(/<\/defs>[^]*$/, '')); u = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x); memo.set(key, u); }
+    return u;
+  };
+})(window.IM);
+
+})();
+/* js/guardaroba.js */
+;(function () {
+/* InkyRoad — il guardaroba: ogni capo è un tipo (qui) + colori, fantasia, scritta o logo (il pezzo unico).
+   n = nome, v = quanto vale (moltiplica il prezzo), sc = ci si può ricamare una scritta o un logo. */
+'use strict';
+(function (IM) {
+  const PI = IM.pir, G = PI.GEAR, { n1, pt, limb, P, L, C, E, both, torso, half, solid, dk, lt, CX, cross } = PI.k, O = PI.O;
+  const ORO = '#f7c93f', ACC = '#dfe7ec', CUO = '#8f5a34';
+  const add = (slot, o) => Object.keys(o).forEach((k) => { G[k] = Object.assign({ slot }, o[k]); });
+  const btn = (xs, y, c = ORO) => xs.map((x) => C(x, y, 2.1, c, 1.3)).join('');
+
+  /* ================= MAGLIE ================= */
+  const slv = (t, w) => (o, g, s, q) => limb(q, 0, t, g.aw + w, o.f);
+  const collar = (y = 118, w = 11, c = O) => L(`M${CX - w} ${y - 1}Q${CX} ${y + 11} ${CX + w} ${y - 1}`, c, 2.4);
+  const tank = (g, yb = 202) => { const e = 2, W = g.wa + e, H = g.hp + e, S = g.sw + 1; return `M${CX - 18} 119.500L${CX - 9.5} 117.500Q${CX - 9} 135 ${CX} 135Q${CX + 9} 135 ${CX + 9.5} 117.500L${CX + 18} 119.500Q${CX + 16} 140 ${CX + S} 148C${CX + S} 156 ${CX + W} 160 ${CX + W} 171C${CX + W} 183 ${CX + H} 188 ${CX + H} ${yb}Q${CX} ${yb + 4} ${CX - H} ${yb}C${CX - H} 188 ${CX - W} 183 ${CX - W} 171C${CX - W} 160 ${CX - S} 156 ${CX - S} 148Q${CX - 16} 140 ${CX - 18} 119.500Z`; };
+  const SKV = (sk) => P(`M${CX - 9} 116L${CX} 141L${CX + 9} 116Q${CX} 124 ${CX - 9} 116Z`, sk || '#e5b083', 0);
+  add('maglia', {
+    canotta: { n: 'Canotta', v: 0.7, sc: 1, body: (o, g) => solid(tank(g), o.f) + L(`M${CX - 7.500} 119Q${CX - 7} 132 ${CX} 132Q${CX + 7} 132 ${CX + 7.500} 119`, o.c2, 1.6, 'opacity=".7"') },
+    fascia: { n: 'Fascia', v: 0.7, body: (o, g) => { const S = g.sw + 1.5; return solid(`M${CX - S} 134Q${CX} 141 ${CX + S} 134L${CX + S - 3} 157Q${CX} 163 ${CX - S + 3} 157Z`, o.f) + L(`M${CX - S + 3} 145Q${CX} 151 ${CX + S - 3} 145`, o.c2, 1.8, 'opacity=".7"'); } },
+    tee: { n: 'Maglietta', v: 1, sc: 1, sw: 6, sleeve: slv(0.44, 6), body: (o, g) => solid(torso(g, 2.5, 203), o.f), over: (o) => collar(118.5) },
+    lunga: { n: 'Maglia a maniche lunghe', v: 1.1, sc: 1, sw: 5, sleeve: (o, g, s, q) => limb(q, 0, 0.92, g.aw + 5, o.f) + cross(q, 0.86, g.aw / 2 + 2, o.c2, 2, 2), body: (o, g) => solid(torso(g, 2.5, 203), o.f), over: () => collar(118.5) },
+    sbuffo: { n: 'Camicia a sbuffo', v: 1.6, sw: 9, sleeve: (o, g, s, q) => limb(q, 0, 0.8, g.aw + 11, o.f) + limb(q, 0.8, 0.95, g.aw + 6, o.c2),
+      body: (o, g) => solid(torso(g, 4, 204), o.f), over: (o, g) => P(`M${CX - 11} 114L${CX} 150L${CX + 11} 114Q${CX} 126 ${CX - 11} 114Z`, '#00000022', 0) + L(`M${CX - 12} 115L${CX} 152L${CX + 12} 115`, O, 2.4) + L(`M${CX - 8} 127L${CX + 6} 133M${CX + 8} 127L${CX - 6} 133M${CX - 5} 137L${CX + 3} 143M${CX + 5} 137L${CX - 3} 143`, o.c2, 1.9) + P(`M${CX - 12} 113L${CX - 24} 120L${CX - 8} 131ZM${CX + 12} 113L${CX + 24} 120L${CX + 8} 131Z`, o.f, 2.3) },
+    camicia: { n: 'Camicia da isola', v: 1.3, sc: 1, sw: 7, ty: 158, sleeve: slv(0.46, 8), body: (o, g) => solid(torso(g, 4, 206), o.f), over: (o) => L(`M${CX} 130V206`, O, 2) + btn([CX + 3.5], 146, '#fff') + btn([CX + 3.5], 164, '#fff') + btn([CX + 3.5], 182, '#fff') + P(`M${CX - 10} 114L${CX - 23} 121L${CX - 13} 135L${CX} 128ZM${CX + 10} 114L${CX + 23} 121L${CX + 13} 135L${CX} 128Z`, lt(o.c1, 0.2), 2.3) },
+    felpa: { n: 'Felpa con cappuccio', v: 1.4, sc: 1, sw: 9, sleeve: (o, g, s, q) => limb(q, 0, 0.88, g.aw + 9, o.f) + limb(q, 0.86, 0.96, g.aw + 5, o.c2),
+      body: (o, g) => solid(torso(g, 5, 202), o.f), over: (o, g) => P(`M${CX - 25} 122C${CX - 22} 106 ${CX - 12} 110 ${CX} 124C${CX + 12} 110 ${CX + 22} 106 ${CX + 25} 122Q${CX + 12} 134 ${CX} 134Q${CX - 12} 134 ${CX - 25} 122Z`, dk(o.c1, 0.14), 2.4) + L(`M${CX - 6} 132V146M${CX + 6} 132V144`, o.c2, 2.4) + P(`M${CX - 16} 178H${CX + 16}L${CX + 21} 194H${CX - 21}Z`, dk(o.c1, 0.1), 2) },
+    dolcevita: { n: 'Dolcevita', v: 1.1, sc: 1, sw: 5, sleeve: slv(0.92, 5), body: (o, g) => solid(torso(g, 2.5, 203), o.f), over: (o) => P(`M${CX - 13} 104Q${CX} 112 ${CX + 13} 104L${CX + 14} 120Q${CX} 130 ${CX - 14} 120Z`, o.f, 2.5) + L(`M${CX - 12} 110Q${CX} 118 ${CX + 12} 110`, O, 1.5, 'opacity=".5"') },
+    marinara: { n: 'Blusa alla marinara', v: 1.4, sw: 6, sleeve: (o, g, s, q) => limb(q, 0, 0.55, g.aw + 7, o.f) + cross(q, 0.5, g.aw / 2 + 3, o.c2, 2.6, 2), body: (o, g) => solid(torso(g, 3, 204), o.f), over: (o) => P(`M${CX - 11} 113L${CX - 30} 124L${CX - 24} 142L${CX} 146L${CX + 24} 142L${CX + 30} 124L${CX + 11} 113L${CX} 138Z`, o.c2, 2.5) + L(`M${CX - 25} 126L${CX - 21} 138L${CX} 142L${CX + 21} 138L${CX + 25} 126`, '#fff', 1.6) + P(`M${CX} 144L${CX - 9} 160L${CX} 154L${CX + 9} 160Z`, o.c3, 2.1) },
+    corsetto: { n: 'Corsetto allacciato', v: 1.8, sw: 8, sleeve: (o, g, s, q) => limb(q, 0, 0.5, g.aw + 9, '#fbf7ee'), body: (o, g) => solid(torso(g, 3, 203), '#fbf7ee') + solid(`M${CX - g.sw} 146Q${CX - 12} 138 ${CX} 146Q${CX + 12} 138 ${CX + g.sw} 146L${CX + g.wa + 1} 170L${CX + g.hp + 2} 198Q${CX} 206 ${CX - g.hp - 2} 198L${CX - g.wa - 1} 170Z`, o.f), over: (o) => L(`M${CX - 5} 150L${CX + 5} 158M${CX + 5} 150L${CX - 5} 158M${CX - 5} 162L${CX + 5} 170M${CX + 5} 162L${CX - 5} 170M${CX - 5} 174L${CX + 5} 182M${CX + 5} 174L${CX - 5} 182`, o.c3, 2.1) + collar(121, 15) }
+  });
+
+  /* ================= GIACCHE ================= */
+  const halves = (g, o, e, yb, fl, a, z) => solid(half(g, -1, e, yb, fl, a, z), o.f) + solid(half(g, 1, e, yb, fl, a, z), o.f);
+  const lapel = (c, y = 152) => both((s) => P(`M${CX + s * 10} 113L${CX + s * 25} 121L${CX + s * 23} 134L${CX + s * 18} 136L${CX + s * 11} ${y}Z`, c, 2.4));
+  const spall = (g, c) => both((s) => E(CX + s * (g.sw + 1), 126, 11, 5, c, 2.4, `transform="rotate(${s * 14} ${CX + s * (g.sw + 1)} 126)"`) + [0, 1, 2, 3].map((i) => L(`M${CX + s * (g.sw - 5 + i * 5)} 130l${s} 6`, c, 3)).join(''));
+  add('giacca', {
+    gilet: { n: 'Gilet di pelle', v: 1.3, sc: 1, body: (o, g) => halves(g, o, 4, 200, 0, 12, 11) + both((s) => L(`M${CX + s * (g.sw * 0.45)} 178h${s * 11}`, O, 2)) + btn([CX - 13], 166, o.c3) + btn([CX - 13], 180, o.c3) + btn([CX - 13], 152, o.c3) },
+    denim: { n: 'Smanicato di jeans', v: 1.5, sc: 1, body: (o, g) => halves(g, o, 5, 196, 0, 12, 10) + lapel(dk(o.c1, 0.12), 144) + both((s) => P(`M${CX + s * (g.sw * 0.42)} 152h${s * 13}v11l${s * -6.500} 3l${s * -6.500}-3z`, dk(o.c1, 0.08), 1.8)) + L(`M${CX - g.sw - 4} 141l-4 2M${CX - g.sw - 4} 146l-4 0M${CX + g.sw + 4} 141l4 2M${CX + g.sw + 4} 146l4 0`, lt(o.c1, 0.5), 1.6) },
+    chiodo: { n: 'Chiodo', v: 2, sc: 1, sw: 8, sleeve: (o, g, s, q) => limb(q, 0, 0.93, g.aw + 8, o.f) + cross(q, 0.82, g.aw / 2 + 2, ACC, 1.8, 2), body: (o, g) => halves(g, o, 5, 192, 0, 12, 7) + lapel(lt(o.c1, 0.1), 160) + L(`M${CX + 7} 190L${CX + 12} 152`, ACC, 2.2, 'stroke-dasharray="1.500 2.500"') + both((s) => L(`M${CX + s * (g.sw * 0.5)} 170l${s * 11}-5`, ACC, 2)) + btn([CX - 19, CX + 19], 130, ACC) },
+    bomber: { n: 'Giubbotto da capitan college', v: 1.8, sc: 1, sw: 9, sleeve: (o, g, s, q) => limb(q, 0, 0.88, g.aw + 9, o.c2) + limb(q, 0.86, 0.96, g.aw + 6, o.c3), body: (o, g) => halves(g, o, 5, 192, 0, 10, 4) + P(`M${CX - g.hp - 5} 190Q${CX} 196 ${CX + g.hp + 5} 190V199Q${CX} 206 ${CX - g.hp - 5} 199Z`, o.c3, 2.4) + btn([CX + 6], 160, '#fff') + btn([CX + 6], 176, '#fff') + L(`M${CX - 13} 114Q${CX - 11} 132 ${CX - 6} 150M${CX + 13} 114Q${CX + 11} 132 ${CX + 6} 150`, o.c3, 4) },
+    capitano: { n: 'Giacca da capitano', v: 3, sw: 10, sleeve: (o, g, s, q) => limb(q, 0, 0.85, g.aw + 10, o.f) + limb(q, 0.74, 0.95, g.aw + 15, o.c2) + cross(q, 0.78, g.aw / 2 + 6, o.c3, 2.2, 2),
+      body: (o, g) => halves(g, o, 5.5, 248 - g.dh, 10, 12, 18) + lapel(o.c2, 158) + both((s) => L(`M${CX + s * 14} 164Q${CX + s * 14} 200 ${CX + s * 20} ${242 - g.dh}`, o.c3, 2.4) + btn([CX + s * 19], 168, o.c3) + btn([CX + s * 19], 184, o.c3) + btn([CX + s * 20], 200, o.c3)), over: (o, g) => spall(g, o.c3) },
+    imperiale: { n: 'Mantiglia imperiale', v: 4.5, sw: 11, sleeve: (o, g, s, q) => limb(q, 0, 0.84, g.aw + 11, o.f) + limb(q, 0.74, 0.96, g.aw + 17, '#f6f0e2') + [0.78, 0.9].map((t) => { const p = pt(q, t); return C(p[0] - 5, p[1], 1.4, O, 0) + C(p[0] + 5, p[1] + 2, 1.4, O, 0); }).join(''),
+      body: (o, g) => halves(g, o, 6, 262 - g.dh, 13, 13, 20) + both((s) => L(`M${CX + s * 15} 160Q${CX + s * 16} 206 ${CX + s * 23} ${256 - g.dh}`, o.c3, 3.4) + [172, 190, 208].map((y) => L(`M${CX + s * 18} ${y}h${s * 13}`, o.c3, 3) + C(CX + s * 32, y, 2.4, o.c3, 1.3)).join('')),
+      over: (o, g) => P(`M${CX - 13} 110C${CX - 38} 112 ${CX - g.sw - 8} 126 ${CX - g.sw} 134C${CX - 20} 134 ${CX - 15} 142 ${CX - 12} 158L${CX} 140L${CX + 12} 158C${CX + 15} 142 ${CX + 20} 134 ${CX + g.sw} 134C${CX + g.sw + 8} 126 ${CX + 38} 112 ${CX + 13} 110Q${CX} 126 ${CX - 13} 110Z`, '#f6f0e2', 2.5) + [[-24, 122], [-14, 134], [24, 122], [14, 134], [-33, 128], [33, 128]].map(([x, y]) => C(CX + x, y, 1.5, O, 0)).join('') },
+    cerata: { n: 'Cerata da tempesta', v: 1.7, sc: 1, sw: 10, sleeve: slv(0.9, 11), body: (o, g) => solid(torso(g, 7, 236 - g.dh, 8), o.f) + L(`M${CX} 126V${236 - g.dh}`, O, 2.2) + [150, 172, 194].map((y) => L(`M${CX - 7} ${y}H${CX + 7}`, O, 4.6) + L(`M${CX - 7} ${y}H${CX + 7}`, '#f2e2b8', 2.2)).join(''), over: (o) => P(`M${CX - 26} 122C${CX - 20} 106 ${CX - 12} 110 ${CX} 122C${CX + 12} 110 ${CX + 20} 106 ${CX + 26} 122Q${CX} 140 ${CX - 26} 122Z`, dk(o.c1, 0.12), 2.4) },
+    haori: { n: 'Haori giapponese', v: 2.6, sw: 8, sleeve: (o, g, s, q) => { const h = pt(q, 1), a = CX + s * (g.sw - 2); return solid(`M${a} 124Q${n1(h[0] + s * 13)} 146 ${n1(h[0] + s * 13)} 176V204Q${n1(h[0])} 209 ${n1(h[0] - s * 15)} 203L${n1(CX + s * (g.sw - 1))} 160Z`, o.f); }, body: (o, g) => halves(g, o, 5, 238 - g.dh, 5, 11, 13) + both((s) => L(`M${CX + s * 12} 115Q${CX + s * 9} 170 ${CX + s * 15} ${236 - g.dh}`, O, 8.4) + L(`M${CX + s * 12} 115Q${CX + s * 9} 170 ${CX + s * 15} ${236 - g.dh}`, o.c2, 4.6)) + L(`M${CX - 9} 168Q${CX} 176 ${CX + 9} 168`, o.c3, 3) },
+    poncho: { n: 'Poncho', v: 1.6, body: (o, g) => solid(`M${CX - 13} 113Q${CX} 124 ${CX + 13} 113C${CX + 34} 120 ${CX + g.sw + 24} 150 ${CX + g.sw + 30} 182Q${CX + 30} 196 ${CX} 214Q${CX - 30} 196 ${CX - g.sw - 30} 182C${CX - g.sw - 24} 150 ${CX - 34} 120 ${CX - 13} 113Z`, o.f) + L(`M${CX - g.sw - 27} 172Q${CX - 28} 186 ${CX} 203Q${CX + 28} 186 ${CX + g.sw + 27} 172`, o.c2, 4) + [-40, -26, -13, 0, 13, 26, 40].map((x) => L(`M${CX + x} ${n1(212 - Math.abs(x) * 0.55)}v7`, o.c2, 2.4)).join('') },
+    grembiule: { n: 'Grembiule da tatuatore', v: 1.5, sc: 1, body: (o, g) => L(`M${CX - 15} 134L${CX - 10} 113M${CX + 15} 134L${CX + 10} 113`, O, 6) + L(`M${CX - 15} 134L${CX - 10} 113M${CX + 15} 134L${CX + 10} 113`, CUO, 3) + solid(`M${CX - 19} 133H${CX + 19}L${CX + 21} 160Q${CX + 23} 172 ${CX + g.hp + 2} 176L${CX + g.hp + 1} ${234 - g.dh}Q${CX} ${242 - g.dh} ${CX - g.hp - 1} ${234 - g.dh}L${CX - g.hp - 2} 176Q${CX - 23} 172 ${CX - 21} 160Z`, o.f) + P(`M${CX - 17} 190H${CX + 17}V210H${CX - 17}Z`, dk(o.c1, 0.1), 2) + L(`M${CX} 190V210M${CX - 11} 190v-9M${CX - 6} 190v-6`, O, 2) + L(`M${CX + 9} 189l3-11`, ACC, 3.4) }
+  });
+
+  /* ================= PANTALONI ================= */
+  const pants = (o, g, t, w, end = '') => {
+    const y = 190 - g.dh, H = g.hp + w * 0.4; let s = '';
+    [-1, 1].forEach((k) => { s += limb(g.leg(k), 0, t, g.lw + w, o.f); });
+    s += `<path d="M${CX - H} ${y}H${CX + H}L${CX + H + 0.6} ${y + 17}L${CX} ${y + 24}L${CX - H - 0.6} ${y + 17}Z" fill="${o.f}"/>` + L(`M${CX - H - 0.4} ${y}L${CX - H - 1} ${y + 14}M${CX + H + 0.4} ${y}L${CX + H + 1} ${y + 14}M${CX} ${y + 14}V${y + 25}`, O, 2.6);
+    return s + end;
+  };
+  const eachLeg = (g, t, f) => [-1, 1].map((s) => f(pt(g.leg(s), t), s)).join('');
+  add('gambe', {
+    tela: { n: 'Calzoni di tela', v: 0.7, legs: (o, g) => pants(o, g, 0.74, 5) + eachLeg(g, 0.74, (p) => { const w = g.lw / 2 + 4; return P(`M${n1(p[0] - w)} ${n1(p[1] - 3)}l3 8l4-5l4 7l4-7l4 6l3-9`, o.f, 2.3); }) + eachLeg(g, 0.45, (p, s) => (s > 0 ? P(`M${n1(p[0] - 5)} ${n1(p[1] - 5)}h10v9h-10z`, o.c2, 1.8) + L(`M${n1(p[0] - 7)} ${n1(p[1] - 1)}h3M${n1(p[0] + 4)} ${n1(p[1] - 1)}h3`, O, 1.4) : '')) },
+    jeans: { n: 'Jeans strappati', v: 1.1, legs: (o, g) => pants(o, g, 0.95, 5) + eachLeg(g, 0.5, (p) => E(p[0], p[1], 6, 4, 'rgba(255,255,255,.55)', 1.8) + L(`M${n1(p[0] - 5)} ${n1(p[1])}h10M${n1(p[0] - 4)} ${n1(p[1] + 2)}h8`, '#fff', 1.2)) + eachLeg(g, 0.93, (p) => L(`M${n1(p[0] - g.lw / 2 - 1)} ${n1(p[1] - 3)}h${g.lw + 2}`, lt(o.c1, 0.4), 2.4)) },
+    lunghi: { n: 'Pantaloni lunghi', v: 1, legs: (o, g) => pants(o, g, 0.95, 5) },
+    corti: { n: 'Pantaloncini', v: 0.8, legs: (o, g) => pants(o, g, 0.44, 7) },
+    cargo: { n: 'Pantaloni con le tasche', v: 1.2, legs: (o, g) => pants(o, g, 0.95, 7) + eachLeg(g, 0.46, (p, s) => P(`M${n1(p[0] + s * 1)} ${n1(p[1] - 8)}h${s * 11}v15h${s * -11}z`, dk(o.c1, 0.1), 2) + L(`M${n1(p[0] + s * 1)} ${n1(p[1] - 3)}h${s * 11}`, O, 1.7)) },
+    zuava: { n: 'Calzoni alla zuava', v: 1.5, legs: (o, g) => [-1, 1].map((s) => limb(g.leg(s), 0.5, 0.97, g.lw + 2, '#fbf7ee') + [0.68, 0.8, 0.92].map((t) => cross(g.leg(s), t, g.lw / 2, o.c2, 3, 2)).join('')).join('') + pants(o, g, 0.55, 11) + eachLeg(g, 0.57, (p) => P(`M${n1(p[0] - g.lw / 2 - 4)} ${n1(p[1] - 3)}h${g.lw + 8}v6h${-g.lw - 8}z`, o.c2, 2.2)) },
+    tuta: { n: 'Pantaloni della tuta', v: 1, legs: (o, g) => pants(o, g, 0.93, 6) + [-1, 1].map((s) => { const q = g.leg(s).map((p) => [p[0] + s * (g.lw / 2 - 0.5), p[1]]); return L(PI.k.sub(q, 0.02, 0.88), o.c2, 3); }).join('') },
+    gonna: { n: 'Gonna a balze', v: 1.4, legs: (o, g) => { const y = 188 - g.dh, H = g.hp + 1; return solid(`M${CX - H} ${y}H${CX + H}L${CX + H + 12} ${y + 48}q-6 6-11 0t-11 0t-11 0t-11 0t-11 0t-11 0L${CX - H - 12} ${y + 48}Z`, o.f) + L(`M${CX - H - 5} ${y + 22}Q${CX} ${y + 31} ${CX + H + 5} ${y + 22}M${CX - H - 9} ${y + 37}Q${CX} ${y + 46} ${CX + H + 9} ${y + 37}`, o.c2, 3); } },
+    kilt: { n: 'Kilt', v: 1.6, legs: (o, g) => { const y = 188 - g.dh, H = g.hp + 2; return solid(`M${CX - H} ${y}H${CX + H}L${CX + H + 5} ${y + 44}H${CX - H - 5}Z`, o.f) + L([-18, -9, 9, 18].map((x) => `M${CX + x} ${y + 6}L${CX + x * 1.2} ${y + 43}`).join(''), O, 1.6, 'opacity=".55"') + P(`M${CX - 8} ${y + 12}h16v10q-8 8-16 0z`, CUO, 2.1) + L(`M${CX - 4} ${y + 25}v7M${CX} ${y + 26}v8M${CX + 4} ${y + 25}v7`, '#f2e2b8', 2.4); } }
+  });
+
+  /* ================= SCARPE ================= */
+  const sole = (x, s, w, c, h = 6) => P(`M${n1(x - s * (w + 3))} 279H${n1(x + s * 24)}Q${n1(x + s * 27)} ${279 + h} ${n1(x + s * 22)} ${279 + h}H${n1(x - s * (w + 1))}Q${n1(x - s * (w + 4))} ${279 + h} ${n1(x - s * (w + 3))} 279Z`, c, 2.4);
+  const upper = (x, s, w, f, y = 263) => P(`M${n1(x - s * (w + 1.5))} ${y}L${n1(x - s * (w + 2))} 280H${n1(x + s * 22)}Q${n1(x + s * 25)} 273 ${n1(x + s * 17)} 271Q${n1(x + s * 11)} 270 ${n1(x + s * (w + 1.5))} ${y}Z`, f, 2.6);
+  add('scarpe', {
+    infradito: { n: 'Infradito', v: 0.5, bare: 1, shoe: (o, g, s, p) => { const x = p[0], w = g.lw / 2; return P(`M${n1(x - s * (w + 2))} 283H${n1(x + s * 23)}v4H${n1(x - s * (w + 2))}Z`, o.f, 2.2) + L(`M${n1(x + s * 2)} 275Q${n1(x + s * 12)} 272 ${n1(x + s * 16)} 280M${n1(x + s * 4)} 283Q${n1(x + s * 8)} 276 ${n1(x + s * 16)} 280`, o.c2, 3); } },
+    sneaker: { n: 'Scarpe da ginnastica', v: 1.2, sc: 1, shoe: (o, g, s, p) => { const x = p[0], w = g.lw / 2; return upper(x, s, w, o.f) + sole(x, s, w, '#fbf7ee') + L(`M${n1(x + s * 5)} 268l${s * 5} 4M${n1(x + s * 9)} 267l${s * 4} 5`, '#fff', 2) + (o.it.l || o.it.t ? PI.logo(o.it.l || 'stella', x - s * 1, 272.500, 10, o.it.tc || '#fff') : L(`M${n1(x - s * 5)} 277L${n1(x + s * 5)} 271`, o.c2, 3.4)); } },
+    fibbia: { n: 'Scarpe con la fibbia', v: 1.3, shoe: (o, g, s, p) => { const x = p[0], w = g.lw / 2; return upper(x, s, w, o.f, 265) + P(`M${n1(x + s * 5)} 266h${s * 10}v9h${s * -10}z`, o.c3, 2) + P(`M${n1(x + s * 8)} 268.500h${s * 4}v4h${s * -4}z`, o.c1, 1.2) + P(`M${n1(x - s * (w + 3))} 280h${s * 10}v6h${s * -10}zM${n1(x + s * 1)} 280H${n1(x + s * 24)}v3H${n1(x + s * 1)}z`, dk(o.c1, 0.4), 2); } },
+    anfibi: { n: 'Anfibi', v: 1.5, shoe: (o, g, s, p, q) => { const x = p[0], w = g.lw / 2; return limb(q, 0.74, 0.96, g.lw + 6, o.f) + upper(x, s, w + 1, o.f, 262) + sole(x, s, w + 1, dk(o.c1, 0.5), 7) + L(`M${n1(x + s * 1)} 254h${s * 8}M${n1(x + s * 1)} 260h${s * 9}M${n1(x + s * 3)} 266h${s * 9}`, o.c2, 2); } },
+    stivali: { n: 'Stivali da pirata', v: 2, shoe: (o, g, s, p, q) => { const x = p[0], w = g.lw / 2, c = pt(q, 0.5); return limb(q, 0.5, 0.97, g.lw + 8, o.f) + upper(x, s, w + 2, o.f, 262) + P(`M${n1(x - s * (w + 4))} 280h${s * 11}v6h${s * -11}zM${n1(x + s * 2)} 280H${n1(x + s * 25)}v3H${n1(x + s * 2)}z`, dk(o.c1, 0.45), 2.2) + P(`M${n1(c[0] - w - 8)} ${n1(c[1] - 7)}Q${n1(c[0])} ${n1(c[1] - 2)} ${n1(c[0] + w + 8)} ${n1(c[1] - 7)}L${n1(c[0] + w + 6)} ${n1(c[1] + 8)}Q${n1(c[0])} ${n1(c[1] + 14)} ${n1(c[0] - w - 6)} ${n1(c[1] + 8)}Z`, o.c2, 2.6) + L(`M${n1(x - w - 2)} 262H${n1(x + w + 3)}`, O, 5.6) + L(`M${n1(x - w - 2)} 262H${n1(x + w + 3)}`, o.c2, 2.8) + C(x + s * 4, 262, 3.2, o.c3, 1.6); } },
+    gomma: { n: 'Stivali di gomma', v: 1.1, sc: 1, shoe: (o, g, s, p, q) => { const x = p[0], w = g.lw / 2; return limb(q, 0.6, 0.97, g.lw + 8, o.f) + upper(x, s, w + 2, o.f, 262) + sole(x, s, w + 2, o.c2, 5) + cross(q, 0.62, w + 4, o.c2, 3.4, 3) + (o.it.l ? PI.logo(o.it.l, x, 254, 13, o.it.tc || '#fff') : ''); } },
+    pinne: { n: 'Pinne', v: 1.4, shoe: (o, g, s, p) => { const x = p[0], w = g.lw / 2; return P(`M${n1(x - s * (w + 1))} 266L${n1(x - s * (w + 1))} 282L${n1(x + s * 38)} 289Q${n1(x + s * 36)} 283 ${n1(x + s * 40)} 279Q${n1(x + s * 34)} 275 ${n1(x + s * 36)} 270Q${n1(x + s * 20)} 272 ${n1(x + s * (w + 1))} 264Z`, o.f, 2.5) + L(`M${n1(x + s * 12)} 275L${n1(x + s * 34)} 280M${n1(x + s * 12)} 279L${n1(x + s * 32)} 285`, o.c2, 2.4); } },
+    squali: { n: 'Pantofole squalo', v: 2.4, shoe: (o, g, s, p) => { const x = p[0], w = g.lw / 2; return P(`M${n1(x - s * (w + 2))} 264L${n1(x - s * (w + 3))} 286H${n1(x + s * 25)}Q${n1(x + s * 33)} 282 ${n1(x + s * 27)} 274Q${n1(x + s * 20)} 268 ${n1(x + s * (w + 2))} 264Z`, o.f, 2.6) + P(`M${n1(x - s * 1)} 266L${n1(x - s * 4)} 255L${n1(x + s * 7)} 265Z`, o.f, 2.3) + P(`M${n1(x + s * 11)} 281L${n1(x + s * 29)} 279Q${n1(x + s * 29)} 284 ${n1(x + s * 24)} 286H${n1(x + s * 13)}Z`, '#8e2430', 1.8) + `<path d="M${n1(x + s * 12)} 281l${s * 2.500} 3.500l${s * 2.500}-3.800l${s * 2.500} 3.500l${s * 2.500}-3.900l${s * 2.500} 3.300l${s * 2}-3.400z" fill="#fff"/>` + C(x + s * 17, 274.5, 2, O, 0) + C(x + s * 17.6, 273.8, 0.7, '#fff', 0); } },
+    gambalegno: { n: 'Gamba di legno', v: 3.4, peg: 1, shoe: (o, g, s, p, q) => { const x = p[0], w = g.lw / 2; if (s < 0) return G.stivali.shoe(o, g, s, p, q); const c = pt(q, 0.55); return P(`M${n1(c[0] - w - 3)} ${n1(c[1] - 4)}H${n1(c[0] + w + 3)}L${n1(c[0] + 6)} ${n1(c[1] + 18)}H${n1(c[0] - 6)}Z`, o.f, 2.6) + P(`M${n1(c[0] - 5.500)} ${n1(c[1] + 17)}H${n1(c[0] + 5.500)}L${n1(x + 4)} 286H${n1(x - 4)}Z`, '#c98d4e', 2.6) + L(`M${n1(c[0] - w - 1)} ${n1(c[1] + 3)}H${n1(c[0] + w + 1)}`, o.c3, 2.6) + L(`M${n1(x)} 252v26`, '#8f5a34', 1.7); } }
+  });
+
+  /* ================= CAPPELLI ================= */
+  add('testa', {
+    bandana: { n: 'Bandana', v: 1, cut: 47, hat: (o) => P('M134 50C150 44 156 52 164 48C160 60 148 62 137 57ZM136 54C146 60 146 72 154 78C142 80 134 70 133 58Z', dk(o.c1, 0.1), 2.4) + solid('M64 60C60 34 78 21 100 21C122 21 140 34 136 60C122 49 112 47 100 47C88 47 78 49 64 60Z', o.f, 2.7, 6) + C(136, 54, 4.4, o.c1, 2.2) },
+    cuffia: { n: 'Berretto di lana', v: 0.9, sc: 1, cut: 50, tx: [100, 50, 17, 60], hat: (o) => C(100, 14, 8, o.c2, 2.5) + solid('M64 54C60 28 80 18 100 18C120 18 140 28 136 54Z', o.f, 2.7, 6) + P('M62 45Q100 36 138 45L138 57Q100 48 62 57Z', o.c2, 2.5) + L([72, 82, 91, 109, 118, 128].map((x) => `M${x} ${n1(43 - (1 - Math.abs(x - 100) / 38) * 2)}v11`).join(''), O, 1.3, 'opacity=".35"') },
+    visiera: { n: 'Cappello con visiera', v: 1, sc: 1, cut: 49, tx: [100, 34, 20, 44], hat: (o) => solid('M65 52C62 24 80 16 100 16C120 16 138 24 135 52Q100 42 65 52Z', o.f, 2.7, 6) + L('M82 20Q78 34 80 46M118 20Q122 34 120 46', O, 1.7, 'opacity=".45"') + C(100, 16, 3.2, o.c2, 2) + P('M64 51Q100 38 136 51C146 58 146 64 137 63Q100 50 63 63C54 64 54 58 64 51Z', o.c2, 2.6) },
+    paglia: { n: 'Cappello di paglia', v: 1.2, cut: 47, hat: (o) => E(100, 51, 56, 10.5, o.f, 2.7) + solid('M70 50C68 18 132 18 130 50Q100 59 70 50Z', o.f, 2.7, 6) + P('M69.500 42Q100 52 130.500 42L130 51Q100 60 70 51Z', o.c2, 2.3) + L('M80 28Q100 34 120 28M78 35Q100 42 122 35M52 53l-7 3M150 53l6 3M60 57l-4 5', dk(o.c1), 1.5, 'opacity=".6"') },
+    pescatore: { n: 'Cappello da pescatore', v: 1, sc: 1, cut: 49, tx: [100, 36, 18, 44], hat: (o) => solid('M74 44C72 14 128 14 126 44Z', o.f, 2.7, 6) + solid('M73 42Q100 48 127 42L144 60Q100 72 56 60Z', o.f, 2.7, 5) + L('M66 55Q100 65 134 55', dk(o.c1), 1.6, 'opacity=".6"') },
+    marinaio: { n: 'Cappello da marinaio', v: 1.1, sc: 1, cut: 48, tx: [100, 47, 15, 56], hat: (o) => solid('M72 40C72 12 128 12 128 40Z', o.f, 2.7, 5) + solid('M62 52C60 36 76 34 100 34C124 34 140 36 138 52Q100 64 62 52Z', o.f, 2.7, 5) + L('M66 53Q100 63 134 53', o.c2, 3) },
+    cilindro: { n: 'Cilindro', v: 1.8, sc: 1, cut: 47, tx: [100, 24, 20, 44], hat: (o) => E(100, 50, 48, 8.5, o.f, 2.7) + solid('M73 49L68 0Q100-8 132 0L127 49Q100 57 73 49Z', o.f, 2.7, 7) + P('M72 37Q100 46 128 37L127.500 48Q100 57 73 48Z', o.c2, 2.3) + E(100, 0, 32, 5, lt(o.c1, 0.12), 2.4) },
+    tricorno: { n: 'Tricorno', v: 2.2, cut: 46, hat: (o) => solid('M72 44C70 8 130 8 128 44Z', o.f, 2.7, 6) + solid('M44 38C62 48 78 30 100 28C122 30 138 48 156 38C150 60 124 62 100 62C76 62 50 60 44 38Z', o.f, 2.8, 5) + L('M46 40C62 51 79 34 100 32C121 34 138 51 154 40', o.c2, 3) + PI.logo('ossa', 100, 47, 19, o.c3) },
+    capitano_c: { n: 'Cappello da capitano', v: 3, cut: 46, hat: (o) => P('M128 14C140-8 158-14 168-4C158 2 160 10 150 18C156 22 146 32 136 30Z', o.c2, 2.4) + L('M134 26Q146 6 162-2', O, 1.5) + solid('M38 54C54 50 54 4 100 2C146 4 146 50 162 54C140 66 122 56 100 56C78 56 60 66 38 54Z', o.f, 2.9, 7) + L('M46 52C60 46 62 12 100 10C138 12 140 46 154 52', o.c3, 3) + PI.logo('ossa', 100, 34, 28, '#fbf7ee') },
+    vichingo: { n: 'Elmo con le corna', v: 2.4, cut: 49, hat: (o) => both((s) => P(`M${CX + s * 33} 40C${CX + s * 50} 40 ${CX + s * 58} 26 ${CX + s * 54} 4C${CX + s * 68} 22 ${CX + s * 64} 52 ${CX + s * 36} 52Z`, '#f3ead2', 2.6)) + solid('M64 54C62 12 138 12 136 54Z', o.f, 2.7, 6) + P('M62 45Q100 38 138 45V57Q100 50 62 57Z', o.c2, 2.5) + P('M94 15H106V46H94Z', o.c2, 2.2) + [72, 86, 114, 128].map((x) => C(x, n1(50 - (1 - Math.abs(x - 100) / 38) * 3), 1.9, ORO, 1.2)).join('') },
+    corona_c: { n: 'Corona del re dei mari', v: 5, hat: (o) => solid('M66 50L60 12L80 28L100 2L120 28L140 12L134 50Q100 59 66 50Z', o.f, 2.8, 6) + P('M65 42Q100 51 135 42L134 52Q100 61 66 52Z', o.c2, 2.3) + C(100, 47.5, 3.4, '#4fb3e8', 1.6) + C(82, 46, 2.6, '#e8425a', 1.4) + C(118, 46, 2.6, '#58c06a', 1.4) + both((s) => C(CX + s * 40, 11, 3.6, o.c2, 1.8)) + C(100, 1, 4, o.c2, 1.8) },
+    polpo: { n: 'Polpo in testa', v: 3.6, cut: 45, hat: (o) => [[70, 44, 58, 74], [80, 48, 74, 66], [120, 48, 128, 68], [130, 44, 144, 72]].map(([a, b, c, d]) => L(`M${a} ${b}Q${(a + c) / 2 + (a < 100 ? -9 : 9)} ${b + 12} ${c} ${d}q${a < 100 ? -5 : 5} 4 ${a < 100 ? -7 : 7}-3`, O, 11) + L(`M${a} ${b}Q${(a + c) / 2 + (a < 100 ? -9 : 9)} ${b + 12} ${c} ${d}q${a < 100 ? -5 : 5} 4 ${a < 100 ? -7 : 7}-3`, o.c1, 6.4)).join('') + solid('M64 48C54-8 146-8 136 48Q100 60 64 48Z', o.f, 2.8, 8) + both((s) => E(CX + s * 13, 28, 7, 8, '#fff', 2.3) + C(CX + s * 12, 30, 3.6, O, 0)) + L('M93 42Q100 46 107 42', O, 2.3) + C(78, 14, 3, o.c2, 0) + C(88, 7, 2.2, o.c2, 0) + C(124, 16, 3, o.c2, 0) },
+    squalo: { n: 'Cappuccio squalo', v: 3.2, bald: 1, hat: (o) => P('M92 14L104-16L120 14Z', o.f, 2.6) + solid('M58 104C44 46 70 10 100 10C130 10 156 46 142 104L131 100C140 66 126 46 100 46C74 46 60 66 69 100Z', o.f, 2.8, 7) + `<path d="M69 82L77 77L68 71L78 66L71 60L82 58L78 51L89 54L88 46L98 51L102 46L111 53L114 47L120 56L127 55L124 64L132 68L126 74L133 80Q132 46 100 45Q68 46 69 82Z" fill="#fff" stroke="${O}" stroke-width="1.500"/>` + both((s) => C(CX + s * 27, 30, 5, '#fff', 2.2) + C(CX + s * 26, 31, 2.4, O, 0)) + L('M58 76l8 2M58 84l9 1M142 76l-8 2M142 84l-9 1', O, 2) }
+  });
+
+  /* ================= VISO, PIERCING, ORECCHIE, COLLO ================= */
+  const lens = (f, shape) => both((s) => shape(CX + s * 14.5, s, f)) + L('M93 70Q100 66 107 70M78 68L67 64M122 68L133 64', O, 3);
+  add('viso', {
+    benda: { n: 'Benda sull\'occhio', v: 1, sc: 1, face: (o) => L('M66 58L134 50', O, 4.4) + P('M103 60Q114 55 126 59Q129 76 115 83Q102 78 103 60Z', o.f, 2.5) + (o.it.l ? PI.logo(o.it.l, 114.5, 69, 13, o.it.tc || '#fff') : '') },
+    sole: { n: 'Occhiali da sole', v: 1.1, face: (o) => lens(o.f, (x, s, f) => P(`M${x - 11} 63H${x + 11}Q${x + 12} 80 ${x} 81Q${x - 12} 80 ${x - 11} 63Z`, f, 2.6) + L(`M${x - 6} 67l5 8`, '#fff', 2.4, 'opacity=".6"')) },
+    tondi_o: { n: 'Occhialini tondi', v: 1, met: 1, face: (o) => lens(o.c1, (x, s, f) => C(x, 71, 10, 'rgba(255,255,255,.28)', 0) + `<circle cx="${x}" cy="71" r="10" fill="none" stroke="${O}" stroke-width="4.800"/><circle cx="${x}" cy="71" r="10" fill="none" stroke="${f}" stroke-width="2.200"/>`) },
+    cuore_o: { n: 'Occhiali a cuore', v: 1.5, face: (o) => lens(o.f, (x, s, f) => P(`M${x} 83C${x - 14} 74 ${x - 13} 60 ${x - 6} 60Q${x - 1} 60 ${x} 65Q${x + 1} 60 ${x + 6} 60C${x + 13} 60 ${x + 14} 74 ${x} 83Z`, f, 2.6) + L(`M${x - 7} 66l3 6`, '#fff', 2.3, 'opacity=".65"')) },
+    monocolo: { n: 'Monocolo', v: 1.6, met: 1, face: (o) => C(114, 71, 10.5, 'rgba(255,255,255,.3)', 0) + `<circle cx="114" cy="71" r="10.500" fill="none" stroke="${O}" stroke-width="5"/><circle cx="114" cy="71" r="10.500" fill="none" stroke="${o.c1}" stroke-width="2.400"/>` + L('M122 78Q136 92 128 112', o.c1, 1.8, 'stroke-dasharray="3 2"') },
+    fazzoletto: { n: 'Fazzoletto sul viso', v: 1.3, sc: 1, face: (o, g, x) => { const cy = x.F[5]; return P(`M66 80Q100 72 134 80Q134 ${cy + 4} 100 ${cy + 20}Q66 ${cy + 4} 66 80Z`, o.f, 2.6) + (o.it.l || o.it.t ? '' : PI.logo('ossa', 100, 94, 20, o.c2)) + PI.stamp(o, g, 100, 94, 20, 44); } },
+    maschera: { n: 'Maschera da sub', v: 1.7, flat: 1, face: (o) => L('M64 66L70 68M136 66L130 68', O, 6) + P('M72 58Q100 52 128 58Q133 72 126 82Q112 84 106 80Q100 74 94 80Q88 84 74 82Q67 72 72 58Z', 'rgba(150,215,235,.45)', 6) + `<path d="M72 58Q100 52 128 58Q133 72 126 82Q112 84 106 80Q100 74 94 80Q88 84 74 82Q67 72 72 58Z" fill="none" stroke="${o.c1}" stroke-width="3"/>` + L('M80 62l5 10', '#fff', 2.6, 'opacity=".8"') }
+  });
+  add('piercing', {
+    septum: { n: 'Septum', v: 1, pierce: (o) => L('M97 84Q96 90 100 90Q104 90 103 84', O, 3.6) + L('M97 84Q96 90 100 90Q104 90 103 84', o.c1, 1.9) },
+    ciglio: { n: 'Piercing al sopracciglio', v: 1, pierce: (o) => C(120, 52, 2.3, o.c1, 1.4) + C(121.5, 60, 2.3, o.c1, 1.4) },
+    labbro: { n: 'Labret', v: 1, pierce: (o) => C(100, 101, 2.4, o.c1, 1.4) },
+    canini: { n: 'Morsi di serpente', v: 1.3, pierce: (o) => C(91, 99, 2.2, o.c1, 1.4) + C(109, 99, 2.2, o.c1, 1.4) },
+    ponte: { n: 'Ponte sul naso', v: 1.2, pierce: (o) => C(94.5, 66, 2.1, o.c1, 1.4) + C(105.5, 66, 2.1, o.c1, 1.4) }
+  });
+  const ears = (F, f, one) => (one ? f(CX - F[1] - 2, 82, -1) : both((s) => f(CX + s * (F[1] + 2), 82, s)));
+  add('orecchie', {
+    cerchi: { n: 'Cerchi alle orecchie', v: 1, ear: (o, g, x) => ears(x.F, (a, b) => `<circle cx="${a}" cy="${b + 5}" r="5.600" fill="none" stroke="${O}" stroke-width="4.600"/><circle cx="${a}" cy="${b + 5}" r="5.600" fill="none" stroke="${o.c1}" stroke-width="2.200"/>`) },
+    pendente: { n: 'Orecchino col teschietto', v: 1.3, ear: (o, g, x) => ears(x.F, (a, b) => L(`M${a} ${b - 1}v5`, O, 2.4) + C(a, b + 9, 6, o.c1, 2) + PI.logo('teschio', a, b + 9.3, 8, O), true) },
+    perle: { n: 'Perle', v: 1.4, ear: (o, g, x) => ears(x.F, (a, b) => C(a, b, 3.8, o.c1, 1.9) + C(a - 1, b - 1, 1.1, '#fff', 0)) },
+    piuma: { n: 'Piuma all\'orecchio', v: 1.2, ear: (o, g, x) => ears(x.F, (a, b) => C(a, b, 2, ORO, 1.3) + P(`M${a} ${b + 2}C${a - 7} ${b + 10} ${a - 5} ${b + 22} ${a + 1} ${b + 28}C${a + 6} ${b + 18} ${a + 6} ${b + 10} ${a} ${b + 2}Z`, o.f, 2) + L(`M${a} ${b + 4}V${b + 24}`, O, 1.2), true) },
+    dilatatori: { n: 'Dilatatori', v: 1.3, ear: (o, g, x) => ears(x.F, (a, b) => C(a, b - 1, 5, o.c1, 2.2) + C(a, b - 1, 2.2, O, 0)) }
+  });
+  const chain = (w, y, c, k) => L(`M${CX - w} 118Q${CX} ${y} ${CX + w} 118`, O, k + 2.4) + L(`M${CX - w} 118Q${CX} ${y} ${CX + w} 118`, c, k);
+  add('collo', {
+    catena: { n: 'Catena d\'oro', v: 1.8, neck: (o) => L(`M${CX - 15} 118Q${CX} 156 ${CX + 15} 118`, O, 7) + L(`M${CX - 15} 118Q${CX} 156 ${CX + 15} 118`, o.c1, 4, 'stroke-dasharray="4 2.500"') },
+    medaglione: { n: 'Medaglione', v: 1.6, sc: 1, neck: (o) => chain(14, 152, o.c1, 2) + C(CX, 140, 8.5, o.c1, 2.4) + PI.logo(o.it.l || 'teschio', CX, 140, 11, o.it.tc || O) },
+    denti: { n: 'Collana di denti di squalo', v: 1.4, neck: (o) => chain(15, 146, o.c1, 2.4) + [[-10, 127, 18], [-5, 131, 8], [0, 132.5, 0], [5, 131, -8], [10, 127, -18]].map(([x, y, r]) => `<path transform="translate(${CX + x} ${y}) rotate(${r})" d="M-3 0H3L0 9Z" fill="#fff" stroke="${O}" stroke-width="1.700" stroke-linejoin="round"/>`).join('') },
+    foulard: { n: 'Foulard', v: 1.1, neck: (o) => P(`M${CX - 14} 110Q${CX} 122 ${CX + 14} 110L${CX + 15} 120Q${CX} 134 ${CX - 15} 120Z`, o.f, 2.4) + P(`M${CX - 2} 126L${CX - 13} 146L${CX - 2} 143L${CX + 3} 152L${CX + 8} 130Z`, o.f, 2.3) },
+    perle_c: { n: 'Filo di perle', v: 1.7, neck: (o) => [-14, -10.5, -6.3, -2, 2, 6.3, 10.5, 14].map((x) => C(CX + x, n1(133 - (x * x) / 15), 3.2, o.c1, 1.6)).join('') },
+    papillon: { n: 'Papillon', v: 1.2, neck: (o) => P(`M${CX} 123L${CX - 14} 115V132ZM${CX} 123L${CX + 14} 115V132Z`, o.f, 2.3) + C(CX, 123, 3.4, o.c2, 2) },
+    timone_c: { n: 'Ciondolo a timone', v: 1.5, neck: (o) => chain(13, 150, o.c1, 1.8) + PI.logo('timone', CX, 139, 19, O) + PI.logo('timone', CX, 139, 14.5, o.c1) }
+  });
+
+  /* ================= IN MANO ================= */
+  const at = (h, r, d) => `<g transform="translate(${n1(h[0])} ${n1(h[1])}) rotate(${r})">${d}</g>`;
+  add('mano', {
+    uncino: { n: 'Uncino', v: 2, hook: 1, item: (o, h) => at(h, 6, P('M-10-13H10L7 0H-7Z', o.f, 2.5) + L('M0 0V7C0 20 20 18 19 5', O, 7.4) + L('M0 0V7C0 20 20 18 19 5', ACC, 3.6)) },
+    sciabola: { n: 'Sciabola', v: 2, flat: 1, item: (o, h) => at(h, -24, P('M-3-4C-9-32-7-60 10-84C6-58 8-30 4-4Z', ACC, 2.5) + L('M0-10C-3-34 0-54 6-70', '#fff', 2, 'opacity=".9"') + P('M-10-4Q0-10 11-4Q14 8 4 11Q8 2 4 0H-8Z', o.c3, 2.2) + L('M0 0V9', o.c1, 5)) },
+    macchinetta: { n: 'Macchinetta da tatuatore', v: 2.2, item: (o, h) => at(h, 24, P('M-5 2H5L2.500 22L0 30L-2.500 22Z', ACC, 2.1) + P('M-8-22H12V-16H8V-4H-8Z', o.f, 2.4) + C(-1, -12, 4.4, '#e8713a', 1.9) + C(8, -12, 4.4, '#e8713a', 1.9) + P('M-10-26H14V-21H-10Z', o.c3, 2) + L('M12-24C26-30 20-46 34-46', O, 2.4)) },
+    cannocchiale: { n: 'Cannocchiale', v: 1.7, item: (o, h) => at(h, -52, P('M-4-14H4V12H-4Z', o.f, 2.2) + P('M-6-34H6V-12H-6Z', o.f, 2.3) + P('M-8-54H8V-32H-8Z', o.f, 2.3) + P('M-9-57H9V-52H-9ZM-7-35H7V-31H-7ZM-5-15H5V-11H-5Z', o.c3, 1.7)) },
+    boccale: { n: 'Boccale', v: 1.1, sc: 1, item: (o, h) => at([h[0] - 3, h[1] - 9], -6, P('M-12-14H9V10Q-2 14-12 10Z', o.f, 2.5) + L('M-12-5H9M-12 4H9', o.c3, 2.4) + `<path d="M-13-14Q-14-23-7-22Q-4-28 1-23Q8-26 10-19Q14-14 8-13Z" fill="#fff" stroke="${O}" stroke-width="2.200"/>` + (o.it.l ? PI.logo(o.it.l, -2, -1, 12, o.it.tc || '#fff') : '')) },
+    lanterna: { n: 'Lanterna', v: 1.3, item: (o, h) => at([h[0], h[1] + 6], 0, L('M0-4V4M-8 8Q0-4 8 8', O, 2.4) + C(0, 20, 19, 'rgba(255,214,90,.28)', 0) + P('M-9 8H9L7 13H-7Z', o.f, 2.2) + P('M-7 13H7V30H-7Z', '#ffe08a', 2.2) + P('M-3 28Q-4 22 0 17Q4 22 3 28Z', '#ff7a1a', 0) + P('M-10 30H10V35H-10Z', o.f, 2.2)) },
+    tridente: { n: 'Tridente', v: 2.6, item: (o, h) => at(h, -3, L('M0 82V-86', O, 7.4) + L('M0 82V-86', o.f, 3.8) + P('M-2-84H2V-104L0-112L-2-104ZM-15-92L-12-98L-10-88Q-9-80 0-80Q9-80 10-88L12-98L15-92Q15-73 0-73Q-15-73-15-92Z', o.c3, 2)) },
+    remo: { n: 'Remo del primo viaggio', v: 1.2, sc: 1, item: (o, h) => at(h, -4, L('M0 80V-60', O, 8.4) + L('M0 80V-60', '#c98d4e', 4.6) + P('M-9-58C-11-90-8-112 0-114C8-112 11-90 9-58Q0-50-9-58Z', o.f, 2.5) + (o.it.l ? PI.logo(o.it.l, 0, -84, 14, o.it.tc || '#fff') : '')) },
+    mappa: { n: 'Mappa del tesoro', v: 1.4, item: (o, h) => at([h[0] - 6, h[1] - 4], -10, P('M-18-22Q-6-18 4-22T20-22V10Q10 14 0 10T-18 10Z', o.f, 2.4) + L('M-12-12Q-4-16 0-8T12-4', '#a8433a', 2, 'stroke-dasharray="3 3"') + L('M10-8l6 6M16-8l-6 6', '#c93a2e', 2.6)) },
+    chitarrina: { n: 'Ukulele', v: 1.9, sc: 1, item: (o, h) => at(h, -30, P('M-3.500-20H3.500V-62H-3.500Z', '#6b4423', 2.2) + P('M-6-74H6V-60H-6Z', o.c2, 2.2) + solid('M0-24C-13-26-14-10-9-6C-18 0-17 22 0 22C17 22 18 0 9-6C14-10 13-26 0-24Z', o.f, 2.5, 4) + C(0, -3, 4.4, O, 0) + L('M-1.500-60V12M1.500-60V12', '#f2e2b8', 0.9)) },
+    ventaglio: { n: 'Ventaglio', v: 1.3, item: (o, h) => at(h, -20, solid('M0 4L-34-22Q-26-46 0-48Q26-46 34-22Z', o.f, 2.4, 4) + L('M0 4L-20-36M0 4L-8-46M0 4L8-46M0 4L20-36', O, 1.4, 'opacity=".6"') + P('M0 6L-10-3Q0-12 10-3Z', o.c2, 2)) }
+  });
+
+  /* ================= SULLA SPALLA ================= */
+  const shoulder = (g, d, dx = 7) => `<g transform="translate(${n1(CX + g.sw + dx)} 122)">${d}</g>`;
+  add('spalla', {
+    pappagallo: { n: 'Pappagallo', v: 2.2, pet: (o, g) => shoulder(g, P('M4-6C10 6 10 22 4 32C-2 24-4 10-4-4Z', o.c2, 2.3) + solid('M-10-24C-12-44 12-46 12-24C16-12 12 2 0 2C-9 2-12-10-10-24Z', o.f, 2.5, 4) + P('M4-20C14-16 16-4 8 2C2-4 1-12 4-20Z', o.c2, 2.1) + C(-3, -29, 4.4, '#fff', 1.8) + C(-4, -29, 1.9, O, 0) + P('M-10-29C-18-29-19-20-14-18Q-11-21-9-23Z', '#f4c33c', 2.1) + P('M-2-41Q2-52 9-48Q5-44 6-39Z', o.c3, 2) + L('M-4 2v4M2 2v4', O, 2.2)) },
+    scimmia: { n: 'Scimmietta', v: 2.8, pet: (o, g) => shoulder(g, L('M8-2C24 2 26-14 18-18', O, 6) + L('M8-2C24 2 26-14 18-18', o.c1, 3) + solid('M-8-16C-10 2-6 6 1 6C9 6 12 0 10-16Z', o.f, 2.4, 3) + C(-11, -26, 4.6, '#f0c39c', 2.1) + C(13, -26, 4.6, '#f0c39c', 2.1) + C(1, -26, 11, o.c1, 2.4) + E(1, -23, 8, 7, '#f0c39c', 0) + C(-2.5, -27, 1.7, O, 0) + C(4.5, -27, 1.7, O, 0) + L('M-2-20Q1-17.500 4-20', O, 1.7) + P('M-10-34Q1-46 12-34Q1-38-10-34Z', o.c2, 2)) },
+    gatto: { n: 'Gatto di bordo', v: 2.4, pet: (o, g) => shoulder(g, L('M10 0C26-2 20-22 28-28', O, 7) + L('M10 0C26-2 20-22 28-28', o.c1, 3.6) + solid('M-9-14C-12 2-8 5 1 5C12 5 14-2 10-14Z', o.f, 2.4, 3) + solid('M-11-22L-12-38L-4-32Q1-34 6-32L14-38L13-22C12-12-10-12-11-22Z', o.f, 2.4, 3) + C(-4, -24, 2.7, '#b8e04a', 1.3) + C(6, -24, 2.7, '#b8e04a', 1.3) + C(-4, -24, 1.1, O, 0) + C(6, -24, 1.1, O, 0) + P('M-1-20H3L1-18Z', '#f0788a', 1.2) + L('M-14-19l6 1M16-19l-6 1', O, 1.3)) },
+    granchio: { n: 'Granchio', v: 1.6, pet: (o, g) => shoulder(g, L('M-10 2l-5 5M-6 4l-3 6M8 4l3 6M12 2l5 5M-10-6L-17-16M12-6L19-16', O, 3) + P('M-22-26Q-24-14-14-16Q-10-22-14-26L-17-21ZM24-26Q26-14 16-16Q12-22 16-26L19-21Z', o.f, 2.1) + solid('M-14-4C-12-14 14-14 16-4C14 8-12 8-14-4Z', o.f, 2.5, 3) + L('M-4-11v-6M6-11v-6', O, 2) + C(-4, -18, 2.6, '#fff', 1.6) + C(6, -18, 2.6, '#fff', 1.6) + C(-4, -18, 1, O, 0) + C(6, -18, 1, O, 0) + L('M-3 0Q1 3 5 0', O, 1.6), 8) },
+    corvo: { n: 'Corvo', v: 2.2, pet: (o, g) => shoulder(g, solid('M-9-22C-9-40 9-40 10-24C14-10 18-2 26 6C12 8-8 8-9-8Z', o.f, 2.5, 4) + P('M-8-28L-22-23L-8-21Z', '#8b8f96', 2.1) + C(-2, -28, 2.3, '#f4c33c', 1.4) + C(-2, -28, 0.9, O, 0) + L('M4-14Q10-6 18 0', lt(o.c1, 0.3), 2) + L('M-2 4v4M4 4v4', O, 2.2)) },
+    polpetto: { n: 'Polpetto', v: 2, pet: (o, g) => shoulder(g, ['M-8-4C-18 2-20 12-14 14', 'M-3-1C-8 10-6 18-2 20', 'M4-1C8 10 12 14 8 20', 'M9-4C18 0 24 6 18 12'].map((d) => L(d, O, 8) + L(d, o.c1, 4.4)).join('') + solid('M-13-6C-18-36 19-36 14-6Q0 6-13-6Z', o.f, 2.5, 3) + both((s) => '').concat(E(-4, -14, 4, 4.8, '#fff', 1.8), E(7, -14, 4, 4.8, '#fff', 1.8), C(-4, -13, 2, O, 0), C(7, -13, 2, O, 0)) + L('M-1-5Q1.500-3 4-5', O, 1.6)) },
+    teschiop: { n: 'Teschio parlante', v: 2.6, pet: (o, g) => shoulder(g, solid('M-14-18C-16-42 18-42 16-18C16-10 11-8 10-4V4H-8V-4C-9-8-14-10-14-18Z', o.f, 2.5, 4) + C(-5, -19, 4.6, O, 0) + C(7, -19, 4.6, O, 0) + C(-5, -19, 1.8, o.c2, 0) + C(7, -19, 1.8, o.c2, 0) + P('M1-13L-1.500-8H3.500Z', O, 0) + L('M-3-1V4M1-1V4M5-1V4', O, 1.7)) },
+    draghetto: { n: 'Draghetto', v: 5, pet: (o, g) => shoulder(g, P('M8-14C22-34 34-30 40-18C32-20 30-14 32-8C24-12 18-8 10-4Z', o.c2, 2.4) + L('M8 2C24 8 30 0 34 6', O, 7) + L('M8 2C24 8 30 0 34 6', o.c1, 3.6) + solid('M-8-12C-10 4-4 6 3 6C12 6 12-4 9-14Z', o.f, 2.4, 3) + solid('M-18-22Q-20-30-10-32L-6-42L-1-34L6-42L8-32C14-22 8-12-2-14Q-16-14-18-22Z', o.f, 2.4, 3) + C(-3, -26, 3, '#ffe14d', 1.5) + C(-3.6, -26, 1.2, O, 0) + C(-15, -23, 1, O, 0) + P('M-19-20Q-28-22-36-15Q-30-16-28-11Q-24-16-18-16Z', '#ff7a1a', 1.8)) }
+  });
+
+  /* ================= CINTURA E SCHIENA ================= */
+  const band = (g, y, h, c) => P(`M${CX - g.hp - 3.5} ${y}Q${CX} ${y + 5} ${CX + g.hp + 3.5} ${y}L${CX + g.hp + 4} ${y + h}Q${CX} ${y + h + 5} ${CX - g.hp - 4} ${y + h}Z`, c, 2.5);
+  add('cintura', {
+    fibbiona: { n: 'Cintura con fibbia', v: 1, sc: 1, belt: (o, g) => band(g, 187, 10, o.f) + P(`M${CX - 9} 186H${CX + 9}V203H${CX - 9}Z`, o.c3, 2.4) + (o.it.l ? PI.logo(o.it.l, CX, 194.5, 12, o.it.tc || O) : P(`M${CX - 4.500} 190H${CX + 4.500}V199H${CX - 4.500}Z`, o.c1, 1.7)) },
+    fusciacca: { n: 'Fusciacca', v: 1.1, belt: (o, g) => band(g, 182, 16, o.f) + L(`M${CX - g.hp} 189Q${CX} 194 ${CX + g.hp} 189`, O, 1.4, 'opacity=".5"') + P(`M${CX + g.hp - 6} 196L${CX + g.hp - 12} 226L${CX + g.hp - 4} 222L${CX + g.hp + 2} 230L${CX + g.hp + 4} 198Z`, o.f, 2.4) },
+    borse: { n: 'Cinturone con le borse', v: 1.4, belt: (o, g) => band(g, 187, 9, o.f) + both((s) => P(`M${CX + s * (g.hp - 12)} 194h${s * 14}v14q${s * -7} 5 ${s * -14} 0z`, dk(o.c1, 0.1), 2.3) + L(`M${CX + s * (g.hp - 12)} 200h${s * 14}`, O, 1.8) + C(CX + s * (g.hp - 5), 201, 1.7, o.c3, 1.1)) },
+    catenac: { n: 'Catena alla cintura', v: 1.2, met: 1, belt: (o, g) => band(g, 187, 7, '#2c2830') + L(`M${CX - g.hp + 4} 195Q${CX - g.hp + 14} 222 ${CX - 4} 196`, O, 6) + L(`M${CX - g.hp + 4} 195Q${CX - g.hp + 14} 222 ${CX - 4} 196`, o.c1, 3.2, 'stroke-dasharray="3.500 2.200"') }
+  });
+  add('schiena', {
+    mantello: { n: 'Mantello', v: 2.4, back: (o, g) => solid(`M${CX - g.sw + 6} 120C${CX - g.sw - 24} 160 ${CX - g.sw - 34} 230 ${CX - g.sw - 30} ${274 + g.dh}Q${CX - 30} ${262 + g.dh} ${CX - 10} ${278 + g.dh}Q${CX + 10} ${264 + g.dh} ${CX + 30} ${278 + g.dh}Q${CX + 44} ${264 + g.dh} ${CX + g.sw + 30} ${274 + g.dh}C${CX + g.sw + 34} 230 ${CX + g.sw + 24} 160 ${CX + g.sw - 6} 120Z`, o.f, 2.8, 8) },
+    sciabole: { n: 'Sciabole incrociate', v: 2.2, back: (o, g) => both((s) => `<g transform="translate(${CX} 150) rotate(${s * 47}) scale(1.15)">${P('M-4 40V-66C-3-82 4-90 10-94C10-70 6-40 5 40Z', ACC, 2.5) + P('M-11-52H12V-46H-11Z', o.c3, 2.1) + P('M-4 40H5V60H-4Z', o.f, 2.2)}</g>`).replace(/M-11-52H12V-46H-11Z/g, 'M-11 36H12V42H-11Z') },
+    ali: { n: 'Ali', v: 4, back: (o, g) => both((s) => solid(`M${CX + s * 14} 134C${CX + s * 40} 92 ${CX + s * 84} 82 ${CX + s * 98} 100C${CX + s * 92} 108 ${CX + s * 94} 114 ${CX + s * 98} 122C${CX + s * 88} 124 ${CX + s * 86} 132 ${CX + s * 88} 142C${CX + s * 78} 142 ${CX + s * 74} 152 ${CX + s * 74} 162C${CX + s * 58} 156 ${CX + s * 34} 170 ${CX + s * 14} 164Z`, o.f, 2.7, 6) + L(`M${CX + s * 26} 142Q${CX + s * 58} 110 ${CX + s * 90} 110M${CX + s * 26} 152Q${CX + s * 54} 128 ${CX + s * 82} 132`, dk(o.c1), 1.9, 'opacity=".6"')) },
+    guscio: { n: 'Guscio di tartaruga', v: 2.6, back: (o, g) => solid(`M${CX - g.sw - 26} 170C${CX - g.sw - 30} 120 ${CX - 30} 104 ${CX} 104C${CX + 30} 104 ${CX + g.sw + 30} 120 ${CX + g.sw + 26} 170C${CX + g.sw + 20} 214 ${CX - g.sw - 20} 214 ${CX - g.sw - 26} 170Z`, o.f, 3, 8) + L(`M${CX - g.sw - 14} 150L${CX - g.sw - 2} 142M${CX + g.sw + 14} 150L${CX + g.sw + 2} 142M${CX - g.sw - 14} 182L${CX - g.sw} 180M${CX + g.sw + 14} 182L${CX + g.sw} 180`, o.c2, 3) },
+    forziere: { n: 'Zaino forziere', v: 2.8, back: (o, g) => { const w = g.sw + 13; return P(`M${CX - w} 128H${CX + w}V186H${CX - w}Z`, o.f, 2.8) + P(`M${CX - w} 130C${CX - w} 102 ${CX + w} 102 ${CX + w} 130Z`, lt(o.c1, 0.14), 2.8) + both((s) => P(`M${CX + s * (w - 4)} 118h${s * -8}V186h${s * 8}z`, o.c3, 2)); } },
+    surf: { n: 'Tavola da surf', v: 2, sc: 1, back: (o, g) => `<g transform="rotate(14 100 150)">${solid('M100-22C126 30 128 200 100 262C72 200 74 30 100-22Z', o.f, 2.8, 7)}${L('M100-14V252', o.c2, 3)}${o.it.l ? PI.logo(o.it.l, 100, 4, 24, o.it.tc || '#fff') : ''}</g>` },
+    bandiera: { n: 'Bandiera in spalla', v: 1.9, sc: 1, back: (o, g) => L('M128 200L146-20', O, 7) + L('M128 200L146-20', '#c98d4e', 3.6) + solid('M146-18C164-26 174-8 194-16L188 34C170 42 160 24 142 32Z', o.f, 2.5, 4) + (o.it.t ? PI.word(o.it.t, 167, 8, 15, 38, o.it.tc || '#fff') : PI.logo(o.it.l || 'ossa', 167, 9, 27, o.it.tc || o.c2)) }
+  });
+
+  /* ---------- i posti dove si indossa, e come si inquadra il capo in vetrina ---------- */
+  PI.SLOT = {
+    testa: ['In testa', '44 -30 112 104'], viso: ['Sul viso', '58 42 84 64'], piercing: ['Piercing', '78 44 48 62'], orecchie: ['Orecchie', '54 66 92 50'], collo: ['Al collo', '72 100 56 60'],
+    maglia: ['Maglie', '34 100 132 118'], giacca: ['Giacche', '22 100 156 168'], cintura: ['In vita', '56 172 88 64'], gambe: ['Pantaloni', '50 180 100 104'], scarpe: ['Scarpe', '56 218 88 76'],
+    mano: ['In mano', '-6 84 90 146'], spalla: ['Sulla spalla', '108 62 76 90'], schiena: ['Sulla schiena', '-6 -26 212 312']
+  };
+  // il capo da solo, come in vetrina: si disegna il pirata intero e si tiene solo quel pezzo
+  PI.solo = (it) => {
+    const d = G[it.k]; if (!d) return '';
+    const g = PI.geoOf({ bd: 'medio', al: 'medio' }), f = PI.fill(it), o = { it, d, f: f.fill, c1: it.c[0], c2: it.c[1] || dk(it.c[0]), c3: it.c[2] || ORO };
+    const ctx = { sk: '#e5b083', hc: '#40291b', F: PI.FACE.ovale, look: {} }, sl = (s) => (d.sleeve ? d.sleeve(o, g, s, g.arm(s)) : '');
+    let s = '', v = PI.SLOT[d.slot][1];
+    if (d.body) s = sl(-1) + sl(1) + d.body(o, g) + (d.sleeve ? both((k) => { const p = g.arm(k)[0]; return `<circle cx="${n1(p[0])}" cy="${n1(p[1] + 1.4)}" r="${n1((g.aw + (d.sw || 5)) / 2 - 1.2)}" fill="${o.f}"/>`; }) : '') + (d.over ? d.over(o, g) : '') + (d.slot === 'maglia' ? PI.stamp(o, g, CX, d.ty || 151, 26, 44) : PI.stamp(o, g, CX + g.sw * 0.62, 146, 13, 26));
+    else if (d.legs) s = d.legs(o, g);
+    else if (d.shoe) s = [-1, 1].map((k) => d.shoe(o, g, k, pt(g.leg(k), 1), g.leg(k))).join('');
+    else if (d.hat) s = d.hat(o, g, ctx) + (d.tx ? PI.stamp(o, g, d.tx[0], d.tx[1], d.tx[2], d.tx[3]) : '');
+    else if (d.item) { const h = [46, 196]; s = d.item(o, h, g); }
+    else s = (d.face || d.pierce || d.ear || d.neck || d.belt || d.pet || d.back)(o, g, ctx);
+    if (d.slot === 'piercing' || d.slot === 'viso' || d.slot === 'orecchie') s = `<g opacity=".34">${P('M100 33C124 33 133 47 133 67C133 84 126 91 122 94Q112 107 100 107Q88 107 78 94C74 91 67 84 67 67C67 47 76 33 100 33Z', '#e5b083', 2.2)}${both((k) => C(CX + k * 14, 71, 3, O, 0))}${L('M100 74Q95.500 82 101.500 83', O, 2)}${L('M90 92Q100 98 110 92', O, 2)}</g>` + s;
+    if (d.vb) v = d.vb;
+    return `<svg class="pi-solo" xmlns="http://www.w3.org/2000/svg" viewBox="${v}" aria-hidden="true"><defs>${f.defs}</defs>${s}</svg>`;
+  };
+  // inquadrature particolari
+  Object.assign(G.tridente, { vb: '-44 70 180 240' }); Object.assign(G.remo, { vb: '-44 70 180 220' }); Object.assign(G.lanterna, { vb: '14 180 64 66' }); Object.assign(G.boccale, { vb: '18 154 50 56' }); Object.assign(G.uncino, { vb: '24 172 56 56' }); Object.assign(G.mappa, { vb: '12 158 62 58' }); Object.assign(G.macchinetta, { vb: '10 142 92 98' }); Object.assign(G.ventaglio, { vb: '-14 136 92 78' });
+  Object.assign(G.stivali, { vb: '48 212 104 80' }); Object.assign(G.pinne, { vb: '34 232 132 66' }); Object.assign(G.canotta, { vb: '48 104 104 110' }); Object.assign(G.fascia, { vb: '52 114 96 62' }); Object.assign(G.polpo, { vb: '34 -14 132 106' }); Object.assign(G.squalo, { vb: '36 -24 128 134' });
+})(window.IM);
+
+})();
+/* js/navi.js */
+;(function () {
+/* InkyRoad — il cantiere: dodici navi, dalla barchetta a remi alla Leggenda dei Sette Mari.
+   Ogni nave è una scheda di misure (NV.SHIPS) e un cantiere solo che le disegna tutte: così scafo, vele, bandiera, polena,
+   lanterna e coperta si cambiano su ognuna. L'acqua sta a y = 0, la prua è a destra. Più grande NON vuol dire più forte. */
+'use strict';
+(function (IM) {
+  const PI = IM.pir, NV = IM.navi = {}, { n1, P, L, C, E, dk, lt, solid } = PI.k, O = PI.O;
+  const LEGNO = '#c98d4e';
+
+  /* ---------- le dodici navi. L = lunghezza, D = altezza del ponte, s = castelli di poppa [da dove, quanto], b = castello di prua ----------
+     alberi: [posto, altezza, vele]. q = vela quadra [larghezza, altezza], g = randa, l = vela latina, t = vela a triangolo */
+  NV.SHIPS = [
+    { n: 'Barchetta a remi', p: 0, L: 98, D: 15, rk: 7, bt: 7, st: 3, sag: 5, remi: 1, d: 'Due remi, un secchio e tanta voglia di partire.' },
+    { n: 'Barca a vela', p: 400, L: 128, D: 18, rk: 9, bt: 8, st: 3, sag: 5, m: [[0.06, 118, 't']], jib: 1, d: 'La prima vela: da qui non si rema più.' },
+    { n: 'Gozzo', p: 900, L: 162, D: 23, rk: 12, bt: 11, st: 7, sag: 7, m: [[0.04, 128, 'l']], jib: 1, spr: 26, d: 'Panciuto e testardo, con la vela latina.' },
+    { n: 'Cutter', p: 1700, L: 204, D: 28, rk: 14, bt: 10, st: 8, sag: 6, m: [[0.08, 176, 'g']], jib: 2, spr: 48, d: 'Bandiera in cima, coperta vera e la prima polena.' },
+    { n: 'Goletta', p: 2800, L: 256, D: 32, rk: 17, bt: 11, st: 9, sag: 7, m: [[-0.12, 192, 'g'], [0.2, 176, 'g']], jib: 2, spr: 52, ports: [3], d: 'Due alberi: adesso ti vedono arrivare.' },
+    { n: 'Brigantino', p: 4200, L: 300, D: 37, rk: 18, s: [[0.24, 13]], bt: 9, m: [[-0.13, 214, 'g', [[62, 34], [46, 26]]], [0.2, 204, 'q', [[82, 48], [70, 40], [52, 28]]]], jib: 2, spr: 58, ports: [5], nest: 1, d: 'Vele quadre, cinque cannoni e la coffa per la vedetta.' },
+    { n: 'Caravella', p: 6000, L: 332, D: 41, rk: 18, s: [[0.32, 19], [0.17, 15]], b: [0.2, 15], bt: 5, m: [[-0.32, 178, 'l'], [-0.04, 236, 'q', [[104, 66], [78, 46]]], [0.27, 190, 'q', [[74, 48], [56, 36]]]], jib: 1, spr: 56, ports: [5], win: 1, nest: 1, d: 'Con una così si scoprono continenti.' },
+    { n: 'Corvetta', p: 8000, L: 384, D: 45, rk: 20, s: [[0.25, 15]], b: [0.16, 8], bt: 5, m: [[-0.3, 230, 'g', [[64, 34], [50, 28]]], [-0.01, 272, 'q', [[104, 58], [88, 48], [68, 38]]], [0.27, 244, 'q', [[88, 52], [74, 42], [56, 34]]]], jib: 2, spr: 66, ports: [8], win: 1, nest: 1, d: 'Tre alberi e il vento sempre dalla tua.' },
+    { n: 'Fregata', p: 10500, L: 440, D: 57, rk: 22, s: [[0.28, 17], [0.13, 12]], b: [0.17, 12], bt: 5, m: [[-0.31, 262, 'g', [[74, 38], [60, 32], [46, 24]]], [-0.02, 324, 'q', [[120, 60], [104, 52], [84, 42], [62, 32]]], [0.27, 288, 'q', [[102, 54], [88, 46], [72, 38], [54, 28]]]], jib: 3, spr: 78, ports: [9, 10], win: 1, nest: 1, d: 'Due file di cannoni e quattro vele per albero.' },
+    { n: 'Galeone', p: 13500, L: 486, D: 66, rk: 24, s: [[0.36, 25], [0.23, 23], [0.11, 18]], b: [0.2, 24], bt: 6, m: [[-0.34, 270, 'l'], [-0.06, 354, 'q', [[146, 84], [120, 66], [84, 44]]], [0.25, 306, 'q', [[116, 70], [94, 56], [68, 38]]]], jib: 2, spr: 84, ports: [8, 9], win: 3, nest: 1, oro: 1, d: 'Castello di poppa, finestre dorate, stive piene.' },
+    { n: 'Vascello', p: 17000, L: 552, D: 86, rk: 26, s: [[0.3, 21], [0.15, 18]], b: [0.17, 17], bt: 6, m: [[-0.32, 332, 'g', [[92, 46], [76, 38], [58, 30]]], [-0.03, 412, 'q', [[152, 78], [130, 66], [106, 54], [80, 42]]], [0.26, 372, 'q', [[130, 70], [112, 58], [92, 48], [68, 36]]]], jib: 3, spr: 98, ports: [10, 11, 10], win: 3, nest: 1, oro: 1, d: 'Tre ponti, trentun cannoni. Quando passa, fa ombra.' },
+    { n: 'Galea gigante', p: 22000, gal: 15, L: 640, D: 96, rk: 30, s: [[0.37, 29], [0.25, 27], [0.13, 23]], b: [0.2, 28], bt: 8, m: [[-0.38, 318, 'l'], [-0.17, 420, 'q', [[134, 72], [114, 60], [92, 48], [66, 36]]], [0.07, 486, 'q', [[164, 88], [140, 74], [114, 60], [84, 44]]], [0.3, 408, 'q', [[132, 72], [112, 60], [90, 48], [64, 34]]]], jib: 3, spr: 112, ports: [11, 12, 12], win: 3, nest: 2, oro: 2, d: 'Quattro alberi, quindici remi per lato, il rostro di bronzo. Quando arriva lei, il porto si svuota.' }
+  ];
+  NV.MAX = NV.SHIPS.length;
+  // l'Ammiraglia: ce l'ha ogni studio, con la bottega costruita sul ponte. Non si compra, si addobba
+  NV.SHIPS.push({ n: 'Ammiraglia dello studio', p: 0, studio: 1, L: 860, D: 116, rk: 40, s: [[0.41, 36], [0.29, 34], [0.18, 30], [0.09, 26]], b: [0.19, 36], bt: 10, m: [[-0.41, 392, 'l'], [-0.24, 520, 'q', [[150, 80], [128, 68], [104, 56], [78, 42]]], [-0.02, 610, 'q', [[196, 96], [168, 84], [138, 70], [104, 54], [74, 38]]], [0.18, 540, 'q', [[166, 88], [142, 74], [116, 60], [86, 44]]], [0.34, 430, 'q', [[126, 72], [106, 58], [80, 44]]]], jib: 3, spr: 140, ports: [13, 14, 14], win: 4, nest: 3, oro: 2, d: 'La nave di tutta la ciurma, con la bottega sul ponte e l\'insegna accesa.' });
+  NV.STUDIO = NV.SHIPS.length - 1;
+  NV.tot = (t) => NV.SHIPS.slice(0, t + 1).reduce((a, s) => a + s.p, 0);
+
+  /* ---------- la nave appena nata ---------- */
+  NV.base = () => ({ t: 0, name: '', hull: '#8b5a2b', stripe: '#f2b632', trim: '#6b3f1d', sail: { c: ['#fff4dc', '#e3c68b'], p: 'tinta' }, em: null, flag: { c: ['#26232b'], l: 'ossa', lc: '#fbf7ee' }, polena: null, lume: null, ponte: null, carena: null });
+
+  /* ---------- polene: attaccate in (0,0), guardano a destra ---------- */
+  const both = (f) => f(-1) + f(1);
+  NV.POL = {
+    teschio: ['Teschio', 1.2, (a, b) => P('M-6 6Q4-2 8-4', 'none', 9) + solid('M0-20C2-36 34-38 36-18C37-8 32-4 28-2L26 8H12L10 0C4-4-1-10 0-20Z', a, 2.6, 4) + C(16, -16, 5, O, 0) + C(29, -16, 4, O, 0) + P('M22-10L20-5H26Z', O, 0) + L('M16 1V8M21 1V8', O, 1.8)],
+    sirena: ['Sirena', 1.8, (a, b) => solid('M-22 26C-10 24 2 14 6-4L18-2C18 16 4 34-14 36C-22 44-32 40-34 34C-28 36-24 32-22 26Z', a, 2.6, 3) + P('M4-6C4-18 10-22 18-20C22-14 22-6 18 0Z', '#e5b083', 2.4) + P('M6-12Q14-6 21-13L20-5Q13 0 6-4Z', a, 2) + C(20, -30, 8.5, '#e5b083', 2.4) + P('M26-38C14-48 2-38 4-26C2-16-6-12-12-14C-8-6 6-6 11-18C12-28 18-34 26-38Z', b, 2.4) + C(23, -30, 1.4, O, 0) + L('M22-25.500Q25-24.500 26-27', O, 1.6)],
+    drago: ['Drago', 3, (a, b) => solid('M-12 16C2 14 4-2 2-16C0-32 14-42 26-36L44-30L42-24L30-22L42-17L38-12L24-14C18-14 18-6 16 4C13 18 0 26-12 26Z', a, 2.7, 4) + P('M8-34L2-48L16-38ZM0-24L-10-30L1-16ZM3-10L-7-13L3-2Z', b, 2.1) + C(24, -29, 2.6, '#ffe14d', 1.6) + P('M42-27L56-33L50-25L58-20L46-20Z', '#ff7a1a', 1.8)],
+    leone: ['Leone', 2.4, (a, b) => solid('M-10 14L-4 4L-14-4L-4-10L-10-22L4-22L4-36L16-28L26-36L28-20C22-6 14 8 4 18Z', b, 2.6, 4) + solid('M8-20C12-28 26-26 30-18L38-12Q38-4 30-3L18 0C8-2 4-12 8-20Z', a, 2.4, 3) + C(21, -16, 1.8, O, 0) + P('M34-14L40-12L36-8Z', O, 0) + L('M36-6Q30-2 25-4', O, 1.7)],
+    polpo: ['Polpo', 2, (a, b) => ['M2 0C-4 16 6 24 0 34', 'M10 2C10 16 20 20 16 30', 'M18 0C24 12 34 10 34 20'].map((d) => L(d, O, 9) + L(d, a, 5)).join('') + solid('M-4-4C-10-36 34-38 28-6Q12 8-4-4Z', a, 2.6, 4) + C(11, -13, 4.6, '#fff', 1.9) + C(22, -13, 4.2, '#fff', 1.9) + C(12.5, -13, 2.1, O, 0) + C(23.500, -13, 2, O, 0) + C(4, -24, 2, b, 0) + C(12, -27, 1.6, b, 0)],
+    squalo: ['Squalo', 2.2, (a, b) => solid('M-12 14C-8-10 10-26 48-18C46-10 40-6 28-4L36 4C24 12 4 18-12 20Z', a, 2.6, 4) + P('M4-20L8-38L18-22Z', a, 2.4) + P('M44-14L22-6L34 3Z', '#8e2430', 1.7) + `<path d="M42-14L38-8L35-12L31-7L28-10L25-6M34 3L31-1L28 1L26-3" fill="#fff" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/>` + C(20, -15, 2.4, O, 0) + L('M4-4l-2 8M9-4l-2 8', O, 1.8)],
+    aquila: ['Aquila', 2, (a, b) => solid('M-24 20C-20-2-10-14 0-16C4-30 22-32 28-22L42-18Q40-10 32-12L24-12C20 4 4 18-10 22Z', a, 2.6, 4) + P('M28-22L42-18Q40-10 33-11L27-14Z', '#f4c33c', 2.1) + C(21, -21, 2, O, 0) + L('M-16 14Q-6 0 6-6M-10 18Q2 8 12 2', b, 3)],
+    cavalluccio: ['Cavalluccio marino', 1.6, (a, b) => solid('M6 26C-10 24-8 10 0 4C-4-6-2-26 14-30C24-32 26-24 24-20L38-18V-11L22-10C16-6 20 0 18 8C15 22 6 16 8 12C2 14 4 20 6 26Z', a, 2.5, 3) + P('M4-24L-8-28L0-14L-9-12L1-4Z', b, 2.1) + C(20, -22, 1.9, O, 0)],
+    ariete: ['Ariete', 1.9, (a, b) => solid('M-14 18C-8-2 4-26 22-24L40-10Q42-2 32 0L18 4C10 14-2 22-14 24Z', a, 2.6, 4) + L('M14-22C-6-34-14-8 2-4C12-2 14-12 7-13', O, 9.5) + L('M14-22C-6-34-14-8 2-4C12-2 14-12 7-13', b, 5.6) + C(24, -14, 1.9, O, 0) + L('M36-7Q33-4 31-5', O, 1.7)],
+    macchinetta: ['Macchinetta gigante', 2.6, (a, b) => `<g transform="translate(6 -4) rotate(-62) scale(.95)">${P('M-7 6H7L4 30L0 46L-4 30Z', '#dfe7ec', 2.4) + P('M-11-26H16V-18H11V0H-11Z', a, 2.6) + C(-2, -12, 6, '#e8713a', 2.1) + C(11, -12, 6, '#e8713a', 2.1) + P('M-14-32H19V-25H-14Z', b, 2.2)}</g>`]
+  };
+  /* ---------- lumi di poppa ---------- */
+  const lampBody = (f, inn) => L('M0 0V-14', O, 4) + P('M-7-14H7L9-18H-9Z', f, 2) + inn + P('M-9-36H9L5-43H-5Z', f, 2) + C(0, -46, 2.4, f, 1.6);
+  NV.LUM = {
+    ottone: ['Lanterna di bordo', 1, (a, b) => lampBody(a, P('M-7-18H7V-36H-7Z', b, 2) + L('M0-18V-36', O, 1.5))],
+    teschio: ['Teschio acceso', 1.8, (a, b) => L('M0 0V-14', O, 4) + P('M-10-26C-10-44 10-44 10-26C10-20 7-19 6-14H-6C-7-19-10-20-10-26Z', a, 2.2) + C(-4, -27, 3, b, 1) + C(4, -27, 3, b, 1) + P('M-4-41Q-6-50 0-58Q6-50 4-41Z', b, 1.8)],
+    stella: ['Stella polare', 1.6, (a, b) => L('M0 0V-16', O, 4) + `<g transform="translate(0 -30) scale(1.500)">${P(PI.LOGO.stella[1], b, 1.6)}</g>` + C(0, -30, 3, a, 1.4)],
+    luna: ['Luna piena', 1.7, (a, b) => L('M0 0V-16', O, 4) + C(0, -30, 13, b, 2.3) + C(-4, -33, 2.6, a, 0) + C(4, -27, 2, a, 0) + C(3, -36, 1.6, a, 0)],
+    medusa: ['Medusa luminosa', 2.4, (a, b) => L('M0 0V-12', O, 4) + L('M-7-26Q-10-18-6-12M0-26V-10M7-26Q10-18 6-12', b, 2.6) + P('M-13-26C-13-46 13-46 13-26Q6-21 0-26Q-6-21-13-26Z', b, 2.2) + C(-4, -34, 2, '#fff', 0)]
+  };
+  /* ---------- sul ponte ---------- */
+  NV.PON = {
+    barile: ['Barili di grog', 1, (a, b) => P('M-20 0V-24H-4V0ZM2 0V-24H18V0Z', a, 2.4) + L('M-20-7H-4M-20-17H-4M2-7H18M2-17H18', O, 2) + P('M-9-24V-46H7V-24Z', a, 2.4) + L('M-9-30H7M-9-40H7', O, 2)],
+    forziere: ['Forziere aperto', 2.2, (a, b) => P('M-18 0V-16H18V0Z', a, 2.5) + P('M-18-18L-22-36H14L18-18Z', dk(a, 0.15), 2.4) + `<path d="M-15-16Q-10-25-4-20Q2-28 8-20Q14-24 16-16Z" fill="#f7c93f" stroke="${O}" stroke-width="2"/>` + P('M-4-11H4V-3H-4Z', '#f7c93f', 1.7)],
+    poltrona: ['Postazione da tatuatore', 2.4, (a, b) => L('M0 0V-12M-10 0H12', O, 4.6) + P('M-16-12H14Q18-12 18-17H-12L-20-40Q-26-40-26-35Z', a, 2.4) + L('M26 0V-52Q26-60 14-58', O, 3) + P('M8-60L18-61L15-52L5-51Z', '#f4c33c', 2) + P('M2-50L18-50L26-22H-6Z', 'rgba(255,225,120,.35)', 0) + P('M20-2H34V-20H20Z', b, 2.1) + L('M20-11H34', O, 1.7)],
+    palma: ['Palma in vaso', 1.4, (a, b) => P('M-9 0L-12-13H12L9 0Z', a, 2.4) + L('M0-13Q-4-32 2-48', O, 8) + L('M0-13Q-4-32 2-48', '#8f5a34', 4.4) + P('M2-48C-10-60-24-54-26-42C-16-48-6-48 2-48C6-64 22-64 30-52C18-54 10-50 2-48C14-48 24-40 22-28C14-36 8-42 2-48C0-40-6-32-16-30C-14-40-6-46 2-48Z', b, 2.3)],
+    cannone: ['Cannone da festa', 1.5, (a, b) => P('M-22-14L20-24L23-10L-20-3Z', '#3a3d47', 2.5) + C(-10, -4, 6, a, 2.3) + C(8, -4, 6, a, 2.3) + [[32, -28, '#f0788a'], [38, -18, '#58c06a'], [30, -38, '#4fb3e8'], [44, -30, '#f7c93f']].map(([x, y, c]) => C(x, y, 2.6, c, 1.2)).join('')],
+    ombrellone: ['Sdraio e ombrellone', 1.6, (a, b) => L('M-4 0V-54', O, 4) + P('M-36-42C-30-66 22-66 28-42Q20-48 12-42Q4-48-4-42Q-12-48-20-42Q-28-48-36-42Z', a, 2.4) + P('M-20-42C-18-56-10-62-4-60C2-62 10-56 12-42Q4-48-4-42Q-12-48-20-42Z', b, 1.8) + L('M4-3L26-9L34-24M10-4V0M24-8V0', O, 4.4) + L('M4-4L26-10L33-23', b, 2.2)],
+    grammofono: ['Grammofono', 1.7, (a, b) => P('M-14 0V-12H12V0Z', a, 2.4) + L('M2-12V-20Q2-26-4-28', O, 3.6) + P('M-3-24C-14-30-24-46-20-56C-6-58 8-46 4-28Z', b, 2.4) + L('M12-36Q16-40 14-46M20-32Q28-38 25-50', O, 2, 'opacity=".5"')],
+    vasca: ['Vasca idromassaggio', 3, (a, b) => P('M-26-20H26L22 0H-22Z', a, 2.6) + P('M-26-20Q-18-28-12-21Q-4-30 4-21Q12-28 26-20Z', '#a9e2ee', 2.1) + C(-14, -30, 3, '#fff', 1.4) + C(8, -34, 4, '#fff', 1.4) + C(0, -28, 2.4, '#fff', 1.2) + P('M12-24Q10-32 18-32Q24-32 23-27L28-26L23-23Q20-20 14-21Z', '#f4c33c', 1.9) + C(20, -28.500, 1, O, 0)]
+  };
+
+  /* ---------- quello che ha solo l'Ammiraglia: la bottega sul ponte, la macchinetta gigante, i festoni di lucine ---------- */
+  const parlour = (x, y, name, c, mir) => {
+    const st = []; for (let i = 0; i < 9; i++) st.push(`<path d="M${-84 + i * 18.7} -62h18.700l${i < 4 ? -3 : i > 4 ? 3 : 0} 17q-9.300 9-18.700 0z" fill="${i % 2 ? '#fff4dc' : c}" stroke="${O}" stroke-width="2.400" stroke-linejoin="round"/>`);
+    return `<g transform="translate(${n1(x)} ${n1(y)})"><ellipse cy="-46" rx="122" ry="70" fill="#ffd98a" opacity=".2"/>${P('M44-92V-124H60V-92Z', '#8f5a34', 2.6)}<path d="M52-130q-10-9 0-18t2-18" fill="none" stroke="#e9e2d2" stroke-width="7" stroke-linecap="round" opacity=".75"/>${P('M-78 0V-66H78V0Z', '#a86c33', 3)}${L('M-78-16H78M-78-32H78M-78-48H78', dk('#a86c33', 0.3), 1.7)}${P('M-88-64L-66-96H66L88-64Z', '#6b2f2f', 3)}${st.join('')}
+      ${P('M-66-8V-42H-14V-8Z', '#ffe9a8', 2.8)}${L('M-40-42V-8M-66-25H-14', O, 2)}${P('M-58-9q2-15 9-15t9 15z', '#2c2830', 0)}${C(-49, -29, 5.4, '#2c2830', 0)}
+      ${P('M22 0V-38Q36-50 50-38V0Z', '#4a2a18', 2.8)}${C(45, -18, 2.4, '#f7c93f', 1.4)}${P('M27-24V-36Q36-43 45-36V-24Z', '#ffe9a8', 1.8)}
+      ${P('M-60-124H60Q66-124 66-118V-100Q66-94 60-94H-60Q-66-94-66-100V-118Q-66-124-60-124Z', '#241a2e', 3)}<g${mir ? ' transform="scale(-1 1)"' : ''}><g font-family="'Pirata One',serif" text-anchor="middle"><text y="-101" font-size="22" fill="none" stroke="#ff5fa2" stroke-width="6" opacity=".45">TATTOO</text><text y="-101" font-size="22" fill="#ffd1e6">TATTOO</text></g>
+      ${name ? P('M-52-92H52V-76H-52Z', '#fff4dc', 2.2) + PI.word(name, 0, -84, 13, 98, O) : ''}</g>${[-70, 70].map((k) => `<circle cx="${k}" cy="-56" r="11" fill="#ffd34d" opacity=".35"/>` + C(k, -56, 4.6, '#ffe9a8', 1.8)).join('')}</g>`;
+  };
+  const bigGun = (x, y) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(1.150)">${P('M-26 0L-14-22H16L28 0Z', '#6b4423', 2.8)}<g transform="translate(2 -30) rotate(-68)">${P('M-10 14H10L6 52L0 78L-6 52Z', '#dfe7ec', 2.8)}${P('M-18-34H24V-22H16V6H-18Z', '#c93a2e', 3)}${C(-3, -12, 9.5, '#e8a13a', 2.5)}${C(16, -12, 9.5, '#e8a13a', 2.5)}${P('M-22-43H28V-33H-22Z', '#f7c93f', 2.4)}</g></g>`;
+
+  /* ---------- scafo ---------- */
+  const hull = (S) => {
+    const xs = -S.L / 2, xb = S.L / 2, so = S.L * 0.03, sts = S.s || [], up = sts.reduce((a, x) => a + x[1], 0) || S.st || 0, B = S.b ? S.b[1] : 0;
+    const bowT = S.D + B + S.bt, stT = S.D + up;
+    let d = `M${n1(xs - so)} ${-stT}C${n1(xs - so * 0.3)} ${n1(-stT * 0.5)} ${n1(xs + S.L * 0.01)} -4 ${n1(xs + S.L * 0.05)} 16L${n1(xb - S.L * 0.2)} 16C${n1(xb - S.L * 0.07)} 16 ${n1(xb - S.L * 0.005)} ${n1(-bowT * 0.32)} ${n1(xb + S.rk)} ${-bowT}`;
+    if (!sts.length) return { d: d + `Q${n1(S.L * 0.04)} ${n1(-S.D + (S.sag || 0) * 1.6)} ${n1(xs - so)} ${-stT}Z`, xs, xb, bowT, stT, deck: (x) => -S.D + (S.sag || 0) * 0.6 - Math.max(0, (Math.abs(x) / (S.L / 2) - 0.35)) * 9, steps: [] };
+    const steps = []; // [x, y] dove il ponte cambia altezza, da poppa a prua
+    let y = S.D; const asc = sts.slice().map(([f, h]) => [xs + S.L * f, h]);
+    asc.forEach(([x, h]) => { steps.push([x, y, y + h]); y += h; });
+    const xf = S.b ? xb - S.L * S.b[0] : null;
+    if (xf != null) d += `L${n1(xf)} ${-(S.D + B)}V${-S.D}`; else d += `Q${n1(S.L * 0.2)} ${-S.D + 1} ${n1(steps[0][0] + 10)} ${-S.D}`;
+    d += `L${n1(steps[0][0])} ${-S.D}`;
+    steps.forEach(([x, a, b], i) => { d += `V${-b}`; if (steps[i + 1]) d += `L${n1(steps[i + 1][0])} ${-b}`; });
+    d += `L${n1(xs - so)} ${-stT}Z`;
+    const deck = (x) => { let h = S.D; steps.forEach(([sx, , b]) => { if (x < sx) h = b; }); if (xf != null && x > xf) h = S.D + B; return -h; };
+    return { d, xs, xb, bowT, stT, steps, xf, deck, so };
+  };
+  /* ---------- vele ---------- */
+  const square = (x, y, w, h, f) => { const b = w * 0.13, l = x - w / 2, r = x + w / 2, d = `M${n1(l + 3)} ${n1(y)}H${n1(r - 3)}C${n1(r + b)} ${n1(y + h * 0.3)} ${n1(r + b)} ${n1(y + h * 0.75)} ${n1(r + 3)} ${n1(y + h)}Q${n1(x + b * 0.4)} ${n1(y + h * 0.86)} ${n1(l - 3)} ${n1(y + h)}C${n1(l + b * 1.1)} ${n1(y + h * 0.72)} ${n1(l + b * 1.1)} ${n1(y + h * 0.3)} ${n1(l + 3)} ${n1(y)}Z`; return solid(d, f, 2.7, Math.max(4, w * 0.07)) + L(`M${n1(l - 5)} ${n1(y - 1)}H${n1(r + 5)}`, O, 6.4) + L(`M${n1(l - 4)} ${n1(y - 1)}H${n1(r + 4)}`, LEGNO, 2.8); };
+  const gaff = (x, y0, y1, w, f) => solid(`M${n1(x - 3)} ${n1(-y1)}L${n1(x - w * 0.82)} ${n1(-y1 - w * 0.34)}Q${n1(x - w * 0.86)} ${n1(-(y0 + y1) / 2)} ${n1(x - w)} ${n1(-y0)}Q${n1(x - w * 0.5)} ${n1(-y0 + 7)} ${n1(x - 3)} ${n1(-y0)}Z`, f, 2.7, 5) + L(`M${n1(x)} ${n1(-y1 + 1)}L${n1(x - w * 0.88)} ${n1(-y1 - w * 0.37)}M${n1(x)} ${n1(-y0 + 2)}L${n1(x - w * 1.06)} ${n1(-y0 + 1)}`, O, 5.4) + L(`M${n1(x)} ${n1(-y1 + 1)}L${n1(x - w * 0.88)} ${n1(-y1 - w * 0.37)}M${n1(x)} ${n1(-y0 + 2)}L${n1(x - w * 1.06)} ${n1(-y0 + 1)}`, LEGNO, 2.2);
+  const latin = (x, y0, h, w, f) => solid(`M${n1(x + w * 0.62)} ${n1(-y0 - h * 0.1)}L${n1(x - w * 0.5)} ${n1(-y0 - h)}Q${n1(x - w * 0.5)} ${n1(-y0 - h * 0.4)} ${n1(x - w * 0.66)} ${n1(-y0)}Q${n1(x)} ${n1(-y0 + 6)} ${n1(x + w * 0.62)} ${n1(-y0 - h * 0.1)}Z`, f, 2.7, 5) + L(`M${n1(x + w * 0.68)} ${n1(-y0 - h * 0.06)}L${n1(x - w * 0.56)} ${n1(-y0 - h * 1.05)}`, O, 5.6) + L(`M${n1(x + w * 0.68)} ${n1(-y0 - h * 0.06)}L${n1(x - w * 0.56)} ${n1(-y0 - h * 1.05)}`, LEGNO, 2.4);
+  const tri = (x, y0, h, w, f) => solid(`M${n1(x - 3)} ${n1(-y0 - h)}Q${n1(x - w * 0.42)} ${n1(-y0 - h * 0.42)} ${n1(x - w)} ${n1(-y0)}Q${n1(x - w * 0.45)} ${n1(-y0 + 6)} ${n1(x - 3)} ${n1(-y0)}Z`, f, 2.7, 4) + L(`M${n1(x)} ${n1(-y0 + 2)}H${n1(x - w - 5)}`, O, 5) + L(`M${n1(x)} ${n1(-y0 + 2)}H${n1(x - w - 4)}`, LEGNO, 2);
+
+  // la nave da duello delle votazioni: uguale per tutti e due, con una vela enorme per vedere bene il tatuaggio
+  NV.SHIPS.push({ n: 'Nave da duello', p: 0, L: 268, D: 40, rk: 18, s: [[0.27, 16]], b: [0.16, 9], bt: 6, m: [[0, 292, 'q', [[214, 186], [96, 34]]]], jib: 0, spr: 34, ports: [5], win: 1 });
+  NV.DUELLO = NV.SHIPS.length - 1;
+
+  // la bandiera, con lo stemma
+  const flagOn = (x, y, k, fl, fill, big) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(k * 10) / 10})"><g class="nv-flag">${P('M0-20C10-26 20-14 34-20V0C20 6 10-6 0 0Z', fill, 2.4)}${big && fl.l ? PI.logo(fl.l, 16.5, -10, 15, fl.lc || '#fbf7ee') : ''}</g></g>`;
+
+  /* ---------- la nave intera. opt.cap = il pirata a bordo (immagine), opt.art = disegno sulla vela grande, opt.ghost = solo la sagoma ---------- */
+  NV.draw = (ship, opt = {}) => {
+    const st = Object.assign(NV.base(), ship), S = NV.SHIPS[opt.t != null ? opt.t : st.t], H = hull(S), big = S.D / 45;
+    let defs = '';
+    const zf = PI.fill(st.sail, Math.max(1, big * 1.5)); defs += zf.defs; const sf = zf.fill;
+    const ff = PI.fill({ c: st.flag.c, p: st.flag.p }, 0.7); defs += ff.defs;
+    let hf = st.hull; if (st.carena) { const x = PI.fill(st.carena, Math.max(0.9, big)); defs += x.defs; hf = x.fill; }
+    const hc = st.carena ? st.carena.c[0] : st.hull, mt = Math.max(4, 3.4 + big * 2.6);
+    let back = '', sails = '', front = '', mainSail = null;
+    const tops = [];
+    const sprT = S.spr ? [H.xb + S.rk + S.spr, -H.bowT - S.spr * 0.46] : [H.xb + S.rk - 2, -H.bowT];
+    if (S.spr) back += L(`M${n1(H.xb - 12)} ${n1(-H.bowT + 9)}L${n1(sprT[0])} ${n1(sprT[1])}`, O, mt + 4) + L(`M${n1(H.xb - 12)} ${n1(-H.bowT + 9)}L${n1(sprT[0])} ${n1(sprT[1])}`, st.trim, mt - 0.6);
+    // alberi, sartie e vele
+    (S.m || []).forEach(([f, h, kind, q], i) => {
+      const x = S.L * f, dy = -H.deck(x), top = h + dy * 0.2; tops.push([x, top]);
+      if (S.L > 190) { const w = h * 0.13; back += L(`M${n1(x)} ${n1(-top * 0.8)}L${n1(x - w)} ${n1(-dy)}M${n1(x)} ${n1(-top * 0.8)}L${n1(x + w)} ${n1(-dy)}`, O, 1.7, 'opacity=".7"'); if (S.L > 280) for (let r = 1; r < 6; r++) { const k = r / 7, yy = -dy - (top * 0.8 - dy) * k, ww = w * (1 - k); back += L(`M${n1(x - ww)} ${n1(yy)}H${n1(x + ww)}`, O, 1.1, 'opacity=".5"'); } }
+      back += L(`M${n1(x)} ${n1(-dy + 4)}V${n1(-top)}`, O, mt + 5) + L(`M${n1(x)} ${n1(-dy + 4)}V${n1(-top)}`, st.trim, mt);
+      if (S.nest && (i === 1 || (S.nest > 1 && i > 0 && i < 4)) ) { const ny = -top * 0.86; front += P(`M${n1(x - 13)} ${n1(ny - 12)}H${n1(x + 13)}L${n1(x + 9)} ${n1(ny)}H${n1(x - 9)}Z`, LEGNO, 2.4) + L(`M${n1(x - 12)} ${n1(ny - 7)}H${n1(x + 12)}`, O, 1.6); }
+      const room = top * (S.nest && i ? 0.8 : 0.87) - dy;
+      if (kind === 't') { sails += tri(x, dy + 14, h * 0.78, S.L * 0.42, sf); mainSail = mainSail || [x - S.L * 0.145, -dy - 14 - h * 0.2, S.L * 0.17]; }
+      if (kind === 'l') { const w = (S.m.length > 1 ? 0.2 : 0.62) * S.L, hh = (S.m.length > 1 ? 0.52 : 0.72) * h; sails += latin(x, dy + 15, hh, w, sf); if (S.m.length === 1) mainSail = [x - w * 0.2, -dy - 15 - hh * 0.32, w * 0.3]; }
+      if (kind === 'g') { const n = S.m.length, w = n === 1 ? S.L * 0.46 : n === 2 ? (i === 0 ? S.L * 0.34 : S.L * 0.27) : S.L * 0.17, hh = q ? room * 0.36 : room * 0.62; sails += gaff(x, dy + 17, dy + 17 + hh, w, sf); if (!mainSail && !q) mainSail = [x - w * 0.44, -dy - 17 - hh * 0.68, Math.min(w * 0.5, hh * 0.62)];
+        if (q) { let y = -dy - 17 - hh - w * 0.4; q.forEach(([a, b]) => { sails += square(x, y - b, a, b, sf); y -= b + 6; }); }
+        else if (n === 1) sails += square(x, -top * 0.93, w * 0.5, h * 0.17, sf); }
+      if (kind === 'q') { let y = -dy - 16; const sum = q.reduce((a, x2) => a + x2[1] + 7, 0), k = Math.min(1, room / sum); q.forEach(([a, b], j) => { const hh = b * k; sails += square(x, y - hh, a, hh, sf); if (j === 0 && (!mainSail || a > mainSail[3])) mainSail = [x + a * 0.03, y - hh * 0.52, Math.min(hh * 0.68, a * 0.5), a]; y -= hh + 7; }); }
+    });
+    // fiocchi, tra l'albero di prua e il bompresso
+    if (S.jib && tops.length) { const [x, top] = tops[tops.length - 1], fd = -H.deck(H.xb - 6); for (let j = 0; j < S.jib; j++) { const k = 1 - j * 0.2, a = [x + 6 + j * 13, -fd - 12 - j * 3], tp = [x + 4, -top * (0.82 * k)], b = [sprT[0] - j * (S.spr || 0) * 0.3 - 3, sprT[1] + j * (S.spr || 0) * 0.14 - 1]; back += L(`M${n1(x)} ${n1(-top * 0.86 * k)}L${n1(b[0])} ${n1(b[1])}`, O, 1.6); sails = (j === S.jib - 1 || S.jib < 2 ? '' : '') + solid(`M${n1(tp[0])} ${n1(tp[1])}Q${n1((tp[0] + b[0]) / 2 + 3)} ${n1((tp[1] + b[1]) / 2 + 5)} ${n1(b[0])} ${n1(b[1])}Q${n1((a[0] + b[0]) / 2)} ${n1((a[1] + b[1]) / 2 + 3)} ${n1(a[0])} ${n1(a[1])}Q${n1(a[0] + 9)} ${n1((a[1] + tp[1]) / 2)} ${n1(tp[0])} ${n1(tp[1])}Z`, sf, 2.4, 4) + sails; } }
+    // nei contest anche la barchetta ha una vela: un lenzuolo rattoppato
+    if (S.remi && opt.artSpot) { back += L('M22 -8V-158', O, 7) + L('M22 -8V-158', LEGNO, 3); sails += square(22, -152, 80, 74, '#fbf7ee') + P('M46-92l12 2l-2 11l-11-2z', '#f0a2c0', 1.8) + L('M44-90l-3-2M45-82l-4 1', O, 1.3); mainSail = [24, -116, 34]; }
+    let spot = null;
+    // stemma (o tatuaggio in gara) sulla vela più grande
+    if (mainSail && opt.artSpot) { const m = mainSail, duel = (opt.t != null ? opt.t : st.t) === NV.DUELLO, z = duel ? 158 : S.remi ? 60 : Math.max(m[3] ? m[3] * 0.94 : m[2] * 1.8, S.L * 0.26); spot = { x: m[0], y: duel ? m[1] : m[3] ? m[1] - m[2] * 0.62 : m[1], r: z / 2 }; }
+    else if (mainSail) { const [x, y, s] = mainSail; if (opt.art) { const z = mainSail[3] ? mainSail[3] * 0.9 : s * 1.75; front += `<g transform="translate(${n1(x)} ${n1(mainSail[3] ? y - s * 0.62 : y)}) scale(${opt.flip ? -n1(z) / 100 : n1(z) / 100} ${n1(z) / 100}) translate(-50 -50)">${opt.art}</g>`; } else if (st.em) front += st.em.w ? PI.word(st.em.w, x, y, s * 0.62, s * 1.7, st.em.c, PI.lum(st.em.c) > 0.55 ? O : '#fff4dc') : PI.logoB(st.em.l, x, y, s * 1.12, st.em.c); }
+    // bandiere in cima agli alberi
+    tops.forEach(([x, top], i) => { const mainI = tops.reduce((a, t, j) => (t[1] > tops[a][1] ? j : a), 0), k = (i === mainI ? 1.05 : 0.62) * Math.min(1.7, 0.72 + big * 0.42); front += flagOn(x, -top + 2, k, st.flag, ff.fill, i === mainI) + C(x, -top - 20 * k + 1, 2.4, '#f7c93f', 1.5); });
+    if (!tops.length) { front += L(`M${n1(H.xs + 5)} ${n1(-H.stT + 3)}V-52`, O, 5) + L(`M${n1(H.xs + 5)} ${n1(-H.stT + 3)}V-52`, LEGNO, 2.2) + flagOn(H.xs + 5, -34, 0.72, st.flag, ff.fill, true); }
+    // lume a poppa, cose sul ponte
+    const lk = Math.min(1.5, 0.62 + big * 0.36);
+    if (st.lume && NV.LUM[st.lume.k]) { const a = [[H.xs - (H.so || 0) + 6, -H.stT]]; if (S.oro === 2) a.push([H.xs + S.L * 0.1, -H.stT]); front += a.map(([x, y]) => `<g transform="translate(${n1(x)} ${n1(y)}) scale(${n1(lk * 10) / 10})"><circle cy="-28" r="26" fill="${st.lume.c[1]}" opacity=".24"/>${NV.LUM[st.lume.k][2](st.lume.c[0], st.lume.c[1])}</g>`).join(''); }
+    let crew = '';
+    if (S.studio) {
+      // festoni di lucine da un albero all'altro
+      tops.slice(1).forEach(([x, t], i) => { const [px, pt0] = tops[i], y0 = -pt0 * 0.93, y1 = -t * 0.93, mx = (px + x) / 2, my = Math.max(y0, y1) + 52; back += L(`M${n1(px)} ${n1(y0)}Q${n1(mx)} ${n1(my)} ${n1(x)} ${n1(y1)}`, O, 1.8); for (let k = 1; k < 9; k++) { const q = k / 9, a = (1 - q) * (1 - q), b = 2 * q * (1 - q), c = q * q; back += C(a * px + b * mx + c * x, a * y0 + b * my + c * y1 + 4, 3.8, ['#ffd34d', '#ff5fa2', '#8fe6d0', '#ff9a4a'][k % 4], 1.4); } });
+      crew += parlour(S.L * 0.075, H.deck(S.L * 0.075), opt.name === false ? '' : st.shop || '', st.stripe, opt.mirror) + bigGun(H.xb - S.L * 0.1, H.deck(H.xb - 4));
+    }
+    if (st.ponte && NV.PON[st.ponte.k] && S.L >= 200) { const x = S.studio ? S.L * 0.24 : S.L * (S.m.length > 2 ? 0.12 : -0.02) - (S.L < 260 ? S.L * 0.05 : 0); crew += `<g transform="translate(${n1(x)} ${n1(H.deck(x))}) scale(${n1(Math.min(1.25, 0.72 + big * 0.2) * 10) / 10})">${NV.PON[st.ponte.k][2](st.ponte.c[0], st.ponte.c[1])}</g>`; }
+    // il capitano
+    if (opt.cap) { const hgt = S.remi ? 84 : S.L < 170 ? 78 : 72 + S.D * 0.36, w = hgt * 208 / 322, x = S.remi ? 4 : S.s ? H.xs + S.L * (S.s[S.s.length - 1][0] * 0.55) : H.xs + S.L * (S.L > 190 ? 0.12 : 0.17), y = S.remi ? 22 : H.deck(x) + (S.L < 170 ? 16 : 3); crew += typeof opt.cap === 'string' ? `<image href="${opt.cap}" x="${n1(x - w / 2)}" y="${n1(y - hgt)}" width="${n1(w)}" height="${n1(hgt)}"/>` : `<svg x="${n1(x - w / 2)}" y="${n1(y - hgt)}" width="${n1(w)}" height="${n1(hgt)}" viewBox="-4 -26 208 322" overflow="visible">${opt.cap.raw}</svg>`; }
+
+    /* scafo: assi, fascia colorata, oblò, finestre, ringhiere */
+    const id = 'nh' + Math.random().toString(36).slice(2, 8);
+    let hu = '';
+    // ringhiera
+    const rail = (x0, x1, y) => { let g = ''; for (let x = x0 + 5; x < x1 - 2; x += 10) g += `M${n1(x)} ${n1(y)}v-9`; return L(g, O, 4) + L(g, st.trim, 1.7) + L(`M${n1(x0)} ${n1(y - 9)}H${n1(x1)}`, O, 5.4) + L(`M${n1(x0 + 1)} ${n1(y - 9)}H${n1(x1 - 1)}`, st.stripe, 2.4); };
+    if (H.steps.length) { const s = H.steps; hu += rail(s[0][0] + 2, H.xf != null ? H.xf - 2 : H.xb - 20, -S.D); s.forEach(([x, , b], i) => { hu += rail(s[i + 1] ? s[i + 1][0] + 2 : H.xs - H.so, x, -b); }); if (H.xf != null) hu += rail(H.xf, H.xb - 4, -(S.D + S.b[1])); }
+    hu += `<clipPath id="${id}"><path d="${H.d}"/></clipPath><path d="${H.d}" fill="${hf}"/><g clip-path="url(#${id})">`;
+    const sweep = (y, c, w, x = '') => L(`M${n1(H.xs - 30)} ${n1(-y - S.L * 0.028)}Q${n1(S.L * 0.05)} ${n1(-y + S.L * 0.036)} ${n1(H.xb + 40)} ${n1(-y - S.L * 0.05)}`, c, w, x);
+    const rows = Math.max(2, Math.round((S.D + 6) / 11)); for (let r = 0; r < rows + 4; r++) hu += sweep(S.D * 0.02 + r * 11, dk(hc, 0.34), 1.6, 'opacity=".55"');
+    const yW = S.D * (S.ports && S.ports.length > 2 ? 0.92 : S.ports && S.ports.length > 1 ? 0.88 : 0.72);
+    hu += sweep(yW, O, S.D * 0.12 + 7) + sweep(yW, st.stripe, S.D * 0.12 + 3);
+    if (S.ports && S.ports.length > 1) S.ports.slice(1).forEach((_, r) => { const y = yW - (r + 1) * (S.D * 0.29); hu += sweep(y, O, 5.4) + sweep(y, st.stripe, 2.2); });
+    if (S.s && S.s.length > 1) hu += L(`M${n1(H.xs - 30)} ${n1(-S.D - S.s[0][1] * 0.9)}H${n1(H.steps[0][0])}`, O, 5.4) + L(`M${n1(H.xs - 30)} ${n1(-S.D - S.s[0][1] * 0.9)}H${n1(H.steps[0][0])}`, st.stripe, 2.4);
+    hu += `<path d="M-900-7Q0-3 900-7V60H-900Z" fill="${O}" opacity=".25"/><path d="M-900-900H900V60H-900Z ${H.d}" transform="translate(-7 -4)" fill="${O}" fill-rule="evenodd" opacity=".18"/>`;
+    if (S.oro) { const g = '#f7c93f'; for (let x = H.xs + S.L * 0.05; x < (H.steps[0] ? H.steps[0][0] : 0) - 12; x += 26) hu += `<g transform="translate(${n1(x)} ${n1(-S.D - S.s[0][1] * 0.42)}) scale(.5)">${P(PI.LOGO.corona[1], g, 2.4)}</g>`; if (S.oro > 1) { hu += L(`M${n1(H.xb - S.L * 0.2)} ${n1(-S.D * 0.66)}q22-18 44-4t44-20t30-8M${n1(H.xb - S.L * 0.2)} ${n1(-S.D * 0.1)}q18-14 34-4t30-14`, O, 7) + L(`M${n1(H.xb - S.L * 0.2)} ${n1(-S.D * 0.66)}q22-18 44-4t44-20t30-8M${n1(H.xb - S.L * 0.2)} ${n1(-S.D * 0.1)}q18-14 34-4t30-14`, g, 3.6); } }
+    hu += '</g>';
+    // bocche dei cannoni: i portelli hanno il colore della fascia
+    if (S.ports) S.ports.forEach((n, r) => { const x0 = H.xs + S.L * 0.12, x1 = H.xb - S.L * (S.ports.length > 1 ? 0.27 : S.L > 280 ? 0.27 : 0.2), sz = S.ports.length > 2 ? 6 : S.ports.length > 1 ? 5 + S.D * 0.01 : 5.4 + S.D * 0.035; for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0.5, x = x0 + (x1 - x0) * t + (r % 2 ? 0 : 0), u = (x - H.xs) / S.L, y = -(S.ports.length > 1 ? yW - S.D * 0.145 - r * S.D * 0.29 : S.D * 0.36) + S.L * 0.03 * (4 * u * (1 - u)) - S.L * 0.018; hu += P(`M${n1(x - sz)} ${n1(y - sz)}h${n1(sz * 2)}v${n1(sz * 2)}h${n1(-sz * 2)}z`, '#3a2016', 2.2) + P(`M${n1(x - sz)} ${n1(y - sz)}h${n1(sz * 2)}l2-${n1(sz * 0.8)}h${n1(-sz * 2 - 4)}z`, st.stripe, 1.9) + C(x + 1, y + 0.6, n1(sz * 0.62), '#5b616c', 1.9) + C(x + 1.6, y + 0.6, n1(sz * 0.28), O, 0); } });
+    // finestre del castello di poppa
+    if (S.win && S.s) { const lv = S.s; let base = S.D; lv.forEach(([f, h], r) => { if (r < S.win && h > 13) { const a = H.xs + 8, b = H.xs + S.L * f - 9, n = Math.max(1, Math.floor((b - a) / 23)); for (let i = 0; i < n; i++) { const x = a + (b - a) * ((i + 0.5) / n), wy = -base - 3, wh = Math.min(16, h - 7); hu += P(`M${n1(x - 5.5)} ${n1(wy)}v${n1(-wh + 5)}q5.500-7 11 0v${n1(wh - 5)}z`, '#ffe08a', 2.1) + L(`M${n1(x)} ${n1(wy)}v${n1(-wh + 1.5)}M${n1(x - 5)} ${n1(wy - wh * 0.45)}h10`, O, 1.4); } } base += h; }); }
+    hu += `<path d="${H.d}" fill="none" stroke="${O}" stroke-width="3.200" stroke-linejoin="round"/>`;
+    if (!H.steps.length) hu += L(`M${n1(H.xs - S.L * 0.03)} ${-H.stT}Q${n1(S.L * 0.04)} ${n1(-S.D + (S.sag || 0) * 1.6)} ${n1(H.xb + S.rk)} ${-H.bowT}`, O, 7.4) + L(`M${n1(H.xs - S.L * 0.03)} ${-H.stT}Q${n1(S.L * 0.04)} ${n1(-S.D + (S.sag || 0) * 1.6)} ${n1(H.xb + S.rk)} ${-H.bowT}`, st.trim, 3.6);
+    // nome sulla murata di prua
+    if (st.name && opt.name !== false) { const far = S.L > 280, hh = Math.max(11, 9 + big * 6), w = Math.min(S.L * (far ? 0.19 : 0.32), 14 + st.name.length * hh * 0.5), x = far ? H.xb - S.L * 0.15 : S.L * 0.16, y = S.L < 170 ? -S.D * 0.5 : far ? -S.D * 0.4 : -S.D * 0.24; hu += P(`M${n1(x - w / 2)} ${n1(y - hh / 2)}H${n1(x + w / 2)}V${n1(y + hh / 2)}H${n1(x - w / 2)}Z`, '#fff4dc', 2) + (opt.mirror ? `<g transform="translate(${n1(2 * x)} 0) scale(-1 1)">${PI.word(st.name, x, y, hh * 0.92, w - 6, O)}</g>` : PI.word(st.name, x, y, hh * 0.92, w - 6, O)); }
+    // la galea: rostro di bronzo e una fila di remi per lato
+    if (S.gal) { hu += P(`M${n1(H.xb - S.L * 0.055)} -20L${n1(H.xb + S.L * 0.05)} -9L${n1(H.xb - S.L * 0.075)} 6Z`, '#d9962a', 2.8) + L(`M${n1(H.xb - S.L * 0.05)} -10L${n1(H.xb + S.L * 0.025)} -9`, '#fff3b0', 2); for (let i = 0; i < S.gal; i++) { const x = H.xs + S.L * 0.15 + i * S.L * 0.6 / (S.gal - 1), y = -S.D * 0.16; hu += L(`M${n1(x)} ${n1(y)}L${n1(x - 30)} 10`, O, 6.6) + L(`M${n1(x)} ${n1(y)}L${n1(x - 30)} 10`, LEGNO, 3.2) + C(x, y, 3.6, '#3a2016', 1.8); } }
+    // polena
+    let po = '';
+    if (st.polena && NV.POL[st.polena.k]) po = `<g transform="translate(${n1(H.xb + S.rk * 0.72)} ${n1(-H.bowT + (S.L < 170 ? 6 : 14 + big * 3))}) scale(${n1(Math.min(S.studio ? 2.3 : 1.75, 0.52 + big * (S.studio ? 0.72 : 0.5)) * 100) / 100})">${NV.POL[st.polena.k][2](st.polena.c[0], st.polena.c[1])}</g>`;
+    // remi della barchetta
+    let oars = '';
+    if (S.remi) oars = both((s) => `<g class="nv-oar o${s}"><path d="M${s * 6} -21L${s * 60 + 4} 7" stroke="${O}" stroke-width="6.400" stroke-linecap="round"/><path d="M${s * 6} -21L${s * 60 + 4} 7" stroke="${LEGNO}" stroke-width="3" stroke-linecap="round"/>${P(`M${s * 50 + 3} 1L${s * 72 + 4} 9L${s * 70 + 4} 17L${s * 48 + 3} 8Z`, LEGNO, 2.4)}</g>`);
+    const maxTop = Math.max(...tops.map((t) => t[1]), S.remi ? (opt.artSpot ? 142 : 72) : 60) + 30 * Math.min(1.7, 0.72 + big * 0.42);
+    const box = [H.xs - S.L * 0.09 - 14, -maxTop, 0, 0]; box[2] = sprT[0] + (st.polena ? 14 : 8) + (S.remi ? 26 : 0) - box[0]; box[3] = maxTop + 18;
+    const ghost = opt.ghost ? ' style="filter:brightness(0) opacity(.2)"' : '';
+    return { svg: `<defs>${defs}</defs><g class="nv-art"${ghost}>${back}${sails}${front}${crew}${hu}${po}${oars}</g>`, box, S, spot, deck: -S.D };
+  };
+  const wave = (x0, x1, y, a, c, w) => { let d = `M${n1(x0)} ${y}`; const n = Math.ceil((x1 - x0) / a); for (let i = 0; i < n; i++) d += `q${n1(a / 4)}-${n1(a * 0.14)} ${n1(a / 2)} 0t${n1(a / 2)} 0`; return [d, c, w]; };
+  // nave da sola con un filo d'acqua: per vetrine ed elenchi
+  NV.svg = (ship, opt = {}) => {
+    const r = NV.draw(ship, opt), b = r.box, a = Math.max(26, b[2] / 9), [d] = wave(b[0], b[0] + b[2], 3, a);
+    const sea = opt.sea === false ? '' : `<path d="${d}V${b[1] + b[3] + 20}H${n1(b[0])}Z" fill="#4fa3ab"/><path d="${d}" fill="none" stroke="#e9fbf8" stroke-width="${n1(Math.max(2, b[2] / 120))}" stroke-linecap="round"/>`;
+    return `<svg class="nv-svg" xmlns="http://www.w3.org/2000/svg" viewBox="${b.map(n1).join(' ')}"${opt.low ? ' preserveAspectRatio="xMidYMax meet"' : ''} aria-hidden="true">${r.svg}${sea}</svg>`;
+  };
+  // larghezza e altezza scritte dentro: serve a chi la disegna su una tela (js/battaglia.js)
+  NV.pic = (ship, opt, w) => { const r = NV.draw(ship, opt), b = r.box, h = w * b[3] / b[2]; return { u: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${b.map(n1).join(' ')}">${NV.FONT || ''}${r.svg}</svg>`), box: b, spot: r.spot, deck: r.deck, name: r.S.n }; };
+  NV.img = (ship, opt = {}) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(NV.svg(ship, opt));
+})(window.IM);
+
+})();
+/* js/merce.js */
+;(function () {
+/* InkyRoad — la merce delle botteghe: nomi, foto e prezzi dei pezzi unici.
+   Online i pezzi li fabbrica, li prezza e li vende il database (supabase/capitani.sql). Nella demo li fa questo file,
+   con le stesse regole: chi cambia un prezzo qui lo cambia anche là. */
+'use strict';
+(function (IM) {
+  const PI = IM.pir, NV = IM.navi, ME = IM.merce = {}, S = IM.S;
+  const { P, L, C, E, dk, lt, solid } = PI.k, O = PI.O;
+
+  /* ---------- quanto si guadagna (simulazione sulle regole vere dei dobloni, senza inviti e timbri) ---------- */
+  ME.RITMI = [['Ogni giorno, prendendo tutto', 136], ['Ogni giorno, con calma', 87], ['Tre volte a settimana', 36]];
+  ME.giorni = (n) => { const g = Math.ceil(n / ME.RITMI[1][1]); return g <= 1 ? 'un giorno' : g < 60 ? g + ' giorni' : g < 700 ? 'circa ' + Math.round(g / 30) + ' mesi' : 'circa ' + (g / 365).toFixed(1).replace('.', ',').replace(',0', '') + ' anni'; };
+
+  ME.RAR = [['Comune', 1, '#e4d3a6'], ['Raro', 2, '#8fcbe8'], ['Epico', 4, '#c9a2ea'], ['Leggendario', 9, '#f7c93f']];
+  const BASE = { maglia: 180, giacca: 180, gambe: 170, scarpe: 170, cintura: 140, testa: 180, viso: 150, orecchie: 130, piercing: 120, collo: 140, mano: 170, spalla: 260, schiena: 240, polena: 520, lume: 380, ponte: 460, vela: 420, bandiera: 280, carena: 800 };
+  const PAT = [['tinta', 'righe', 'pois', 'larghe', 'verticali'], ['quadri', 'onde', 'ancore', 'scacchi', 'rombi', 'stelle', 'cuori'], ['teschi', 'mimetico', 'fiamme', 'squame', 'fulmini'], ['oro', 'galassia', 'fantasma', 'lava']];
+  const METAL = ['#dfe7ec', '#f7c93f', '#d98a54', '#3a3d47', '#2fa7a0', '#c93a2e', '#8f55c4', '#f27fb0'];
+  const GEMMA = { '#dfe7ec': 'd\'argento', '#f7c93f': 'd\'oro', '#d98a54': 'di rame', '#3a3d47': 'di ferro nero', '#2fa7a0': 'di turchese', '#c93a2e': 'di corallo rosso', '#8f55c4': 'd\'ametista', '#f27fb0': 'di quarzo rosa' };
+  const NICK = ['Tempesta', 'Bonaccia', 'Libeccio', 'Mezzanotte', 'Sette Mari', 'Tramontana', 'Alba Nera', 'Vento in Poppa', 'Sirena', 'Capo Horn', 'Marea', 'Bucaniere', 'Stella Polare', 'Barracuda', 'Contrabbando', 'Mare Mosso', 'Naufragio', 'Tortuga', 'Scirocco', 'Relitto', 'Polvere da Sparo', 'Isola Persa', 'Grog', 'Fortuna'];
+  const LUCI = ['#ffe08a', '#ff9a4a', '#8fe6d0', '#9fd4f2', '#f5a6c8', '#c9a2ea', '#b8e04a'];
+
+  ME.MOT = { heart: 'Cuore', rose: 'Rosa', anchor: 'Ancora', swallow: 'Rondine', dagger: 'Pugnale', skull: 'Teschio', ship: 'Veliero', star: 'Stella', cherry: 'Ciliegie', snake: 'Serpente', koi: 'Carpa koi', wave: 'Onda', butterfly: 'Farfalla', lightning: 'Fulmine', lotus: 'Loto', mandala: 'Mandala', compass: 'Rosa dei venti', geometric: 'Geometrico', leaf: 'Ramo fiorito', lettering: 'Scritta', eye: 'Occhio', moon: 'Luna', wolf: 'Lupo', tiger: 'Tigre', dragon: 'Drago', fox: 'Volpe', cat: 'Gatto', diamond: 'Diamante', octopus: 'Polpo', sun: 'Sole', crown: 'Corona', key: 'Chiave', spider: 'Ragno', bee: 'Ape', flower: 'Fiore', oni: 'Maschera oni', panther: 'Pantera', ghost: 'Fantasmino', mushroom: 'Fungo', candle: 'Candela' };
+
+  ME.TG = { S: ['piccolo', 220], M: ['medio', 420], L: ['grande', 800] };
+
+  /* ---------- le botteghe ---------- */
+  ME.SHOP = {
+    ancora: { n: 'Sartoria dell\'Ancora', who: 'Nonna Gina', say: 'Ogni pezzo lo cucio una volta sola. Se te lo soffiano, non piangere da me.', slots: ['maglia', 'giacca', 'gambe', 'scarpe', 'cintura'], n1: 12 },
+    uncino: { n: 'Accessori dell\'Uncino', who: 'Mastro Uncino', say: 'Cappelli, bestiole e cianfrusaglie. Il pappagallo morde, io no.', slots: ['testa', 'viso', 'collo', 'orecchie', 'piercing', 'mano', 'spalla', 'schiena'], n1: 14 },
+    teschio: { n: 'Tatuaggi del Teschio', who: 'Ago d\'Osso', say: 'Ogni disegno lo faccio una volta sola, poi brucio il foglio. Il dolore è compreso nel prezzo.', slots: ['tat'], n1: 12 },
+    bussola: { n: 'Cantiere della Bussola', who: 'Mastro Chiodo', say: 'Portami i dobloni e ti allungo la barca.', slots: [] },
+    barile: { n: 'Vele e polene del Barile', who: 'Zia Bonaccia', say: 'La nave si vede da lontano. Falla guardare.', slots: ['polena', 'vela', 'bandiera', 'lume', 'ponte', 'carena'], n1: 12 },
+    palla: { n: 'Ricami del Pesce Palla', who: 'Filo & Cruna', say: 'Una parola corta o un disegnino. Sul resto ci pensa il mare.', slots: [] }
+  };
+  ME.SLOTN = { tat: 'Tatuaggi', polena: 'Polene', vela: 'Vele', bandiera: 'Bandiere', lume: 'Lumi di poppa', ponte: 'In coperta', carena: 'Scafi speciali' };
+  ME.slotName = (s) => ME.SLOTN[s] || (PI.SLOT[s] || [''])[0];
+  ME.isShip = (it) => ['polena', 'vela', 'bandiera', 'lume', 'ponte', 'carena'].includes(it.slot);
+
+  const pick = (r, a) => a[Math.floor(r() * a.length)];
+  const col = (r, not) => { let c; do { c = pick(r, PI.COL)[1]; } while (not && Math.abs(PI.lum(c) - PI.lum(not)) < 0.2); return c; };
+  // il nome si ricava dal pezzo: così il database tiene solo i dati e nessuno può scriverci dentro
+  ME.named = (it) => {
+    if (it.slot === 'tat') { it.name = ME.MOT[it.m] || 'Disegno'; it.sub = `${it.s}, ${(ME.TG[it.g] || ME.TG.S)[0]}`; }
+    else if (PI.SLOT[it.slot]) { const g = PI.GEAR[it.k] || { n: 'Pezzo' }, met = g.met || (['orecchie', 'piercing', 'collo'].includes(it.slot) && !['foulard', 'papillon', 'piuma'].includes(it.k)); it.name = met ? `${g.n} ${GEMMA[it.c[0]] || ''}` : `${g.n} ${it.r === 3 && it.p !== 'tinta' ? PI.PAT[it.p] : (it.p === 'tinta' ? '' : PI.PAT[it.p] + ' ') + colorName(it.c, it.p)}`; }
+    else if (it.slot === 'polena' || it.slot === 'ponte') it.name = `${((it.slot === 'polena' ? NV.POL : NV.PON)[it.k] || ['Pezzo'])[0]} ${it.r === 3 ? 'd\'oro' : PI.COLN(it.c[0])}`;
+    else if (it.slot === 'lume') it.name = (NV.LUM[it.k] || ['Lume'])[0];
+    else if (it.slot === 'bandiera') it.name = `Bandiera ${(PI.LOGO[it.l] || ['pirata'])[0].toLowerCase()} su ${PI.COLN(it.c[0])}`;
+    else it.name = `${it.slot === 'vela' ? 'Vele' : 'Scafo'} ${it.r === 3 ? PI.PAT[it.p] : PI.PAT[it.p] + ' ' + colorName(it.c, it.p)}`;
+    if (typeof it.nick === 'number') it.nick = NICK[it.nick % NICK.length];
+    return it;
+  };
+  const rarity = (r, max = 3) => { const x = r(); return Math.min(max, x < 0.54 ? 0 : x < 0.83 ? 1 : x < 0.96 ? 2 : 3); };
+  const colorName = (c, p) => (p === 'tinta' ? PI.COLN(c[0]) : `${PI.COLN(c[0])} e ${PI.COLN(c[1])}`);
+  const r10 = (n) => Math.round(n / 10) * 10;
+
+  // un pezzo nuovo per quella bottega. n = numero di serie
+  const make = (slot, r, n) => {
+    if (slot === 'tat') {
+      const rr = rarity(r, 2), s = pick(r, [['traditional', 'blackwork'], ['neotraditional', 'dotwork', 'traditional'], ['japanese', 'neotraditional']][rr]), g = pick(r, ['S', 'S', 'M', 'M', 'L', 'L']), m = pick(r, ME.motifs().filter((x) => s !== 'blackwork' || x !== 'rose')), f = pick(r, Object.keys(PI.CORNICI));
+      return { slot, k: 'tat', m, s, g, f, seed: 1 + Math.floor(r() * 9e6), r: rr, n, price: r10(ME.TG[g][1] * [1, 1.5, 2.5][rr]) };
+    }
+    const rr = rarity(r), it = { slot, r: rr, n };
+    let v = 1;
+    if (PI.SLOT[slot]) {
+      const ks = Object.keys(PI.GEAR).filter((k) => PI.GEAR[k].slot === slot); it.k = pick(r, ks); v = PI.GEAR[it.k].v;
+      if (PI.GEAR[it.k].met || (['orecchie', 'piercing', 'collo'].includes(slot) && !['foulard', 'papillon', 'piuma'].includes(it.k))) { it.c = [pick(r, rr ? METAL : METAL.slice(0, 4)), col(r), '#f7c93f']; it.p = 'tinta'; }
+      else { const a = col(r), b = col(r, a); it.p = PI.GEAR[it.k].flat ? 'tinta' : pick(r, PAT[rr]); it.c = [a, b, pick(r, ['#f7c93f', '#dfe7ec', '#f7c93f', '#d98a54'])]; }
+    } else if (slot === 'polena' || slot === 'ponte') {
+      const T = slot === 'polena' ? NV.POL : NV.PON; it.k = pick(r, Object.keys(T)); v = T[it.k][1]; const a = rr === 3 ? '#f7c93f' : col(r); it.c = [a, col(r, a)];
+    } else if (slot === 'lume') { it.k = pick(r, Object.keys(NV.LUM)); v = NV.LUM[it.k][1]; it.c = [pick(r, METAL), pick(r, LUCI)]; }
+    else { // vela, carena, bandiera
+      const a = col(r), b = col(r, a); it.k = slot; it.p = pick(r, slot === 'carena' && rr < 1 ? ['righe', 'larghe', 'verticali', 'scacchi'] : PAT[rr].filter((p) => p !== 'tinta')); it.c = [a, b];
+      if (slot === 'bandiera') { it.l = pick(r, Object.keys(PI.LOGO)); if (rr < 2) { it.p = 'tinta'; it.c = [a, b]; } it.lc = rr > 1 ? '#fbf7ee' : b; }
+    }
+    if (rr > 1) it.nick = pick(r, NICK);
+    it.price = r10(BASE[slot] * v * ME.RAR[rr][1]);
+    return it;
+  };
+  // il prezzo giusto di un pezzo: serve a controllare che app e database vadano d'accordo
+  ME.price = (it) => (it.slot === 'tat' ? r10(ME.TG[it.g][1] * [1, 1.5, 2.5][it.r]) : r10(BASE[it.slot] * (PI.SLOT[it.slot] ? PI.GEAR[it.k].v : ({ polena: NV.POL, ponte: NV.PON, lume: NV.LUM }[it.slot] || {})[it.k] ? { polena: NV.POL, ponte: NV.PON, lume: NV.LUM }[it.slot][it.k][1] : 1) * ME.RAR[it.r][1]));
+  ME.motifs = () => (ME._m || (ME._m = Object.keys(ME.MOT).filter((m) => m === 'heart' || IM.art.tattoo({ id: 'mt' + m, seed: 4, style: 'blackwork', motif: m }) !== IM.art.tattoo({ id: 'mth', seed: 4, style: 'blackwork', motif: 'heart' }))));
+  const keyOf = (it) => [it.slot, it.k, it.p || '', (it.c || []).slice(0, 2).join(), it.m || '', it.s || '', it.f || '', it.l || ''].join('|');
+
+  /* ---------- la baia: gli scaffali sono gli stessi per tutti ---------- */
+  const bay = ME.bay = () => S.data.bay || (S.data.bay = { n: 100, seen: {}, stock: {}, sold: {}, at: {} });
+  const fresh = (sid, slot) => { const b = bay(); for (let i = 0; i < 60; i++) { const n = b.n + 1, it = make(slot, IM.rng('pezzo' + n + sid + i), n), k = keyOf(it); if (b.seen[k]) continue; b.seen[k] = 1; b.n = n; it.id = 'u' + n; return ME.named(it); } return null; };
+  const slotFor = (sid, i) => { const s = ME.SHOP[sid].slots; return s[i % s.length]; };
+  const GENTE = ['Evita', 'Dave', 'Luna', 'Nico', 'Sara', 'Marco', 'Giulia', 'Bruno', 'Nadia'];
+  ME.stock = (sid) => {
+    const b = bay(), sh = ME.SHOP[sid]; if (!sh.slots.length) return [];
+    if (!b.stock[sid]) { b.stock[sid] = Array.from({ length: sh.n1 }, (_, i) => fresh(sid, slotFor(sid, i))).filter(Boolean); b.at[sid] = Date.now(); const x = b.stock[sid][4]; if (x) { x.sold = pick(Math.random, GENTE); } }
+    // mentre non ci sei gli altri comprano: i pezzi venduti spariscono e al loro posto ne arrivano di nuovi
+    else if (Date.now() - (b.at[sid] || 0) > 4 * 3600000) { b.at[sid] = Date.now(); b.stock[sid] = b.stock[sid].map((x, i) => (x.sold ? fresh(sid, slotFor(sid, i)) : x)); const x = b.stock[sid][Math.floor(Math.random() * b.stock[sid].length)]; if (x) x.sold = pick(Math.random, GENTE); }
+    return b.stock[sid];
+  };
+  // comprato: esce dallo scaffale e al suo posto ne arriva uno diverso
+  ME.take = (id) => { const b = bay(); for (const sid of Object.keys(b.stock)) { const i = b.stock[sid].findIndex((x) => x.id === id); if (i < 0) continue; const it = b.stock[sid][i], nw = fresh(sid, it.slot); if (nw) { nw.nuovo = 1; b.stock[sid][i] = nw; } else b.stock[sid].splice(i, 1); return it; } return null; };
+  ME.find = (id) => { const b = bay(); for (const sid of Object.keys(b.stock)) { const it = b.stock[sid].find((x) => x.id === id); if (it) return Object.assign({ sid }, it); } return null; };
+
+  /* ---------- vernici, ricami, nome ---------- */
+  ME.paint = (part, t) => r10({ hull: 90 + 45 * t, stripe: 60 + 30 * t, trim: 60 + 30 * t, sailc: 80 + 40 * t, flagc: 60 + 10 * t }[part]);
+  ME.RICAMO = { t: 120, l: 160 };
+  ME.emblem = (t) => r10(200 + 60 * t);
+  ME.NOME = 150;
+
+  /* ---------- la foto del pezzo ---------- */
+  ME.pic = (it) => {
+    const sv = (v, s, d = '') => `<svg class="pi-solo" viewBox="${v}" aria-hidden="true"><defs>${d}</defs>${s}</svg>`;
+    if (it.slot === 'tat') return `<svg class="pi-solo tat" viewBox="0 0 100 100" aria-hidden="true">${PI.tatArt(it)}</svg>`;
+    if (PI.SLOT[it.slot]) return PI.solo(it);
+    if (it.slot === 'polena') return sv('-42 -60 112 108', NV.POL[it.k][2](it.c[0], it.c[1]));
+    if (it.slot === 'lume') return sv('-34 -64 68 70', `<circle cy="-28" r="26" fill="${it.c[1]}" opacity=".35"/>` + NV.LUM[it.k][2](it.c[0], it.c[1]));
+    if (it.slot === 'ponte') return sv('-44 -70 96 78', NV.PON[it.k][2](it.c[0], it.c[1]));
+    const f = PI.fill(it, it.slot === 'carena' ? 1.1 : 1);
+    if (it.slot === 'vela') return sv('-6 -8 128 104', solid('M8 4H100C116 32 116 66 104 90Q58 74 4 90C22 66 22 32 8 4Z', f.fill, 3, 8) + L('M0 3H110', O, 8) + L('M1 3H109', '#c98d4e', 4), f.defs);
+    if (it.slot === 'bandiera') return sv('-8 -10 116 92', L('M4 78V-2', O, 8) + L('M4 78V-2', '#c98d4e', 4) + solid('M6 2C30-10 50 14 96 2V50C50 62 30 38 6 50Z', f.fill, 3, 6) + PI.logo(it.l, 50, 27, 34, it.lc || '#fbf7ee'), f.defs);
+    return sv('-4 -6 128 84', solid('M2 8Q60 24 118 0C112 34 98 62 82 72H20C10 56 4 34 2 8Z', f.fill, 3, 7) + L('M2 8Q60 24 118 0', O, 8) + L('M2 8Q60 24 118 0', '#6b3f1d', 4), f.defs);
+  };
+})(window.IM);
+
+})();
+/* js/battaglia.js */
+;(function () {
+/* InkyRoad — le battaglie navali, disegnate come un cartone animato su una tela.
+   Due usi, stesso motore:
+   - BT.vote(...)  le votazioni: due navi uguali, due tatuaggi anonimi. Si tocca la preferita, spara e l'altra affonda.
+   - BT.show(...)  la finale di un contest già deciso: navi vere, capitani a bordo, mosse speciali e il tatuaggio che prende vita.
+   Le navi sono immagini preparate una volta (NV.pic): a ogni fotogramma si spostano e basta. Fumo, schegge, onde e parole
+   si disegnano qui. Chi ha chiesto meno movimento vede la stessa storia senza scosse né lampi. */
+'use strict';
+(function (IM) {
+  const BT = IM.bt = {}, NV = IM.navi, PI = IM.pir, O = '#2b1a10';
+  const R = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], TAU = Math.PI * 2;
+  const E = { out: (t) => 1 - Math.pow(1 - t, 3), in: (t) => t * t * t, io: (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2), back: (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); }, el: (t) => (t === 0 || t === 1 ? t : Math.pow(2, -9 * t) * Math.sin((t * 10 - 0.75) * TAU / 3) + 1), lin: (t) => t };
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const load = (u) => new Promise((ok) => { if (!u) return ok(null); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; });
+  // un disegno vettoriale su una tela si ricalcola a ogni fotogramma: lo trasformo una volta in una fotografia
+  const shot = (im, w, h) => { if (!im) return null; const k = document.createElement('canvas'); k.width = Math.max(1, Math.round(w || im.naturalWidth)); k.height = Math.max(1, Math.round(h || im.naturalHeight)); k.getContext('2d').drawImage(im, 0, 0, k.width, k.height); return k; };
+  // il carattere dei nomi, messo dentro le immagini delle navi
+  const font = async () => { if (NV.FONT !== undefined) return; NV.FONT = ''; try { const b = new Uint8Array(await (await fetch('font/pirataone.woff2')).arrayBuffer()); let s = ''; b.forEach((x) => { s += String.fromCharCode(x); }); NV.FONT = `<style>@font-face{font-family:'Pirata One';src:url(data:font/woff2;base64,${btoa(s)})}</style>`; } catch (e) { /* resta il carattere di riserva */ } };
+
+  /* ================= IL MOTORE ================= */
+  const scene = (host, sky) => {
+    const cv = document.createElement('canvas'); cv.className = 'bt-cv'; host.prepend(cv);
+    const c = cv.getContext('2d'), soft = calm();
+    const s = { cv, c, W: 0, H: 0, t: 0, speed: 1, ships: [], parts: [], fly: [], words: [], over: [], shake: 0, flash: 0, dark: 0, lines: 0, rays: 0, zoom: 1, fx: 0.5, fy: 0.5, live: true, soft, ink: [], tent: [], big: null, sky: sky || 'sera' };
+    // quanti punti disegnare: al massimo un milione e mezzo, e meno se il telefono fatica
+    let ease = 1, slow = 0;
+    const size = () => { const r = host.getBoundingClientRect(), d = Math.max(0.7, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1.5e6 / Math.max(1, r.width * r.height))) * ease); s.W = r.width; s.H = r.height; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); s.d = d; s.port = r.height > r.width * 0.95; if (s.place) s.place(); };
+    s.size = size; size(); window.addEventListener('resize', size);
+    // tempo della scena: le attese e i movimenti seguono il rallentatore
+    const jobs = [];
+    s.wait = (d) => new Promise((ok) => jobs.push({ at: s.t + d, ok }));
+    s.go = (o, to, d, ez = 'out') => new Promise((ok) => { const from = {}; Object.keys(to).forEach((k) => { from[k] = o[k]; }); jobs.push({ o, to, from, t0: s.t, d, ez: E[ez], ok }); });
+    let last = performance.now();
+    const loop = (now) => {
+      if (!s.live) return; const gap = now - last, real = Math.min(0.05, gap / 1000); last = now;
+      if (gap > 30 && gap < 250) { if (++slow > 45 && ease > 0.55) { ease *= 0.8; slow = 0; size(); } } else if (slow > 0) slow -= 0.5; const dt = real * s.speed; s.t += dt; s.dt = dt;
+      for (let i = jobs.length - 1; i >= 0; i--) { const j = jobs[i]; if (j.at != null) { if (s.t >= j.at) { jobs.splice(i, 1); j.ok(); } } else { const k = Math.min(1, (s.t - j.t0) / j.d), e = j.ez(k); Object.keys(j.to).forEach((p) => { j.o[p] = j.from[p] + (j.to[p] - j.from[p]) * e; }); if (k >= 1) { jobs.splice(i, 1); j.ok(); } } }
+      s.shake = Math.max(0, s.shake - real * 34); s.flash = Math.max(0, s.flash - real * 4.2);
+      paint(s); requestAnimationFrame(loop);
+    };
+    s.start = () => requestAnimationFrame((n) => { last = n; loop(n); });
+    s.stop = () => { s.live = false; window.removeEventListener('resize', size); cv.remove(); };
+    return s;
+  };
+
+  /* ---------- cielo, mare, onde ---------- */
+  const SKY = { alba: ['#7cc3dc', '#cdebe6', '#ffe9b0'], sera: ['#2a2f63', '#8a4f94', '#ff9a6a'], notte: ['#141a38', '#2b3a6e', '#5f7fb0'], tempesta: ['#2c3440', '#53616e', '#93a3a5'] };
+  const SEA = { alba: ['#6fb9bd', '#4fa3ab', '#2f7f8a'], sera: ['#5a7fa8', '#3f6a92', '#274c74'], notte: ['#345a86', '#26456e', '#162c4c'], tempesta: ['#6b8b90', '#4d7078', '#2e4d57'] };
+  const waveLine = (s, y, amp, len, v, ph) => { const c = s.c; c.beginPath(); c.moveTo(-40, s.H + 60); for (let x = -40; x <= s.W + 40; x += 12) c.lineTo(x, y + Math.sin((x + s.t * v) / len * TAU + ph) * amp + Math.sin((x - s.t * v * 0.6) / (len * 2.3) * TAU) * amp * 0.6); c.lineTo(s.W + 40, s.H + 60); c.closePath(); };
+  const sea = (s, y, i, amp) => { const c = s.c, col = SEA[s.sky]; waveLine(s, y, amp, 120 + i * 40, 34 + i * 18, i); const g = c.createLinearGradient(0, y, 0, y + s.H * 0.42); g.addColorStop(0, col[i]); g.addColorStop(1, col[Math.min(2, i + 1)]); c.fillStyle = g; c.fill(); c.lineWidth = 3 + i; c.strokeStyle = 'rgba(233,251,248,.92)'; c.stroke(); };
+  const backdrop = (s) => {
+    const c = s.c, W = s.W, H = s.H, col = SKY[s.sky], hz = s.hz, g = c.createLinearGradient(0, 0, 0, hz); g.addColorStop(0, col[0]); g.addColorStop(0.6, col[1]); g.addColorStop(1, col[2]); c.fillStyle = g; c.fillRect(-60, -60, W + 120, hz + 90);
+    const sx = W * (s.port ? 0.17 : 0.5), sy = hz * (s.port ? 0.34 : 0.5), r = Math.min(W, H) * 0.075;
+    c.save(); c.translate(sx, sy); c.rotate(s.t * 0.08); c.fillStyle = 'rgba(255,242,176,.16)'; for (let i = 0; i < 10; i++) { c.rotate(TAU / 10); c.beginPath(); c.moveTo(0, 0); c.lineTo(-r * 0.7, -Math.max(W, H)); c.lineTo(r * 0.7, -Math.max(W, H)); c.fill(); } c.restore();
+    c.beginPath(); c.arc(sx, sy, r, 0, TAU); c.fillStyle = s.sky === 'notte' ? '#f3f0dd' : '#fff2b0'; c.fill(); c.lineWidth = 3; c.strokeStyle = O; c.stroke();
+    if (s.sky === 'notte' || s.sky === 'sera') { c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 26; i++) { const k = 0.6 + 0.4 * Math.sin(s.t * 2 + i); c.beginPath(); c.arc((i * 137) % W, (i * 71) % (hz * 0.55), 1.5 * k, 0, TAU); c.fill(); } }
+    for (let i = 0; i < 4; i++) { const w = W * (0.16 + (i % 2) * 0.07), x = ((i * 0.31 * W + s.t * (6 + i * 3)) % (W + w * 2)) - w, y = hz * (0.2 + ((i * 0.27) % 0.5)); cloud(c, x, y, w, s.sky === 'tempesta' ? '#7d8b92' : s.sky === 'sera' ? '#f6c3b0' : s.sky === 'notte' ? '#4a5f92' : '#fff'); }
+  };
+  const cloud = (c, x, y, w, f) => { const b = [[0, 0, 0.2], [0.22, -0.13, 0.25], [0.48, -0.06, 0.22], [0.68, 0.02, 0.17], [0.36, 0.02, 0.2]]; c.fillStyle = O; b.forEach((k) => { c.beginPath(); c.arc(x + k[0] * w, y + k[1] * w, k[2] * w * 0.62 + 3, 0, TAU); c.fill(); }); c.fillRect(x - 0.06 * w, y + 0.02 * w, w * 0.8, 0.11 * w + 3); c.fillStyle = f; b.forEach((k) => { c.beginPath(); c.arc(x + k[0] * w, y + k[1] * w, k[2] * w * 0.62, 0, TAU); c.fill(); }); c.fillRect(x - 0.05 * w, y + 0.02 * w, w * 0.78, 0.11 * w); c.fillRect(x + 0.05 * w, y - 0.08 * w, w * 0.56, 0.14 * w); };
+
+  /* ---------- una nave in scena ---------- */
+  const newShip = (o) => Object.assign({ x: 0, y: 0, s: 1, flip: false, rot: 0, dy: 0, ox: 0, sx: 1, sy: 1, sink: 0, fall: 0, holes: [], glow: 0, phase: R(0, 6), hot: 0, show: 1, artOn: 1 }, o);
+  const toWorld = (a, x, y) => ({ x: a.x + a.ox + (a.flip ? -1 : 1) * x * a.s, y: a.y + a.dy + y * a.s });
+  const drawShip = (s, a) => {
+    const c = s.c, b = a.p.box, bob = Math.sin(s.t * 1.5 + a.phase); if (!a.show) return;
+    c.save(); c.translate(a.x + a.ox, a.y + a.dy + bob * 3 + a.sink * b[3] * a.s * 1.06); c.rotate((a.flip ? -1 : 1) * a.rot + bob * 0.014); c.scale((a.flip ? -1 : 1) * a.s * a.sx, a.s * a.sy);
+    if (a.glow > 0) { c.save(); c.globalAlpha = a.glow * 0.7; const sp = a.p.spot, g = c.createRadialGradient(sp.x, sp.y, sp.r * 0.4, sp.x, sp.y, sp.r * 3.4); g.addColorStop(0, '#fff6c8'); g.addColorStop(1, 'rgba(255,211,77,0)'); c.fillStyle = g; c.fillRect(sp.x - sp.r * 3.4, sp.y - sp.r * 3.4, sp.r * 6.8, sp.r * 6.8); c.restore(); }
+    const im = a.img, iw = im ? im.width : 0, ih = im ? im.height : 0, cut = (a.p.deck - 4 - b[1]) / b[3];
+    if (im && a.fall > 0) { // l'alberatura si spezza e cade, lo scafo resta
+      c.save(); c.translate(b[0] + b[2] * 0.5, a.p.deck); c.rotate(-a.fall * 1.25); c.translate(-(b[0] + b[2] * 0.5), -a.p.deck); c.drawImage(im, 0, 0, iw, ih * cut, b[0], b[1], b[2], b[3] * cut); art(s, a); c.restore(); c.drawImage(im, 0, ih * cut, iw, ih * (1 - cut), b[0], b[1] + b[3] * cut, b[2], b[3] * (1 - cut));
+    } else if (im) { c.drawImage(im, b[0], b[1], b[2], b[3]); art(s, a); }
+    a.holes.forEach((h) => { c.fillStyle = O; star(c, h.x, h.y, h.r, h.r * 0.62, 9, h.a); c.fill(); c.fillStyle = '#120b08'; star(c, h.x, h.y, h.r * 0.68, h.r * 0.42, 9, h.a); c.fill(); });
+    if (a.hot > 0) { c.globalAlpha = a.hot * 0.5; c.globalCompositeOperation = 'source-atop'; }
+    c.restore();
+  };
+  const art = (s, a) => {
+    const c = s.c, k = a.p.spot; if (!k || !a.artOn) return;
+    c.save(); c.translate(k.x, k.y); if (a.flip) c.scale(-1, 1); disc(c, a.art, k.r, a.bg); c.restore();
+  };
+  // il tatuaggio nel suo tondo, con la cornice
+  const disc = (c, im, r, bg) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = bg || '#fff4dc'; c.fill(); if (im) { c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); const w = im.width || 100, h = im.height || 100, z = im.photo ? Math.max(2 * r / w, 2 * r / h) : 2 * r * 0.9 / Math.max(w, h); c.drawImage(im, -w * z / 2, -h * z / 2, w * z, h * z); c.restore(); } c.beginPath(); c.arc(0, 0, r, 0, TAU); c.lineWidth = Math.max(2.5, r * 0.07); c.strokeStyle = O; c.stroke(); };
+  const star = (c, x, y, r1, r2, n, a = 0) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1, q = a + i * Math.PI / n; c.lineTo(x + Math.cos(q) * r, y + Math.sin(q) * r); } c.closePath(); };
+
+  /* ---------- fumo, schegge, schizzi, monete ---------- */
+  const puff = (s, x, y, n, o = {}) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'puff', x: x + R(-6, 6), y: y + R(-6, 6), vx: R(-1, 1) * (o.v || 60) + (o.dx || 0), vy: R(-1, 0.6) * (o.v || 60) - (o.up || 0), r: 2, R: R(0.6, 1.2) * (o.r || 24), t: 0, d: R(0.6, 1.15) * (o.d || 0.9), c: pick(o.c || ['#fff', '#f3ead8', '#ded3bf']) }); };
+  const chips = (s, x, y, n, f = 1) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'chip', x, y, vx: R(-260, 260) * f, vy: R(-420, -90) * f, a: R(0, 6), va: R(-12, 12), w: R(8, 26), h: R(4, 8), t: 0, d: R(0.9, 1.5), c: pick(['#a86c33', '#8b5a2b', '#c98d4e', '#fff4dc']) }); };
+  const drops = (s, x, y, n, f = 1) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'drop', x: x + R(-14, 14), y, vx: R(-170, 170) * f, vy: R(-460, -160) * f, r: R(3, 8), t: 0, d: 1.3, c: pick(['#e9fbf8', '#9fd9df', '#6fb9bd']) }); };
+  const coins = (s, n) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'coin', x: R(0, s.W), y: R(-s.H * 0.5, -20), vx: R(-20, 20), vy: R(120, 260), r: R(8, 13), t: 0, a: R(0, 6), d: 4 }); };
+  const paper = (s, n) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'chip', x: R(0, s.W), y: R(-s.H * 0.4, 0), vx: R(-40, 40), vy: R(60, 200), g: 40, a: R(0, 6), va: R(-8, 8), w: R(8, 14), h: R(6, 10), t: 0, d: 3.6, c: pick(['#ff7a1a', '#ffd34d', '#d23b2b', '#3fae5f', '#2f6fb5', '#f0a2c0']) }); };
+  const parts = (s) => {
+    const c = s.c, dt = s.dt || 0, pf = [];
+    s.parts = s.parts.filter((p) => (p.t += dt) < p.d);
+    s.parts.forEach((p) => {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.k === 'puff') { p.vx *= 1 - 2.2 * dt; p.vy *= 1 - 2.2 * dt; const k = p.t / p.d; p.r = p.R * (k < 0.3 ? E.out(k / 0.3) : 1 - E.in((k - 0.3) / 0.7)); if (p.r > 0.6) pf.push(p); return; }
+      p.vy += (p.g == null ? 760 : p.g) * dt;
+      if (p.k === 'chip') { p.a += p.va * dt; c.save(); c.translate(p.x, p.y); c.rotate(p.a); c.scale(1, p.g ? Math.cos(p.a * 2) : 1); c.fillStyle = p.c; c.lineWidth = 2; c.strokeStyle = O; c.beginPath(); c.rect(-p.w / 2, -p.h / 2, p.w, p.h); c.fill(); if (!p.g) c.stroke(); c.restore(); }
+      else if (p.k === 'drop') { c.beginPath(); c.arc(p.x, p.y, p.r * (1 - p.t / p.d * 0.6), 0, TAU); c.fillStyle = p.c; c.fill(); }
+      else if (p.k === 'coin') { p.vy = Math.min(p.vy, 320); p.a += 7 * dt; const w = Math.abs(Math.cos(p.a)); c.save(); c.translate(p.x, p.y); c.scale(Math.max(0.12, w), 1); c.beginPath(); c.arc(0, 0, p.r, 0, TAU); c.fillStyle = '#ffd34d'; c.fill(); c.lineWidth = 2.4; c.strokeStyle = O; c.stroke(); c.beginPath(); c.arc(0, 0, p.r * 0.55, 0, TAU); c.lineWidth = 1.6; c.strokeStyle = '#c98a12'; c.stroke(); c.restore(); }
+    });
+    // le nuvolette si fondono in una sola: prima tutti i bordi, poi tutti i pieni
+    c.fillStyle = O; pf.forEach((p) => { c.beginPath(); c.arc(p.x, p.y, p.r + 2.6, 0, TAU); c.fill(); }); pf.forEach((p) => { c.beginPath(); c.arc(p.x, p.y, p.r, 0, TAU); c.fillStyle = p.c; c.fill(); });
+  };
+
+  /* ---------- parole da fumetto ---------- */
+  const word = (s, txt, x, y, o = {}) => s.words.push({ txt, x: Math.max(80, Math.min(s.W - 80, x)), y: Math.max(70, y), t: 0, d: o.d || 0.95, z: o.z || 1, a: R(-0.2, 0.12), c: o.c || pick(['#ffd34d', '#ff7a1a', '#8fe6d0', '#fff4dc']) });
+  const words = (s) => { const c = s.c, dt = s.dt || 0; s.words = s.words.filter((w) => (w.t += dt) < w.d); s.words.forEach((w) => { const k = w.t / w.d, z = (k < 0.45 ? E.el(k / 0.45) : k > 0.82 ? 1 - (k - 0.82) / 0.18 : 1) * w.z * Math.min(1.25, s.W / 420), fs = 44; c.save(); c.translate(w.x, w.y); c.rotate(w.a); c.scale(z, z); c.font = `700 ${fs}px Fredoka, sans-serif`; const tw = c.measureText(w.txt).width; c.save(); c.scale(1, Math.min(0.62, 78 / (tw * 0.86))); c.fillStyle = O; star(c, 6, 9, tw * 0.86, tw * 0.6, 13, 0.1); c.fill(); c.fillStyle = w.c; star(c, 0, 0, tw * 0.86, tw * 0.6, 13, 0.1); c.fill(); c.lineWidth = 4.5; c.strokeStyle = O; c.stroke(); c.restore(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 11; c.strokeStyle = O; c.strokeText(w.txt, 0, 2); c.fillStyle = '#fff'; c.fillText(w.txt, 0, 2); c.restore(); }); };
+
+  /* ---------- quello che vola: palle, bombe d'inchiostro, squali, ancore, barili ---------- */
+  const THING = {
+    palla: (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = '#35323b'; c.fill(); c.lineWidth = 3; c.strokeStyle = O; c.stroke(); c.beginPath(); c.arc(-r * 0.34, -r * 0.36, r * 0.24, 0, TAU); c.fillStyle = '#fff'; c.fill(); },
+    inchiostro: (c, r) => { c.fillStyle = O; c.beginPath(); c.moveTo(0, -r * 1.7); c.bezierCurveTo(r * 0.4, -r * 0.7, r * 1.25, -r * 0.1, r * 1.1, r * 0.5); c.bezierCurveTo(r, r * 1.35, -r, r * 1.35, -r * 1.1, r * 0.5); c.bezierCurveTo(-r * 1.25, -r * 0.1, -r * 0.4, -r * 0.7, 0, -r * 1.7); c.fill(); c.fillStyle = '#5b3f8f'; c.beginPath(); c.ellipse(-r * 0.36, r * 0.3, r * 0.24, r * 0.42, 0.4, 0, TAU); c.fill(); c.save(); c.scale(r / 15, r / 15); c.translate(1, 6); c.fillStyle = '#fff4dc'; c.fill(new Path2D(PI.LOGO.teschio[1]), 'evenodd'); c.restore(); },
+    svg: (c, r, t) => { if (t.im) c.drawImage(t.im, -r * 1.7, -r * 1.7, r * 3.4, r * 3.4); else THING.palla(c, r); }
+  };
+  const SVGS = {
+    squalo: `<path d="M8 54C18 30 52 16 92 34C88 46 74 54 58 58L70 70C50 72 24 66 8 54Z" fill="#7f95a5" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M40 28L48 6L60 26ZM8 54L-2 40L4 64ZM36 62L28 80L48 66Z" fill="#7f95a5" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M90 36L62 46L78 56Z" fill="#8e2430" stroke="${O}" stroke-width="2.500"/><path d="M88 37l-5 6l-4-3l-4 7l-4-4M77 55l-4-5l-4 2" fill="#fff" stroke="#fff" stroke-width="2"/><circle cx="66" cy="34" r="3.500" fill="${O}"/>`,
+    ancora: `<g transform="translate(50 50) scale(3.500)"><path d="${PI.LOGO.ancora[1]}" fill="#8b98a3" fill-rule="evenodd" stroke="${O}" stroke-width="1.100" stroke-linejoin="round"/></g>`,
+    barile: `<path d="M24 18H76C88 36 88 64 76 82H24C12 64 12 36 24 18Z" fill="#b8742f" stroke="${O}" stroke-width="4"/><path d="M16 34H84M16 66H84" stroke="${O}" stroke-width="6"/><path d="M16 34H84M16 66H84" stroke="#8b98a3" stroke-width="2.500"/><text x="50" y="58" font-family="sans-serif" font-weight="900" font-size="20" text-anchor="middle" fill="#fff4dc" stroke="${O}" stroke-width="4" paint-order="stroke">XXX</text>`,
+    polpo: `<path d="M50 50C20 60 10 40 8 66M50 50C34 80 22 74 20 92M50 50C50 84 44 84 48 96M50 50C70 80 78 74 80 92M50 50C80 60 90 40 92 66" fill="none" stroke="${O}" stroke-width="15" stroke-linecap="round"/><path d="M50 50C20 60 10 40 8 66M50 50C34 80 22 74 20 92M50 50C50 84 44 84 48 96M50 50C70 80 78 74 80 92M50 50C80 60 90 40 92 66" fill="none" stroke="#e0665a" stroke-width="9" stroke-linecap="round"/><path d="M22 52C16 4 84 4 78 52Q50 72 22 52Z" fill="#e0665a" stroke="${O}" stroke-width="4"/><circle cx="38" cy="38" r="8" fill="#fff" stroke="${O}" stroke-width="3"/><circle cx="62" cy="38" r="8" fill="#fff" stroke="${O}" stroke-width="3"/><circle cx="40" cy="39" r="4" fill="${O}"/><circle cx="64" cy="39" r="4" fill="${O}"/>`,
+    macchinetta: `<g transform="rotate(-52 50 50)"><path d="M42 58H58L53 84L50 96L47 84Z" fill="#dfe7ec" stroke="${O}" stroke-width="3.500"/><path d="M34 22H70V32H62V60H34Z" fill="#c93a2e" stroke="${O}" stroke-width="3.500"/><circle cx="46" cy="42" r="8" fill="#e8a13a" stroke="${O}" stroke-width="3"/><circle cx="62" cy="42" r="8" fill="#e8a13a" stroke="${O}" stroke-width="3"/><path d="M30 12H74V22H30Z" fill="#f7c93f" stroke="${O}" stroke-width="3.500"/></g>`
+  };
+  let bag = null; const things = async () => { if (bag) return bag; bag = {}; await Promise.all(Object.keys(SVGS).map(async (k) => { bag[k] = shot(await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="-6 -2 112 104">${SVGS[k]}</svg>`))); })); return bag; };
+  // lancio ad arco. Torna quando arriva
+  const shoot = (s, kind, a, b, o = {}) => new Promise((ok) => { const f = { kind, x0: a.x, y0: a.y, x1: b.x, y1: b.y, h: o.h == null ? Math.max(90, s.H * 0.16) : o.h, r: o.r || 12, t: 0, d: o.d || 0.6, spin: o.spin || 0, im: bag && bag[kind], ok, trail: 0, face: b.x < a.x }; s.fly.push(f); });
+  const flying = (s) => { const c = s.c, dt = s.dt || 0; s.fly = s.fly.filter((f) => { f.t += dt; const k = Math.min(1, f.t / f.d), x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k - Math.sin(k * Math.PI) * f.h, nx = f.x0 + (f.x1 - f.x0) * Math.min(1, k + 0.03), ny = f.y0 + (f.y1 - f.y0) * Math.min(1, k + 0.03) - Math.sin(Math.min(1, k + 0.03) * Math.PI) * f.h; if ((f.trail += dt) > 0.028) { f.trail = 0; puff(s, x, y, 1, { r: f.r * 0.85, v: 14, d: 0.5, c: f.kind === 'inchiostro' ? ['#4a3a63', '#2c2438'] : ['#fff', '#efe6d4'] }); } c.save(); c.translate(x, y); if (f.spin) c.rotate(f.t * f.spin); else if (f.kind === 'inchiostro') c.rotate(Math.sin(f.t * 13) * 0.4); else { c.rotate(Math.atan2(ny - y, nx - x)); if (f.kind === 'squalo' && f.face) c.scale(1, -1); } c.scale(1.12, 0.92); (THING[f.kind] || THING.svg)(c, f.r, f); c.restore(); if (k >= 1) { f.ok(); return false; } return true; }); };
+
+  /* ---------- il kraken e l'onda gigante ---------- */
+  const tentacles = (s) => { const c = s.c; s.tent.forEach((T) => { if (T.p <= 0) return; const n = 34, pts = []; for (let i = 0; i <= n; i++) { const u = i / n, h = T.h * T.p; pts.push([T.x + Math.sin(u * 3.1 + s.t * 2.2 + T.ph) * T.w * 0.9 * u + T.lean * u * u * T.h * 0.5 * T.p, T.y - u * h + (u > 0.72 ? (u - 0.72) * (u - 0.72) * h * 3.4 : 0), T.w * (1 - u * 0.78)]); } c.fillStyle = O; pts.forEach((q) => { c.beginPath(); c.arc(q[0], q[1], q[2] / 2 + 3.2, 0, TAU); c.fill(); }); c.fillStyle = '#d9574f'; pts.forEach((q) => { c.beginPath(); c.arc(q[0], q[1], q[2] / 2, 0, TAU); c.fill(); }); c.fillStyle = '#f7b3a6'; pts.forEach((q, i) => { if (i % 3 === 1) { c.beginPath(); c.arc(q[0] + T.side * q[2] * 0.2, q[1], q[2] * 0.17, 0, TAU); c.fill(); } }); }); };
+  const krakenHead = (s) => { const K = s.kr; if (!K || K.p <= 0) return; const c = s.c, w = K.w, y = K.y + (1 - K.p) * w * 1.2; c.save(); c.translate(K.x, y); c.lineWidth = 5; c.strokeStyle = O; c.fillStyle = '#d9574f'; c.beginPath(); c.moveTo(-w * 0.5, w * 0.2); c.bezierCurveTo(-w * 0.72, -w * 0.95, w * 0.72, -w * 0.95, w * 0.5, w * 0.2); c.closePath(); c.fill(); c.stroke(); [-1, 1].forEach((k) => { c.beginPath(); c.arc(k * w * 0.2, -w * 0.2, w * 0.13, 0, TAU); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 4; c.stroke(); c.beginPath(); c.arc(k * w * 0.2 + Math.sin(s.t * 3) * w * 0.03, -w * 0.18, w * 0.06, 0, TAU); c.fillStyle = O; c.fill(); c.beginPath(); c.moveTo(k * w * 0.05, -w * 0.31); c.lineTo(k * w * 0.36, -w * 0.4); c.lineWidth = 6; c.stroke(); }); c.fillStyle = '#f7b3a6'; [[-0.3, -0.5, 0.05], [0.1, -0.6, 0.06], [0.33, -0.46, 0.04]].forEach((q) => { c.beginPath(); c.arc(q[0] * w, q[1] * w, q[2] * w, 0, TAU); c.fill(); }); c.restore(); };
+  const giantWave = (s) => { const v = s.big; if (!v) return; const c = s.c, h = v.h; c.save(); c.translate(v.x, v.y); if (v.dir < 0) c.scale(-1, 1); c.lineJoin = 'round'; c.lineWidth = 5; c.strokeStyle = O; c.beginPath(); c.moveTo(-h * 1.6, h * 0.5); c.bezierCurveTo(-h * 0.9, h * 0.1, -h * 0.7, -h * 0.9, h * 0.1, -h); c.bezierCurveTo(h * 0.7, -h, h * 0.8, -h * 0.4, h * 0.42, -h * 0.3); c.bezierCurveTo(h * 0.5, -h * 0.62, h * 0.1, -h * 0.66, 0, -h * 0.3); c.bezierCurveTo(-h * 0.1, 0, h * 0.2, h * 0.3, h * 0.7, h * 0.5); c.closePath(); c.fillStyle = '#2c64a6'; c.fill(); c.stroke(); c.strokeStyle = '#9fd4f2'; c.lineWidth = 6; c.beginPath(); c.moveTo(-h * 1.0, h * 0.4); c.bezierCurveTo(-h * 0.6, h * 0.1, -h * 0.5, -h * 0.6, 0, -h * 0.78); c.moveTo(-h * 0.6, h * 0.42); c.bezierCurveTo(-h * 0.4, h * 0.1, -h * 0.34, -h * 0.4, -h * 0.02, -h * 0.55); c.stroke(); const foam = [[0.1, -1], [0.34, -0.97], [0.55, -0.84], [0.66, -0.64], [0.62, -0.45], [0.46, -0.32], [-0.12, -0.93], [-0.32, -0.76]]; c.fillStyle = O; foam.forEach((q, i) => { c.beginPath(); c.arc(q[0] * h, q[1] * h, h * 0.13 + 4 + Math.sin(s.t * 9 + i) * 3, 0, TAU); c.fill(); }); c.fillStyle = '#fff'; foam.forEach((q, i) => { c.beginPath(); c.arc(q[0] * h, q[1] * h, h * 0.13 + Math.sin(s.t * 9 + i) * 3, 0, TAU); c.fill(); }); c.restore(); };
+  // macchie d'inchiostro sullo schermo, che colano
+  const inkOn = (s, x, y, n = 7) => { for (let i = 0; i < n; i++) s.ink.push({ x: x + R(-0.3, 0.3) * s.W, y: y + R(-0.16, 0.16) * s.H, r: R(0.03, 0.12) * Math.min(s.W, s.H) * (i ? 1 : 1.5), t: -i * 0.03, d: R(1.1, 1.7), a: R(0, 6), dr: R(30, 110) }); };
+  const inks = (s) => { const c = s.c, dt = s.dt || 0; s.ink = s.ink.filter((p) => (p.t += dt) < p.d); s.ink.forEach((p) => { if (p.t < 0) return; const k = p.t / p.d, z = k < 0.12 ? E.back(k / 0.12) : 1; c.save(); c.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; c.fillStyle = '#1b1523'; for (let i = 0; i < 9; i++) { const a = p.a + i * TAU / 9, f = 0.16 + ((i * 7) % 5) * 0.07, e = (0.92 + ((i * 3) % 4) * 0.13) * p.r * z; c.beginPath(); c.arc(p.x + Math.cos(a) * e, p.y + Math.sin(a) * e, p.r * f * z, 0, TAU); c.fill(); if (i % 3 === 0) { c.beginPath(); c.arc(p.x + Math.cos(a + 0.3) * p.r * 1.6 * z, p.y + Math.sin(a + 0.3) * p.r * 1.6 * z, p.r * 0.1, 0, TAU); c.fill(); } } c.beginPath(); c.arc(p.x, p.y, p.r * z, 0, TAU); c.fill(); c.beginPath(); c.rect(p.x - p.r * 0.13, p.y, p.r * 0.26, p.r + p.dr * k); c.fill(); c.beginPath(); c.arc(p.x, p.y + p.r + p.dr * k, p.r * 0.17, 0, TAU); c.fill(); c.restore(); }); };
+
+  /* ---------- un fotogramma ---------- */
+  function paint(s) {
+    const c = s.c, W = s.W, H = s.H, q = s.soft ? 0 : s.shake;
+    c.setTransform(s.d, 0, 0, s.d, 0, 0); c.clearRect(0, 0, W, H); c.save();
+    c.translate(R(-q, q), R(-q, q)); if (s.zoom !== 1) { c.translate(s.fx * W, s.fy * H); c.scale(s.zoom, s.zoom); c.translate(-s.fx * W, -s.fy * H); }
+    backdrop(s); sea(s, s.hz, 0, 3);
+    const far = s.ships.slice().sort((a, b) => a.y - b.y);
+    if (s.dark > 0) { c.fillStyle = `rgba(16,10,28,${s.dark})`; c.fillRect(-60, -60, W + 120, H + 120); }
+    far.forEach((a, i) => { if (s.kr && s.kr.on === a) krakenHead(s); drawShip(s, a); if (s.tent.on === a) tentacles(s); if (s.big && s.big.on === a) giantWave(s); if (s.port ? true : i === far.length - 1) sea(s, a.y - 2, Math.min(2, i + 1), 4 + i * 2); if (s.dark > 0) { c.fillStyle = `rgba(16,10,28,${s.dark * 0.5})`; c.fillRect(-60, a.y - 6, W + 120, H); } });
+    s.over.forEach((f) => f(c, s)); parts(s); flying(s);
+    if (s.hero) heroArt(s); words(s); c.restore();
+    if (s.lines > 0 && !s.soft) { c.save(); c.translate(W * s.fx, H * s.fy); c.fillStyle = `rgba(255,255,255,${0.5 * s.lines})`; const m = Math.max(W, H); for (let i = 0; i < 26; i++) { const a = i * TAU / 26 + (i % 3) * 0.05 + Math.floor(s.t * 14) * 0.7, r0 = m * R(0.32, 0.44); c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a - 0.022) * m, Math.sin(a - 0.022) * m); c.lineTo(Math.cos(a + 0.022) * m, Math.sin(a + 0.022) * m); c.fill(); } c.restore(); }
+    inks(s); if (s.flash > 0 && !s.soft) { c.fillStyle = `rgba(255,252,240,${Math.min(0.9, s.flash)})`; c.fillRect(0, 0, W, H); }
+  }
+  // il tatuaggio staccato dalla vela, enorme, con i raggi dietro
+  const heroArt = (s) => { const h = s.hero, c = s.c; c.save(); c.translate(h.x, h.y); if (h.ray > 0) { c.save(); c.rotate(s.t * 0.7); for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.fillStyle = i % 2 ? `rgba(255,211,77,${0.75 * h.ray})` : `rgba(255,122,26,${0.55 * h.ray})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(-h.r * 0.42, -h.r * 2.6); c.lineTo(h.r * 0.42, -h.r * 2.6); c.fill(); } c.restore(); } c.rotate(h.a || 0); c.scale(h.sx || 1, h.sy || 1); disc(c, h.im, h.r, h.bg); c.beginPath(); c.arc(0, 0, h.r * 1.05, 0, TAU); c.lineWidth = h.r * 0.08; c.strokeStyle = '#ffd34d'; c.stroke(); c.beginPath(); c.arc(0, 0, h.r * 1.1, 0, TAU); c.lineWidth = 3; c.strokeStyle = O; c.stroke(); c.restore(); };
+
+  /* ================= MOSSE ================= */
+  const WORDS = ['BOOM!', 'SBAM!', 'CRASH!', 'BANG!', 'KABOOM!', 'PATAPUM!'];
+  const muzzle = (a, k = 0.1) => toWorld(a, a.p.box[0] + a.p.box[2] * (0.72 + k), a.p.deck * 0.5);
+  const target = (a, spread = 0.16) => toWorld(a, a.p.box[0] + a.p.box[2] * R(0.5 - spread, 0.5 + spread), a.p.deck * R(0.4, 1.7));
+  const hit = (s, a, p, f = 1, w) => { const lx = (p.x - a.x - a.ox) / a.s * (a.flip ? -1 : 1), ly = (p.y - a.y - a.dy) / a.s; if (ly > a.p.box[1] * 0.85 && a.holes.length < 9) a.holes.push({ x: lx, y: Math.min(ly, -8), r: R(7, 11) * f * (a.p.box[2] / 330), a: R(0, 3) }); s.shake = Math.max(s.shake, 13 * f); puff(s, p.x, p.y, 9 * f, { r: 26 * f, v: 130, c: ['#ffd34d', '#ff9a4a', '#ff7a1a', '#fff4dc'], d: 0.55 }); puff(s, p.x, p.y, 7 * f, { r: 30 * f, v: 80, up: 60 }); chips(s, p.x, p.y, 12 * f); if (w !== '') word(s, w || pick(WORDS), p.x + R(-30, 30), p.y - 56, { z: 0.8 * Math.min(1.3, f) }); IM.sfx(f > 1.2 ? 'boom' : 'crack'); s.go(a, { rot: 0.11 * f }, 0.09).then(() => s.go(a, { rot: 0 }, 0.7, 'el')); };
+  const windup = async (s, a) => { await s.go(a, { ox: (a.flip ? 1 : -1) * 16, sx: 0.95, sy: 1.05 }, 0.24, 'io'); s.go(a, { ox: 0, sx: 1.03, sy: 0.98 }, 0.1).then(() => s.go(a, { sx: 1, sy: 1 }, 0.5, 'el')); };
+  const recoil = (s, a, p) => { puff(s, p.x, p.y, 8, { r: 24, v: 70, dx: (a.flip ? -1 : 1) * 110 }); s.go(a, { ox: (a.flip ? 1 : -1) * 10 }, 0.06).then(() => s.go(a, { ox: 0 }, 0.4)); IM.sfx('cannon'); s.shake = Math.max(s.shake, 4); };
+  const MOVE = {
+    bordata: async (s, a, b) => { await windup(s, a); const l = []; for (let i = 0; i < 5; i++) { const m = toWorld(a, a.p.box[0] + a.p.box[2] * (0.24 + i * 0.13), a.p.deck * 0.42), t = target(b); recoil(s, a, m); l.push(shoot(s, 'palla', m, t, { d: 0.55, r: 10 }).then(() => hit(s, b, t, 0.85, i % 2 ? '' : null))); await s.wait(0.13); } await Promise.all(l); await s.wait(0.45); },
+    inchiostro: async (s, a, b) => { await windup(s, a); const m = muzzle(a), t = target(b, 0.06); recoil(s, a, m); await shoot(s, 'inchiostro', m, t, { d: 0.85, r: 24, h: s.H * 0.24 }); hit(s, b, t, 1.3, 'SPLAT!'); inkOn(s, t.x, t.y, 9); IM.sfx('splash'); await s.wait(1.25); },
+    zoo: async (s, a, b) => { await windup(s, a); const l = []; for (const k of ['squalo', 'polpo', 'ancora']) { const m = muzzle(a, R(-0.1, 0.1)), t = target(b); recoil(s, a, m); l.push(shoot(s, k, m, t, { d: 0.75, r: 26, spin: k === 'squalo' ? 0 : 9 }).then(() => hit(s, b, t, 1, { squalo: 'GNAM!', polpo: 'CIAF!', ancora: 'DONG!' }[k]))); await s.wait(0.28); } await Promise.all(l); await s.wait(0.5); },
+    kraken: async (s, a, b) => { IM.sfx('monster'); const w = b.p.box[2] * b.s, cx = toWorld(b, 0, 0).x; s.go(s, { dark: 0.3 }, 0.4); s.kr = { on: b, x: cx, y: b.y - w * 0.32, w: w * 0.62, p: 0 }; s.tent = [-0.44, -0.2, 0.2, 0.44].map((k, i) => ({ x: cx + k * w, y: b.y + 10, h: w * (i % 3 ? 0.62 : 0.48), w: w * 0.09, p: 0, ph: i * 1.7, lean: -k * 1.3, side: k < 0 ? 1 : -1 })); s.tent.on = b; drops(s, cx, b.y, 34, 1.2); s.go(s.kr, { p: 1 }, 0.55, 'back'); s.tent.forEach((t, i) => s.wait(i * 0.07).then(() => s.go(t, { p: 1 }, 0.5, 'back'))); word(s, 'KRAKEN!', cx, b.y - w * 0.66, { c: '#ff7a1a', z: 1.05 }); await s.wait(0.85); for (let i = 0; i < 3; i++) { s.go(b, { rot: i % 2 ? -0.13 : 0.13, dy: 14 }, 0.13); s.shake = 9; IM.sfx('crack'); const t = target(b); chips(s, t.x, t.y, 9); drops(s, cx + R(-60, 60), b.y, 12); await s.wait(0.24); } hit(s, b, target(b), 1.2, 'CRUNCH!'); s.go(b, { rot: 0, dy: 0 }, 0.6, 'el'); s.tent.forEach((t) => s.go(t, { p: 0 }, 0.45, 'in')); s.go(s, { dark: 0 }, 0.5); await s.go(s.kr, { p: 0 }, 0.45, 'in'); drops(s, cx, b.y, 22); s.kr = null; s.tent = []; await s.wait(0.25); },
+    onda: async (s, a, b) => { IM.sfx('whoosh'); const w = b.p.box[2] * b.s, dir = b.flip ? 1 : -1, cx = toWorld(b, 0, 0).x; s.big = { on: b, x: cx - dir * w * 1.7, y: b.y + 6, h: w * 0.56, dir }; const go = s.go(s.big, { x: cx + dir * w * 1.9 }, 1.5, 'lin'); await s.wait(0.52); word(s, 'SPLASH!', cx, b.y - w * 0.55, { c: '#8fe6d0', z: 1.05 }); IM.sfx('splash'); s.go(b, { dy: -w * 0.16, rot: 0.24 }, 0.26); drops(s, cx, b.y - 20, 40, 1.3); s.shake = 14; await s.wait(0.3); s.go(b, { dy: 0, rot: 0 }, 0.7, 'el'); hit(s, b, target(b), 1, ''); drops(s, cx, b.y, 26); await go; s.big = null; await s.wait(0.2); }
+  };
+  // l'ultima mossa: il disegno si stacca dalla vela e colpisce
+  const alive = async (s, a, b) => {
+    const k = toWorld(a, a.p.spot.x, a.p.spot.y), e = toWorld(b, 0, b.p.deck * 1.2), r0 = a.p.spot.r * a.s, m = Math.min(s.W, s.H) * 0.27; IM.sfx('charge'); s.go(s, { dark: 0.62 }, 0.4); await s.go(a, { glow: 1 }, 0.55); a.artOn = 0; s.flash = 0.5;
+    s.hero = { im: a.art, bg: a.bg, x: k.x, y: k.y, r: r0, a: 0, ray: 0, sx: 1, sy: 1 }; s.go(s.hero, { ray: 1 }, 0.5); s.go(s.hero, { x: s.W / 2, y: s.H * 0.44, r: m }, 0.75, 'back'); await s.wait(0.35); word(s, 'IL TATUAGGIO', s.W / 2, s.H * 0.44 - m * 1.1 - 92, { d: 1.5, z: 0.74, c: '#ff7a1a' }); word(s, 'PRENDE VITA!', s.W / 2, s.H * 0.44 + m * 1.1 + 62, { d: 1.5, z: 0.8, c: '#ffd34d' }); IM.sfx('level'); await s.wait(1.25);
+    s.lines = 1; s.fx = e.x / s.W; s.fy = e.y / s.H; const dx = Math.sign(e.x - s.W / 2 || 1); await s.go(s.hero, { x: s.W / 2 - dx * 40, y: s.H * 0.44 + (e.y < s.H * 0.44 ? 46 : -46), sx: 0.86, sy: 1.12 }, 0.26, 'io'); s.go(s.hero, { ray: 0, sx: 1.15, sy: 0.9 }, 0.2); IM.sfx('whoosh'); await s.go(s.hero, { x: e.x, y: e.y, a: dx * 6.28, r: m * 0.62 }, 0.32, 'in');
+    s.flash = 0.95; s.speed = s.soft ? 1 : 0.28; s.hero = null; s.lines = 0; hit(s, b, e, 2, 'KABOOM!'); puff(s, e.x, e.y, 26, { r: 62, v: 280, d: 1.2, c: ['#ffd34d', '#ff9a4a', '#ff7a1a', '#fff4dc', '#fff'] }); chips(s, e.x, e.y, 34, 1.4); IM.sfx('boom'); s.shake = 26; s.go(s, { zoom: 1.16 }, 0.12); await s.wait(0.24); s.speed = 1; s.go(s, { zoom: 1, dark: 0 }, 0.7, 'io'); s.go(a, { glow: 0 }, 0.4); a.artOn = 1; await s.wait(0.35);
+  };
+  // l'alberatura crolla e la nave va giù, con le bolle
+  const goDown = async (s, b, quick) => {
+    const cx = b.x; if (!quick) { word(s, 'CRAC!', cx, b.y + b.p.box[1] * b.s * 0.5, { c: '#fff4dc' }); IM.sfx('crack'); await s.go(b, { fall: 1 }, 0.75, 'in'); s.shake = 12; drops(s, cx + (b.flip ? 1 : -1) * 60, b.y, 26); chips(s, cx, b.y - 30, 14); }
+    IM.sfx('bubbles'); s.go(b, { rot: quick ? 0.5 : 0.34 }, quick ? 0.7 : 1.3, 'in'); const dn = s.go(b, { sink: 1 }, quick ? 0.75 : 1.5, 'in'); for (let i = 0; i < (quick ? 4 : 8); i++) { drops(s, cx + R(-70, 70), b.y, 7, 0.7); await s.wait(quick ? 0.14 : 0.18); } await dn; b.show = 0; drops(s, cx, b.y, 24);
+  };
+  // il capitano sconfitto galleggia nel salvagente e sventola bandiera bianca
+  const afloat = (s, b) => { if (!b.face) return; const x = b.x, y0 = b.y, t0 = s.t, r = Math.min(s.W, s.H) * 0.075; s.over.push((c) => { const k = Math.min(1, (s.t - t0) / 0.5), y = y0 + 6 - E.back(k) * r * 0.9 + Math.sin(s.t * 2.6) * 4; c.save(); c.translate(x, y); c.rotate(Math.sin(s.t * 2) * 0.09); c.save(); c.translate(r * 0.9, -r * 0.4); c.rotate(-0.3 + Math.sin(s.t * 7) * 0.35); c.lineWidth = 6; c.strokeStyle = O; c.beginPath(); c.moveTo(0, r * 0.5); c.lineTo(0, -r * 1.5); c.stroke(); c.fillStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -r * 1.5); c.quadraticCurveTo(r * 0.5, -r * 1.75, r, -r * 1.45); c.lineTo(r, -r * 0.75); c.quadraticCurveTo(r * 0.5, -r * 1.05, 0, -r * 0.8); c.closePath(); c.fill(); c.stroke(); c.restore(); c.drawImage(b.face, -r, -r * 1.55, r * 2, r * 2); c.lineWidth = r * 0.52; c.strokeStyle = O; c.beginPath(); c.ellipse(0, r * 0.42, r * 0.98, r * 0.34, 0, 0, TAU); c.stroke(); c.lineWidth = r * 0.36; for (let i = 0; i < 8; i++) { c.strokeStyle = i % 2 ? '#fff' : '#d23b2b'; c.beginPath(); c.ellipse(0, r * 0.42, r * 0.98, r * 0.34, 0, i * TAU / 8, (i + 1) * TAU / 8 + 0.02); c.stroke(); } c.restore(); }); };
+
+  /* ---------- preparare una nave: disegno, tatuaggio, faccia del capitano ---------- */
+  const artOf = async (w) => { if (!w) return { art: null, bg: '#fff4dc' }; if (w.img) { const i = await load(w.img); if (!i) return { art: null, bg: '#d8c7a6' }; const q = Math.min(1, 640 / Math.min(i.naturalWidth, i.naturalHeight)), k = shot(i, i.naturalWidth * q, i.naturalHeight * q); k.photo = 1; return { art: k, bg: '#d8c7a6' }; } let x = IM.art.tattoo(w); if (!/^<svg/.test(x)) return { art: null, bg: '#fff4dc' }; x = x.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="420" height="420" '); if (x.includes('url(#im')) x = x.replace(/(<svg[^>]*>)/, '$1<defs>' + IM.art.defs().replace(/^[^]*?<defs>/, '').replace(/<\/defs>[^]*$/, '') + '</defs>'); return { art: shot(await load('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(x)), 420, 420), bg: IM.art.tattooBg(w) }; };
+  const ready = async (o, px, mirror) => { const p = NV.pic(o.ship, { artSpot: true, mirror, cap: o.cap ? { raw: o.cap } : null, t: o.t }, Math.round(px)), [img, a, face] = await Promise.all([load(p.u), artOf(o.work), o.face ? load(o.face) : null]); return newShip({ p, img: shot(img, px, px * p.box[3] / p.box[2]), art: a.art, bg: a.bg, face: face ? shot(face, 260, 260) : null, o }); };
+  const fit = (s, a, x, y, w, h, flip) => { const b = a.p.box, k = Math.min(w / b[2], h / b[3]); a.s = k; a.flip = flip; a.x = x - (flip ? -1 : 1) * (b[0] + b[2] / 2) * k; a.y = y; };
+
+  /* ================= 1. LE VOTAZIONI ================= */
+  // o: { host, pick(i) → promessa, sky }. Torna { next(coppia), stop() }
+  BT.vote = async (host, o) => {
+    await Promise.all([font(), things()]); const s = scene(host, pick(['alba', 'sera', 'alba', 'tempesta'])); let busy = true, cur = null; s.hz = s.H * 0.3;
+    s.place = () => { s.hz = s.H * (s.port ? 0.3 : 0.52); if (!cur) return; if (s.port) { fit(s, cur[1], s.W * 0.5, s.H * 0.48, s.W * 0.94, s.H * 0.445, true); fit(s, cur[0], s.W * 0.5, s.H * 0.95, s.W * 0.94, s.H * 0.445, false); } else { fit(s, cur[0], s.W * 0.26, s.H * 0.86, s.W * 0.48, s.H * 0.8, false); fit(s, cur[1], s.W * 0.74, s.H * 0.86, s.W * 0.48, s.H * 0.8, true); } };
+    // due navi diverse nei colori ma uguali nella forma: dalla nave non si capisce di chi è il tatuaggio
+    const skin = () => { const r = Math.random, c = () => PI.COL[Math.floor(r() * 22)][1], a = c(), v = pick(['tinta', 'larghe', 'righe', 'verticali']); return { t: NV.DUELLO, hull: pick(['#8b5a2b', '#74452a', '#a8693a', '#80283a', '#2d6e4c', '#26345e', '#4c505c']), stripe: pick(['#f2b632', '#f2e2b8', '#c93a2e', '#2fa7a0']), trim: '#6b3f1d', sail: { c: ['#fff4dc', pick(['#f2e2b8', '#f0c9b8', '#cfe3ea', '#d9e6c4'])], p: v }, flag: { c: ['#26232b'], l: pick(['ossa', 'teschio', 'ancora', 'polpo', 'stella']), lc: '#fbf7ee' }, polena: { k: pick(Object.keys(NV.POL)), c: ['#f4c33c', a] } }; };
+    const at = (x, y) => (s.port ? (y > s.H * 0.5 ? 0 : 1) : x < s.W / 2 ? 0 : 1);
+    s.start();
+    const api = {
+      s, stop: s.stop, at, busy: () => busy,
+      next: async (works) => {
+        busy = true; const px = Math.min(1500, s.W * (s.port ? 0.94 : 0.48) * s.d), l = await Promise.all(works.map((w) => ready({ ship: skin(), work: w }, px))); if (!s.live) return; cur = l; s.over = []; s.kr = null; s.tent = []; s.big = null; s.ships = l; s.place();
+        const d = s.W * 1.1; l[0].ox = -d; l[1].ox = d; IM.sfx('whoosh'); await Promise.all([s.go(l[0], { ox: 0 }, 0.62, 'back'), s.go(l[1], { ox: 0 }, 0.62, 'back')]); busy = false;
+      },
+      // la nave scelta spara: ogni volta una cosa diversa
+      fire: async (i) => {
+        busy = true; const a = cur[i], b = cur[1 - i], k = pick(['palla', 'palla', 'inchiostro', 'squalo', 'ancora', 'barile', 'polpo', 'macchinetta']); s.go(a, { sy: 1.05, sx: 0.96 }, 0.1).then(() => s.go(a, { sx: 1, sy: 1 }, 0.4, 'el')); const m = muzzle(a, -0.06), t = toWorld(b, R(-30, 30), b.p.deck * R(0.4, 1.4)); recoil(s, a, m);
+        await shoot(s, k, m, t, { d: 0.5, r: k === 'palla' ? 17 : 27, spin: ['palla', 'inchiostro', 'squalo'].includes(k) ? 0 : 11 }); hit(s, b, t, 1.35, { inchiostro: 'SPLAT!', squalo: 'GNAM!', ancora: 'DONG!', barile: 'KABOOM!', polpo: 'CIAF!', macchinetta: 'BZZZT!' }[k]); if (k === 'inchiostro') inkOn(s, t.x, t.y, 5); IM.sfx('boom'); await s.wait(0.24); s.go(a, { dy: -22 }, 0.18).then(() => s.go(a, { dy: 0 }, 0.5, 'el')); await goDown(s, b, true);
+        return toWorld(a, 0, a.p.box[1] * 0.6);
+      },
+      skip: () => { s.speed = 4; setTimeout(() => { s.speed = 1; }, 500); }
+    };
+    return api;
+  };
+
+  /* ================= 2. LA FINALE ================= */
+  // o: { title, a, b, win: 'a' | 'b', note, end }. a e b: { name, sub, ship, cap (disegno), face (immagine), bust (immagine), work, pct }
+  BT.show = async (o) => {
+    const d = document.createElement('div'); d.id = 'bt-show'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', o.title || 'Battaglia navale');
+    const esc = IM.esc, bar = (k) => `<div class="bs-p ${k}"><img src="${o[k].face || ''}" alt=""><b>${esc(o[k].name)}</b><i><em></em></i></div>`;
+    d.innerHTML = `<div class="bs-stage"></div><button class="icon-btn bs-x" aria-label="Chiudi">${IM.ico('x')}</button><div class="bs-load"><b class="pirate">${esc(o.title || 'Battaglia navale')}</b><small>Caricano i cannoni…</small></div>
+      <div class="bs-vs" aria-hidden="true"><div class="bs-side a"><img src="${o.a.bust || ''}" alt=""><b>${esc(o.a.name)}</b><small>${esc(o.a.sub || '')}</small></div><div class="bs-side b"><img src="${o.b.bust || ''}" alt=""><b>${esc(o.b.name)}</b><small>${esc(o.b.sub || '')}</small></div><strong>VS</strong></div>
+      <div class="bs-bars">${bar('a')}${bar('b')}</div><div class="bs-end"></div>`;
+    document.body.appendChild(d); document.documentElement.classList.add('battle-open');
+    const $ = (q) => d.querySelector(q); let s = null, open = true; const close = () => { if (!open) return; open = false; if (s) s.stop(); d.remove(); document.documentElement.classList.remove('battle-open'); document.removeEventListener('keydown', key); if (o.end) o.end(); }, key = (e) => { if (e.key === 'Escape') close(); };
+    $('.bs-x').addEventListener('click', close); document.addEventListener('keydown', key); BT.close = close;
+    await Promise.all([font(), things()]); if (!open) return; s = scene($('.bs-stage'), o.sky || pick(['sera', 'alba', 'notte', 'tempesta']));
+    const px = Math.min(1700, s.W * (s.port ? 0.98 : 0.5) * s.d), [A, B] = await Promise.all([ready(o.a, px), ready(o.b, px, true)]); if (!open) return; BT.now = s;
+    s.ships = [A, B]; s.place = () => { s.hz = s.H * (s.port ? 0.36 : 0.5); if (s.port) { fit(s, B, s.W * 0.54, s.H * 0.47, s.W * 0.9, s.H * 0.4, true); fit(s, A, s.W * 0.48, s.H * 0.87, s.W * 0.96, s.H * 0.42, false); } else { fit(s, A, s.W * 0.255, s.H * 0.84, s.W * 0.47, s.H * 0.74, false); fit(s, B, s.W * 0.745, s.H * 0.84, s.W * 0.47, s.H * 0.74, true); } }; s.place();
+    const far = s.W * 1.2; A.ox = -far; B.ox = far; s.start(); $('.bs-load').remove();
+    const hp = { a: 100, b: 100 }, bite = (k, n) => { hp[k] = Math.max(0, hp[k] - n); const e = $(`.bs-p.${k} em`); if (e) e.style.width = hp[k] + '%'; $(`.bs-p.${k}`).classList.remove('ouch'); void $(`.bs-p.${k}`).offsetWidth; $(`.bs-p.${k}`).classList.add('ouch'); };
+    // presentazione
+    IM.sfx('whoosh'); $('.bs-vs').classList.add('on'); await s.wait(0.55); IM.sfx('gong'); if (!open) return; await s.wait(1.95); if (!open) return; $('.bs-vs').classList.add('out'); IM.sfx('whoosh'); $('.bs-bars').classList.add('on');
+    await Promise.all([s.go(A, { ox: 0 }, 1.1, 'back'), s.go(B, { ox: 0 }, 1.1, 'back')]); word(s, 'FUOCO!', s.W / 2, s.H * 0.5, { c: '#ff7a1a', z: 1.1 }); IM.sfx('arr'); await s.wait(0.75);
+    // colpi alternati, mosse sempre diverse, poi il colpo di grazia di chi ha vinto
+    const w = o.win === 'a' ? [A, B, 'b'] : [B, A, 'a'], [W, Z, zk] = w, wk = zk === 'a' ? 'b' : 'a', pool = Object.keys(MOVE).sort(() => Math.random() - 0.5);
+    const turn = async (m, x, y, k, n) => { if (!open) return; s.fx = 0.5; s.fy = 0.5; await MOVE[m](s, x, y); if (open) bite(k, n); await s.wait(0.2); };
+    await turn(pool[0], W, Z, zk, 30); await turn(pool[1], Z, W, wk, 44); await turn(pool[2], W, Z, zk, 28); await turn('bordata' === pool[3] ? pool[4] : pool[3], Z, W, wk, 38); if (!open) return;
+    await alive(s, W, Z); if (!open) return; bite(zk, 100); await goDown(s, Z); if (!open) return; afloat(s, Z);
+    // festa
+    IM.sfx('level'); coins(s, 46); paper(s, 90); (async () => { while (s.live && open) { await s.go(W, { dy: -20, rot: 0.04 }, 0.28); await s.go(W, { dy: 0, rot: 0 }, 0.7, 'el'); await s.wait(0.5); } })(); await s.wait(1.1); if (!open) return;
+    const win = o.win === 'a' ? o.a : o.b; $('.bs-bars').classList.remove('on');
+    $('.bs-end').innerHTML = `<div class="bs-card"><span class="bs-crown">👑</span><small>${esc(o.title || '')}</small><b class="pirate">${esc(win.name)}</b><p>${o.note ? esc(o.note) : win.pct != null ? `Ha vinto il ${win.pct}% delle battaglie.` : ''}</p><div class="row-btns"><button class="btn primary" data-x="again">${IM.ico('replay')} Rivedila</button><button class="btn" data-x="close">Chiudi</button></div></div>`; $('.bs-end').classList.add('on', s.port ? 'v' + o.win : 'vx');
+    $('.bs-end').addEventListener('click', (e) => { if (e.target.closest('[data-x=close]')) close(); if (e.target.closest('[data-x=again]')) { const end = o.end; o.end = null; close(); o.end = end; BT.show(o); } });
+    const rain = setInterval(() => { if (!s.live || !open) { clearInterval(rain); return; } if (s.parts.length < 60) coins(s, 8); }, 900);
+  };
+})(window.IM);
+
+})();
+/* js/capitano.js */
+;(function () {
+/* InkyRoad — il mio pirata, la mia nave, le botteghe della Baia, i ricami e le finali dei contest.
+   Online tutto sta nel database (supabase/capitani.sql): l'app chiede, il database controlla, fa pagare e risponde con lo
+   stato nuovo (cap_state). Nella demo lo stato sta nel browser (S.data.cap) con le stesse regole.
+   I disegni sono in pirata.js, guardaroba.js e navi.js; i prezzi in merce.js; le battaglie in battaglia.js. */
+'use strict';
+(function (IM) {
+  const S = IM.S, PI = IM.pir, NV = IM.navi, ME = IM.merce, CP = IM.cap = {};
+  const esc = (x) => IM.esc(x), ico = (n, c) => IM.ico(n, c), num = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const coin = (n) => `<span class="cp-coin">${IM.art.coin()}<b>${num(n)}</b></span>`;
+  const ON = () => !!(IM.cloud && IM.cloud.on), IN = () => ON() && !!IM.cloud.uid();
+  const U = () => S.ui.cp || (S.ui.cp = { t: 'aspetto', a: 'corpo', slot: 'tutti', zoom: false, nv: 'cresci', st: false, try: {}, rc: {} });
+  const say = (m, i = 'info') => IM.toast(m, i);
+
+  /* ================= STATO ================= */
+  // la canotta e i calzoni di partenza sono gratis, ma il colore cambia da persona a persona
+  const KIT = [['#fbf7ee', '#f2e2b8', '#74bade', '#f0a2c0', '#74a048', '#c93a2e', '#2c2830', '#dc9d2e', '#2fa7a0', '#9aa0a6'], ['#74452a', '#4c505c', '#a8693a', '#26345e', '#2d6e4c', '#80283a']];
+  const free = (seed, fx) => {
+    const h = IM.hash('kit' + seed), a = KIT[0][h % 10], b = KIT[1][(h >> 5) % 6];
+    return [Object.assign({ id: 'f1', slot: 'maglia', k: 'canotta', c: [a, PI.dk(a, 0.3)], p: 'tinta', r: 0, name: 'Canotta da mozzo', free: 1 }, (fx || {}).f1), { id: 'f2', slot: 'maglia', k: 'fascia', c: [a, '#c93a2e'], p: 'tinta', r: 0, name: 'Fascia da mozzo', free: 1 }, { id: 'f3', slot: 'gambe', k: 'tela', c: [b, '#a8693a'], p: 'tinta', r: 0, name: 'Calzoni di tela', free: 1 }];
+  };
+  const any = (r, o) => { const k = Array.isArray(o) ? o.map((_, i) => i) : Object.keys(o); return k[Math.floor(r() * k.length)]; };
+  CP.randomLook = (r) => { const beard = r() < 0.42; return { sk: any(r, PI.SKIN), bd: any(r, PI.BODY), al: any(r, PI.TALL), fa: any(r, PI.FACE), ey: any(r, PI.EYES), ec: any(r, PI.EYE), br: any(r, PI.BROWS), no: any(r, PI.NOSE), mo: any(r, PI.MOUTH), ex: r() < 0.35 ? [any(r, PI.EXTRA)] : [], ha: any(r, PI.HAIRS), hc: any(r, PI.HAIR), be: beard ? any(r, PI.BEARDS) : 'niente', mu: beard && r() < 0.6 ? any(r, PI.MUST) : 'niente', bc: -1 }; };
+  const BOAT = { t: 0, name: '', hull: '#8b5a2b', stripe: '#f2b632', trim: '#6b3f1d', sailc: '#fff4dc', flagc: '#26232b', part: {}, em: null, named: 0, use: 'mia' };
+  const FLAG = Object.assign({}, BOAT, { t: NV.STUDIO, hull: '#74452a', stripe: '#f4c33c', sailc: '#fbf7ee' });
+  // da quello che dice il database a un capitano pronto da disegnare
+  const build = (d) => ({ look: d.look && Object.keys(d.look).length ? d.look : CP.randomLook(IM.rng('pirata' + d.seed)), gear: Object.assign({}, d.gear || { maglia: 'f1', gambe: 'f3' }), tats: Object.assign({}, d.tats), own: free(d.seed, d.fx).concat((d.own || []).map(ME.named)), ship: Object.assign({}, BOAT, d.ship, { part: Object.assign({}, (d.ship || {}).part) }), made: !!(d.look && Object.keys(d.look).length) });
+  const fleet = (x) => (x ? { id: x.id, own: (x.items || []).map(ME.named), ship: Object.assign({}, FLAG, x.ship, { part: Object.assign({}, (x.ship || {}).part) }) } : null);
+  let DB = null; // online: { c, st }. c = il mio capitano, st = l'Ammiraglia del mio studio
+  CP.of = (uid) => {
+    if (!uid) return null; if (ON()) return DB && uid === IM.cloud.uid() ? DB.c : null;
+    const all = S.data.cap || (S.data.cap = {}); if (!all[uid]) all[uid] = build({ seed: (S.data.users[uid] || {}).seed || uid });
+    return all[uid];
+  };
+  const mine = CP.mine = () => CP.of(IM.userId());
+  const crewId = () => { const s = IM.myStudio(), a = IM.myArtist(); return s ? s.id : a && a.studioId ? a.studioId : null; };
+  const flagship = () => { if (ON()) return DB ? DB.st : null; const id = crewId(); if (!id) return null; const all = S.data.sships || (S.data.sships = {}); return all[id] || (all[id] = fleet({ id, ship: {}, items: [] })); };
+  const own = (c, id) => c.own.find((x) => x.id === id);
+  const pickOwn = (c, o) => Object.fromEntries(Object.entries(o).map(([s, id]) => [s, own(c, id)]).filter((x) => x[1]));
+  CP.draw = (c, opt) => PI.draw(c.look, Object.assign(pickOwn(c, c.gear), (opt || {}).gear), Object.assign(pickOwn(c, c.tats), (opt || {}).tats), opt);
+  CP.img = (c, opt) => PI.img(c.look, Object.assign(pickOwn(c, c.gear), (opt || {}).gear), Object.assign(pickOwn(c, c.tats), (opt || {}).tats), opt || {});
+  // la nave com'è adesso; tr = modifiche in prova, non ancora pagate
+  CP.ship = (c, tr = {}) => {
+    const s = Object.assign({}, c.ship, tr), p = Object.fromEntries(Object.entries(Object.assign({}, c.ship.part, tr.part)).map(([k, v]) => [k, v && typeof v === 'object' ? v : own(c, v)]).filter((x) => x[1])), st = c.id ? IM.studio(c.id) : null;
+    return { t: s.t, name: s.name, shop: st ? st.name.slice(0, 22) : '', hull: s.hull, stripe: s.stripe, trim: s.trim, sail: p.vela && !tr.sailc ? { c: p.vela.c, p: p.vela.p } : { c: [s.sailc, PI.dk(s.sailc, 0.2)], p: 'tinta' }, flag: p.bandiera && !tr.flagc ? { c: p.bandiera.c, p: p.bandiera.p, l: p.bandiera.l, lc: p.bandiera.lc } : { c: [s.flagc], l: 'ossa', lc: PI.lum(s.flagc) > 0.62 ? '#2b1a10' : '#fbf7ee' }, polena: p.polena, lume: p.lume, ponte: p.ponte, carena: p.carena && !tr.hull ? { c: p.carena.c, p: p.carena.p } : null, em: s.em };
+  };
+  const isPro = () => !!(IM.inTrade && IM.inTrade()) && !['shop', 'organizer', 'school'].includes(IM.role());
+  // la nave che si sta guardando: la mia o l'Ammiraglia
+  const deck = () => (U().st && flagship() ? flagship() : mine());
+
+  /* ================= PARLARE CON IL DATABASE ================= */
+  const apply = (d, keep) => { if (!d) return; const seed = (IM.cloud.profile || {}).seed || IM.cloud.uid(), c = build(Object.assign({ seed }, d)); if (keep && DB) { c.look = DB.c.look; c.gear = DB.c.gear; c.tats = DB.c.tats; } DB = { c, st: fleet(d.studio) }; if (d.coins != null) IM.gained(0, null, { coins: d.coins, xp: d.xp }); CP.paint(); };
+  const errText = (e) => (e && e.code === 'P0001' ? e.message : /fetch|network|load failed/i.test((e && e.message) || '') ? 'Connessione assente: riprova tra un attimo.' : 'Qualcosa è andato storto: riprova.');
+  let dirty = 0, timer = null, busy = false;
+  // faccia, vestiti e tatuaggi si salvano da soli poco dopo l'ultimo tocco
+  const flush = async () => { clearTimeout(timer); if (!dirty || !IN() || !DB) return; const n = dirty; const { error } = await IM.cloud.sb.rpc('cap_save', { p_look: DB.c.look, p_gear: DB.c.gear, p_tats: DB.c.tats }); if (dirty === n) dirty = 0; if (error) { console.warn('InkyRoad: pirata', error.message); if (error.code === 'P0001') { say(esc(error.message)); await CP.load(); } else dirty = n; } };
+  CP.save = () => { if (ON()) { dirty++; if (DB) DB.c.made = true; clearTimeout(timer); timer = setTimeout(flush, 900); } else IM.save(); CP.paint(); };
+  window.addEventListener('pagehide', () => { if (dirty) flush(); });
+  CP.load = async () => { if (!IN()) return; const { data, error } = await IM.cloud.sb.rpc('cap_state'); if (error) { console.warn('InkyRoad: capitano', error.message); return; } apply(IM.cloud.scrub(data)); };
+  const poor = (n) => { const k = n - S.game.coins; IM.sfx('error'); say(`Ti mancano <b>${num(k)}</b> dobloni: ${ME.giorni(k)} di gioco.`, 'coin'); return false; };
+  // una spesa: online la fa il database, nella demo la fa fn
+  const pay = async (cost, rpc, args, fn, what) => {
+    if (busy) return false; if (S.game.coins < cost) return poor(cost); busy = true;
+    try {
+      if (!ON()) { const r = fn(); if (r === false) return false; S.game.coins -= cost; IM.renderCoins(); IM.save(); CP.paint(); return true; }
+      await flush(); const { data, error } = await IM.cloud.sb.rpc(rpc, args); if (error) { IM.sfx('error'); say(esc(errText(error))); if (/scaffale|Troppo tardi/.test(error.message || '')) { delete shelves[(IM.top().p || {}).id]; IM.closeModal(); IM.refresh(); } return false; }
+      apply(IM.cloud.scrub(data), dirty > 0); return true;
+    } catch (e) { say(errText(e)); return false; } finally { busy = false; }
+  };
+  const full = () => { if (IM.isMobile()) IM.setSheet('full'); };
+  const need = () => { if (IM.role() !== 'visitor') return true; IM.A.joinNow ? IM.A.joinNow() : IM.openAuth(''); return false; };
+  const wait = (t, i) => ({ title: t, icon: i, html: '<div class="cp-wait"><span class="boot-dots"><i></i><i></i><i></i></span><p class="muted">Un attimo, chiamo la ciurma…</p></div>' });
+  const outside = (t, i) => ({ title: t, icon: i, html: IM.h.empty('Il pirata e la nave ce li ha chi ha un account. È gratis.', i, '<button class="btn primary" data-a="joinNow">Iscriviti ora</button>') });
+
+  /* ================= IL MIO PIRATA ================= */
+  const beach = `<svg class="cp-beach" viewBox="0 0 400 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="400" height="260" fill="#a9dbe0"/><circle cx="322" cy="52" r="24" fill="#fff2b0" stroke="#2b1a10" stroke-width="3"/><path d="M40 58c0-10 18-12 22-4c4-8 20-6 20 4c9 0 10 10 0 10H42c-10 0-10-10-2-10zM246 88c0-8 14-10 18-3c4-6 16-4 16 3c7 0 8 8 0 8h-32c-8 0-8-8-2-8z" fill="#fff" stroke="#2b1a10" stroke-width="3"/><path d="M0 150H400V260H0Z" fill="#4fa3ab"/><path d="M0 150H400" stroke="#2b1a10" stroke-width="3"/><path d="M30 166h40M96 178h28M290 164h44M340 180h34M20 190h30" stroke="#e9fbf8" stroke-width="4" stroke-linecap="round"/><path d="M-5 206H405V262H-5Z" fill="#a9713c" stroke="#2b1a10" stroke-width="4"/><path d="M0 222H400M0 240H400M60 208V222M150 222V240M236 208V222M330 222V240M100 240V262M280 240V262" stroke="#2b1a10" stroke-width="2.400" opacity=".55"/><path d="M34 210V176M34 184q-7 3-7 26M366 210V176" stroke="#2b1a10" stroke-width="12" stroke-linecap="round"/><path d="M34 208V177M366 208V177" stroke="#8f5a34" stroke-width="6" stroke-linecap="round"/><path d="M34 184Q200 214 366 184" fill="none" stroke="#2b1a10" stroke-width="6"/><path d="M34 184Q200 214 366 184" fill="none" stroke="#e3c68b" stroke-width="3"/></svg>`;
+  const LOOK = {
+    corpo: ['Corpo', [['sk', 'Pelle', 'col', () => PI.SKIN], ['bd', 'Corporatura', 'full', () => PI.BODY], ['al', 'Altezza', 'full', () => PI.TALL]]],
+    viso: ['Viso', [['fa', 'Forma', 'head', () => PI.FACE], ['no', 'Naso', 'head', () => PI.NOSE], ['mo', 'Bocca', 'head', () => PI.MOUTH], ['ex', 'Segni particolari', 'multi', () => PI.EXTRA]]],
+    occhi: ['Occhi', [['ey', 'Forma', 'head', () => PI.EYES], ['ec', 'Colore', 'col', () => PI.EYE.map((x) => x[1])], ['br', 'Sopracciglia', 'head', () => PI.BROWS]]],
+    capelli: ['Capelli', [['ha', 'Taglio', 'head', () => PI.HAIRS], ['hc', 'Colore', 'col', () => PI.HAIR.map((x) => x[1])]]],
+    barba: ['Barba', [['be', 'Barba', 'head', () => PI.BEARDS], ['mu', 'Baffi', 'head', () => PI.MUST], ['bc', 'Colore', 'colx', () => PI.HAIR.map((x) => x[1])]]]
+  };
+  const optRow = (c, [k, l, kind, list]) => {
+    const o = list(), cur = c.look[k];
+    if (kind === 'col' || kind === 'colx') return `<h4 class="cp-h">${l}</h4><div class="cp-cols">${kind === 'colx' ? `<button class="cp-col auto ${cur < 0 ? 'on' : ''}" data-a="cpLook" data-k="${k}" data-v="-1" aria-label="Come i capelli">=</button>` : ''}${o.map((x, i) => `<button class="cp-col ${cur === i ? 'on' : ''}" style="--c:${x}" data-a="cpLook" data-k="${k}" data-v="${i}" aria-label="${l} ${i + 1}"></button>`).join('')}</div>`;
+    return `<h4 class="cp-h">${l}</h4><div class="cp-opts ${kind}">${Object.keys(o).map((v) => {
+      const n = Array.isArray(o[v]) ? o[v][0] : o[v], on = kind === 'multi' ? (c.look.ex || []).includes(v) : cur === v;
+      const lk = Object.assign({}, c.look, kind === 'multi' ? { ex: [v] } : { [k]: v }), g = kind === 'full' ? { gambe: own(c, 'f3'), maglia: own(c, 'f1') } : {};
+      return `<button class="cp-opt ${on ? 'on' : ''}" data-a="cpLook" data-k="${k}" data-v="${v}" aria-pressed="${on}"><img src="${PI.img(lk, g, {}, { vb: kind === 'full' ? 'full' : 'head', shadow: false })}" alt="" loading="lazy" decoding="async"><span>${esc(n)}</span></button>`;
+    }).join('')}</div>`;
+  };
+  const rarTag = (it) => (it.free ? '<i class="cp-rar">Di tutti</i>' : `<i class="cp-rar r${it.r}">${ME.RAR[it.r][0]}</i>`);
+  const goods = (it, act, extra = '', cls = '') => `<button class="cp-item r${it.free ? 0 : it.r} ${cls}" data-a="${act}" data-id="${it.id}"><span class="cp-pic ${it.slot === 'tat' ? 'flash' : ''}">${ME.pic(it)}</span><b>${esc(it.name)}</b>${extra}</button>`;
+  const SLOTS_P = ['testa', 'viso', 'orecchie', 'piercing', 'collo', 'maglia', 'giacca', 'cintura', 'gambe', 'scarpe', 'mano', 'spalla', 'schiena'];
+  const bodyPanel = (c) => {
+    const u = U();
+    if (u.t === 'aspetto') return `<div class="cp-chips">${Object.keys(LOOK).map((k) => `<button class="${u.a === k ? 'on' : ''}" data-a="cpSub" data-k="${k}">${LOOK[k][0]}</button>`).join('')}</div>${LOOK[u.a][1].map((x) => optRow(c, x)).join('')}<p class="tiny muted">La faccia e il corpo sono gratis: li cambi quando vuoi. Tutto il resto si compra con i dobloni.</p>`;
+    if (u.t === 'vestiti') {
+      const list = c.own.filter((x) => PI.SLOT[x.slot]), have = SLOTS_P.filter((s) => list.some((x) => x.slot === s)), sel = have.includes(u.slot) ? u.slot : 'tutti', l = list.filter((x) => sel === 'tutti' || x.slot === sel).reverse().sort((a, b) => (c.gear[b.slot] === b.id) - (c.gear[a.slot] === a.id));
+      return `<div class="cp-chips"><button class="${sel === 'tutti' ? 'on' : ''}" data-a="cpSlot" data-k="tutti">Tutto (${list.length})</button>${have.map((s) => `<button class="${sel === s ? 'on' : ''}" data-a="cpSlot" data-k="${s}">${PI.SLOT[s][0]}</button>`).join('')}</div>
+        <div class="cp-grid">${l.map((it) => { const w = c.gear[it.slot] === it.id; return `<div class="cp-cell">${goods(it, 'cpWear', `<small>${w ? 'Lo indossi' : 'Tocca per metterlo'}</small>`, w ? 'on' : '')}${canMark(it) ? `<button class="cp-pen" data-a="cpRic" data-id="${it.id}" aria-label="Scritta o logo su ${esc(it.name)}">${ico('edit')}</button>` : ''}</div>`; }).join('')}</div>
+        ${list.length < 6 ? '<p class="muted">Per ora hai solo lo stretto necessario. Il resto si compra nella Baia dei Pirati.</p>' : ''}
+        <div class="row-btns"><button class="btn primary" data-a="cpShop" data-id="ancora">${ico('door')} Sartoria</button><button class="btn" data-a="cpShop" data-id="uncino">${ico('door')} Accessori</button></div>`;
+    }
+    const l = c.own.filter((x) => x.slot === 'tat').reverse(), at = (id) => Object.keys(c.tats).find((s) => c.tats[s] === id);
+    return `${l.length ? `<div class="cp-grid">${l.map((it) => { const s = at(it.id); return goods(it, 'cpTat', `<small>${s ? PI.SPOT[s][0] : 'Tocca per tatuarlo'}</small>`, s ? 'on' : ''); }).join('')}</div>` : IM.h.empty('Ancora pelle pulita. Scegli un disegno: poi decidi tu dove metterlo.', 'camera')}
+      <button class="btn primary block" data-a="cpShop" data-id="teschio">${ico('door')} Entra dal tatuatore</button><p class="tiny muted">I vestiti coprono i tatuaggi: togli la maglia per vedere petto e pancia.</p>`;
+  };
+  const canMark = (it) => !!(PI.SLOT[it.slot] && PI.GEAR[it.k] && PI.GEAR[it.k].sc) && (!it.free || it.id === 'f1');
+  const stage = (c) => {
+    const u = U(), z = u.zoom;
+    return `<div class="cp-stage ${z ? 'zoom' : ''}">${beach}<div class="cp-me">${CP.draw(c, z ? { vb: u.t === 'tatuaggi' ? 'torso' : 'bust' } : {})}</div>
+      <div class="cp-tools"><button class="icon-btn" data-a="cpZoom" aria-label="${z ? 'Figura intera' : 'Da vicino'}">${ico(z ? 'minus' : 'plus')}</button>${u.t === 'aspetto' ? `<button class="icon-btn" data-a="cpDice" aria-label="Faccia a caso"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="4" y="4" width="16" height="16" rx="4"/><g fill="currentColor" stroke="none"><circle cx="8.5" cy="8.5" r="1.5"/><circle cx="15.5" cy="8.5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="8.5" cy="15.5" r="1.5"/><circle cx="15.5" cy="15.5" r="1.5"/></g></svg></button>` : ''}</div>
+      <button class="cp-toship" data-a="nave"><img src="${NV.img(CP.ship(c), { sea: false })}" alt=""><span>La mia nave</span></button></div>`;
+  };
+  IM.V.pirata = {
+    render() {
+      if (IM.role() === 'visitor') return outside('Il mio pirata', 'user'); const c = mine(); if (!c) return wait('Il mio pirata', 'user'); const u = U();
+      return { title: 'Il mio pirata', icon: 'user', html: `<div class="cp-page">${stage(c)}<div class="seg cp-seg">${[['aspetto', 'Aspetto'], ['vestiti', 'Vestiti'], ['tatuaggi', 'Tatuaggi']].map(([k, n]) => `<button class="${u.t === k ? 'on' : ''}" data-a="cpTab" data-k="${k}">${n}</button>`).join('')}</div><div class="cp-body">${bodyPanel(c)}</div>${testBox()}</div>` };
+    }
+  };
+  const redraw = () => { if (IM.top().v === 'pirata') IM.refreshPart('.cp-stage'); };
+  const again = (v) => { if (ON() && !DB) CP.load().then(() => { if (IM.top().v === v) IM.refresh(); }); };
+  IM.A.pirata = () => { if (!need()) return; IM.closeModal(); IM.sfx('pop'); IM.go('pirata'); full(); again('pirata'); };
+  IM.A.cpTab = (el) => { U().t = el.dataset.k; U().zoom = el.dataset.k === 'tatuaggi' && Object.keys(mine().tats).length > 0; IM.sfx('click'); IM.refresh(); };
+  IM.A.cpSub = (el) => { U().a = el.dataset.k; U().zoom = el.dataset.k !== 'corpo'; IM.sfx('click'); IM.refresh(); };
+  IM.A.cpSlot = (el) => { U().slot = el.dataset.k; IM.sfx('click'); IM.refresh(); };
+  IM.A.cpZoom = () => { U().zoom = !U().zoom; IM.sfx('click'); redraw(); };
+  IM.A.cpDice = () => { mine().look = CP.randomLook(Math.random); IM.sfx('whoosh'); CP.save(); IM.refresh(); };
+  IM.A.cpLook = (el) => {
+    const c = mine(), { k, v } = el.dataset;
+    if (k === 'ex') { const l = c.look.ex || (c.look.ex = []), i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else l.push(v); el.classList.toggle('on', i < 0); }
+    else { c.look[k] = ['sk', 'ec', 'hc', 'bc'].includes(k) ? +v : v; Array.from(el.parentNode.children).forEach((x) => x.classList.toggle('on', x === el)); }
+    IM.sfx('pop'); CP.save(); redraw(); if (['sk', 'hc'].includes(k)) IM.refreshPart('.cp-body');
+  };
+  IM.A.cpWear = (el) => { const c = mine(), it = own(c, el.dataset.id); if (!it) return; if (c.gear[it.slot] === it.id) delete c.gear[it.slot]; else c.gear[it.slot] = it.id; IM.sfx('pop'); CP.save(); redraw(); IM.refreshPart('.cp-body'); };
+  const RANK = { S: 0, M: 1, L: 2 };
+  IM.A.cpTat = (el) => {
+    const c = mine(), it = own(c, el.dataset.id); if (!it || it.slot !== 'tat') return;
+    const on = Object.keys(c.tats).find((s) => c.tats[s] === it.id), ok = Object.keys(PI.SPOT).filter((s) => RANK[PI.SPOT[s][1]] >= RANK[it.g]);
+    IM.modal(`<h3>Dove lo metti?</h3><div class="cp-tatbig flash">${ME.pic(it)}</div><p class="muted center">${esc(it.name)}, ${esc(it.sub)}.</p>
+      <div class="cp-spots">${ok.map((s) => `<button class="${on === s ? 'on' : ''}" data-a="cpPut" data-id="${it.id}" data-s="${s}">${PI.SPOT[s][0]}${c.tats[s] && on !== s ? '<small>occupato</small>' : ''}</button>`).join('')}</div>${on ? `<button class="btn ghost block" data-a="cpPut" data-id="${it.id}" data-s="">Toglilo dalla pelle</button>` : ''}${it.g !== 'S' ? `<p class="tiny muted">È un disegno ${ME.TG[it.g][0]}: sta solo dove c'è spazio.</p>` : ''}`, { cls: 'narrow' });
+  };
+  IM.A.cpPut = (el) => {
+    const c = mine(), { id, s } = el.dataset; Object.keys(c.tats).forEach((k) => { if (c.tats[k] === id) delete c.tats[k]; }); if (s) c.tats[s] = id;
+    IM.closeModal(); IM.sfx(s ? 'stamp' : 'click'); U().zoom = !!s && !s.startsWith('polpaccio') && s !== 'viso'; CP.save(); if (IM.top().v === 'pirata') IM.refresh();
+    if (s) say(`Tatuato: <b>${PI.SPOT[s][0].toLowerCase()}</b>.${['petto', 'pancia'].includes(s) && c.gear.maglia ? ' Sotto la maglia c\'è, fidati.' : ''}`, 'check');
+  };
+
+  /* ================= LA NAVE ================= */
+  // la scena: la nave dondola, l'onda davanti scorre. Stesso riquadro per i due strati, così la linea d'acqua combacia
+  CP.scene = (ship, opt = {}) => {
+    const r = NV.draw(ship, opt), b = r.box, vb = `${b[0]} ${b[1]} ${b[2]} ${b[3]}`, a = Math.max(24, b[2] / 7), k = Math.max(2, b[2] / 110);
+    const wv = (y, f, o) => { let d = `M${-a * 24} ${y}`; for (let i = 0; i < 48; i++) d += `q${a / 4} ${-a * 0.13} ${a / 2} 0t${a / 2} 0`; return `<path d="${d}V${b[3] * 6}H${-a * 24}Z" fill="${f}"/><path d="${d}" fill="none" stroke="#e9fbf8" stroke-width="${k}" opacity="${o}"/>`; };
+    const at = `viewBox="${vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"`;
+    return `<div class="nv-scene ${opt.cls || ''}"><i class="nv-sun"></i><i class="nv-cloud c1"></i><i class="nv-cloud c2"></i><div class="nv-fit"><svg class="nv-back" ${at}>${wv(-b[2] * 0.012, '#6fb9bd', 0.5)}</svg><svg class="nv-ship" ${at}>${r.svg}</svg><svg class="nv-front" style="--a:${a}" ${at}><g>${wv(b[2] * 0.012, '#4fa3ab', 1)}</g></svg></div>${opt.html || ''}</div>`;
+  };
+  const PARTS = [['hull', 'Scafo'], ['stripe', 'Fascia e portelli'], ['trim', 'Alberi e bordi'], ['sailc', 'Vele'], ['flagc', 'Bandiera']];
+  const cover = { hull: 'carena', sailc: 'vela', flagc: 'bandiera' };
+  const grow = (c) => {
+    const t = c.ship.t, nx = t < 11 ? NV.SHIPS[t + 1] : null, all = U().all, Z = 0.3;
+    const next = nx ? `<div class="card nv-next"><div class="nv-next-pic"><img src="${NV.img(Object.assign(CP.ship(c), { t: t + 1 }), {})}" alt=""></div><div class="nv-next-tx"><small>Nave ${t + 2} di ${NV.MAX}</small><b>${esc(nx.n)}</b><p>${esc(nx.d)}</p></div>
+        <div class="nv-bar"><i style="width:${Math.min(100, S.game.coins / nx.p * 100).toFixed(1)}%"></i><span>${num(Math.min(S.game.coins, nx.p))} / ${num(nx.p)}</span></div>
+        ${S.game.coins >= nx.p ? `<button class="btn primary big block" data-a="nvGrow">Falla crescere per ${coin(nx.p)}</button>` : `<p class="nv-miss">Ti mancano <b>${num(nx.p - S.game.coins)}</b> dobloni: ${ME.giorni(nx.p - S.game.coins)} di gioco.</p>`}</div>`
+      : '<div class="card nv-next done"><b>Hai la nave più grande dei sette mari.</b><p>Adesso puoi solo farla più bella.</p></div>';
+    return `${next}<h4 class="cp-h">Tutta la crescita, in proporzione</h4><div class="nv-fleet">${NV.SHIPS.slice(0, NV.MAX).map((s, i) => { const sh = Object.assign(CP.ship(c), { t: i }), b = NV.draw(sh).box; return `<button class="${i > t && !all ? 'ghost' : ''} ${i === t ? 'on' : ''}" data-a="nvSee" data-t="${i}"><img src="${NV.img(sh, { sea: false })}" style="width:${Math.round(b[2] * Z)}px" alt="" loading="lazy" decoding="async"><span>${i + 1}. ${esc(s.n)}</span><small>${s.p ? num(s.p) : 'gratis'}</small></button>`; }).join('')}</div>
+      <div class="note blue">${ico('info')} <span><b>Più grande non vuol dire più forte.</b> ${isPro() ? 'Nei contest vince il tatuaggio, non la nave.' : 'Per ora la tua nave si guarda, si arreda e cresce: a che cosa servirà lo scoprirai più avanti.'}</span></div>`;
+  };
+  const colors = (c) => {
+    const u = U(), t = c.ship.t, tr = u.try, ks = Object.keys(tr), tot = ks.reduce((a, k) => a + ME.paint(k, t), 0);
+    return `${PARTS.map(([k, n]) => { const cur = tr[k] || c.ship[k], hid = cover[k] && c.ship.part[cover[k]] && !tr[k]; return `<h4 class="cp-h">${n} ${coin(ME.paint(k, t))}</h4><div class="cp-cols">${PI.COL.map(([nm, h]) => `<button class="cp-col ${cur === h && !hid ? 'on' : ''}" style="--c:${h}" data-a="nvTry" data-k="${k}" data-v="${h}" aria-label="${n}: ${nm}"></button>`).join('')}</div>${hid ? '<p class="tiny muted">Adesso c\'è un pezzo unico: se dipingi, lo smonti e resta di chi l\'ha comprato.</p>' : ''}`; }).join('')}
+      <p class="tiny muted">Più la nave è grande, più vernice serve.</p>
+      ${ks.length ? `<div class="nv-pay"><button class="btn ghost" data-a="nvUndo">Annulla</button><button class="btn primary" data-a="nvPaint">Dipingi per ${coin(tot)}</button></div>` : ''}`;
+  };
+  const SHIPS_S = ['polena', 'vela', 'bandiera', 'lume', 'ponte', 'carena'];
+  const pieces = (c) => {
+    const st = !!c.id, sh = c.ship, m = mine(), l = m.own.filter((x) => ME.isShip(x)).reverse(), others = st ? Object.values(sh.part).filter((id) => !own(m, id)).map((id) => own(c, id)).filter(Boolean) : [];
+    return `${st ? '' : `<div class="nv-name card row-card plain">${ico('edit')}<span><b>${sh.name ? esc(sh.name) : 'Senza nome'}</b><small>${sh.named ? `Cambiarlo costa ${ME.NOME} dobloni` : 'Il primo nome è gratis'}</small></span><button class="btn small" data-a="nvName">${sh.name ? 'Cambia' : 'Battezzala'}</button></div>`}
+      <div class="nv-name card row-card plain">${sh.em && sh.em.l ? `<svg class="ico big" viewBox="-13 -13 26 26">${PI.logo(sh.em.l, 0, 0, 24, sh.em.c)}</svg>` : ico('flagX')}<span><b>Stemma sulla vela</b><small>${sh.t < 1 ? 'Serve almeno la barca a vela' : `Un disegnino o una parola: ${num(ME.emblem(sh.t))} dobloni`}</small></span><button class="btn small" data-a="cpRic" data-id="${st ? 'vela-studio' : 'vela'}" ${sh.t < 1 ? 'disabled' : ''}>${sh.em ? 'Cambia' : 'Mettilo'}</button></div>
+      ${others.length ? `<h4 class="cp-h">Messi dalla ciurma</h4><div class="cp-grid">${others.map((it) => goods(it, 'nvMount', '<small>Tocca per smontarlo</small>', 'on')).join('')}</div>` : ''}
+      ${SHIPS_S.map((s) => { const x = l.filter((i) => i.slot === s); return x.length ? `<h4 class="cp-h">${ME.SLOTN[s]}</h4><div class="cp-grid">${x.map((it) => { const on = sh.part[s] === it.id, away = !on && (st ? m.ship.part[s] === it.id : flagship() && flagship().ship.part[s] === it.id); return goods(it, 'nvMount', `<small>${on ? 'Montato' : away ? (st ? 'È sulla tua nave' : 'È sull\'Ammiraglia') : 'Tocca per montarlo'}</small>`, on ? 'on' : ''); }).join('')}</div>` : ''; }).join('')}
+      ${l.length ? (st ? '<p class="tiny muted">I pezzi restano tuoi anche quando li monti sull\'Ammiraglia. Ognuno sta su una nave sola.</p>' : '') : '<p class="muted">Polene, vele, bandiere, lumi e cose da mettere in coperta: li trovi da Zia Bonaccia.</p>'}
+      <button class="btn primary block" data-a="cpShop" data-id="barile">${ico('door')} Vele e polene</button>`;
+  };
+  // capitani inventati, solo per la demo
+  const RADA = [['Evita', 6], ['Dave', 9], ['Luna', 3], ['Nico', 1]], memo = {};
+  const other = CP.other = (name, t) => {
+    const key = name + '|' + t; if (memo[key]) return memo[key];
+    const r = IM.rng('capitano' + name), c = build({ seed: name }), cl = () => PI.COL[Math.floor(r() * 22)][1], ch = (a) => a[Math.floor(r() * a.length)];
+    c.look = CP.randomLook(r); Object.assign(c.ship, { t, name, hull: cl(), stripe: ch(['#f2b632', '#f2e2b8', '#c93a2e', '#2fa7a0']) });
+    const put = (slot, k, cs, p) => { const it = { id: name + slot, slot, k, c: cs, p: p || 'tinta', r: 1, name: k }; c.own.push(it); return it.id; };
+    c.gear = { maglia: put('maglia', ch(['tee', 'sbuffo', 'lunga', 'marinara']), [cl(), '#f2e2b8'], ch(['tinta', 'righe'])), giacca: put('giacca', ch(['capitano', 'chiodo', 'gilet', 'imperiale']), [cl(), cl(), '#f7c93f']), gambe: put('gambe', ch(['jeans', 'zuava', 'lunghi']), [cl(), '#f2e2b8']), scarpe: put('scarpe', 'stivali', ['#74452a', '#a8693a', '#f7c93f']), testa: put('testa', ch(['tricorno', 'capitano_c', 'bandana', 'visiera']), [cl(), '#f7c93f', '#fbf7ee']) };
+    if (t > 1) { c.ship.part = { vela: put('vela', 'vela', ['#fff4dc', cl()], ch(['larghe', 'verticali', 'onde', 'quadri'])), polena: put('polena', any(r, NV.POL), ['#f4c33c', cl()]), lume: put('lume', any(r, NV.LUM), ['#f7c93f', '#ffe08a']) }; if (t > 3) c.ship.part.ponte = put('ponte', any(r, NV.PON), [cl(), cl()]); c.ship.em = { l: any(r, PI.LOGO), c: '#2b1a10' }; }
+    return (memo[key] = c);
+  };
+  const duelBox = () => {
+    if (!isPro()) return ''; const c = mine(), f = flagship(), us = c.ship.use === 'studio' && f;
+    return `<div class="card nv-duel"><b class="pirate">In battaglia nei contest</b><p>Quando le votazioni sono chiuse, i finalisti si sfidano dal vivo: la tua nave, il tuo pirata a bordo e il tatuaggio sulla vela.</p>
+      ${f ? `<div class="nv-use"><button class="${us ? '' : 'on'}" data-a="nvUse" data-k="mia"><img src="${NV.img(CP.ship(c), { sea: false })}" alt=""><span>La mia nave</span></button><button class="${us ? 'on' : ''}" data-a="nvUse" data-k="studio"><img src="${NV.img(CP.ship(f), { sea: false })}" alt=""><span>L'Ammiraglia</span></button></div>` : ''}
+      <button class="btn primary block" data-a="cpDuel">${ico('play')} Guarda una battaglia di prova</button></div>`;
+  };
+  IM.V.nave = {
+    render() {
+      if (IM.role() === 'visitor') return outside('La mia nave', 'ship'); const me = mine(); if (!me) return wait('La mia nave', 'ship');
+      const u = U(), f = flagship(); if (!f) u.st = false; const c = deck(), st = !!c.id, s = NV.SHIPS[c.ship.t], studio = st ? IM.studio(c.id) : null; if (st && u.nv === 'cresci') u.nv = 'colori';
+      const plate = `<div class="nv-plate"><b>${esc(st ? (studio ? studio.name : 'Ammiraglia') : c.ship.name || s.n)}</b><small>${st ? 'Ammiraglia dello studio' : `${c.ship.name ? esc(s.n) + ', ' : ''}nave ${c.ship.t + 1} di ${NV.MAX}`}</small></div>`;
+      return { title: st ? 'L\'Ammiraglia' : 'La mia nave', icon: 'ship', html: `<div class="cp-page">${CP.scene(CP.ship(c, u.nv === 'colori' ? u.try : {}), { cap: { raw: CP.draw(me, { raw: true, shadow: false }) }, html: plate, cls: st ? 'big' : '' })}
+        ${f ? `<div class="seg cp-seg"><button class="${st ? '' : 'on'}" data-a="nvWho" data-k="">La mia nave</button><button class="${st ? 'on' : ''}" data-a="nvWho" data-k="1">Ammiraglia dello studio</button></div>` : ''}
+        <div class="${f ? 'cp-chips nv-tabs' : 'seg cp-seg'}">${[['cresci', 'Crescita'], ['colori', 'Colori'], ['pezzi', 'Pezzi']].filter((x) => !st || x[0] !== 'cresci').map(([k, n]) => `<button class="${u.nv === k ? 'on' : ''}" data-a="nvTab" data-k="${k}">${n}</button>`).join('')}</div>
+        ${st ? '<p class="muted small">È di tutta la ciurma: chi lavora nello studio la addobba con i suoi dobloni.</p>' : ''}
+        <div class="cp-body">${u.nv === 'cresci' ? grow(c) : u.nv === 'colori' ? colors(c) : pieces(c)}</div>${duelBox()}
+        ${ON() ? '' : `<h4 class="cp-h">In rada vicino a te</h4><div class="nv-rada">${RADA.map(([n, t]) => { const o = other(n, t); return `<button data-a="nvOther" data-n="${n}" data-t="${t}"><img src="${NV.img(CP.ship(o), { cap: CP.img(o, { shadow: false }) })}" alt="" loading="lazy" decoding="async"><b>${n}</b><small>${NV.SHIPS[t].n}</small></button>`; }).join('')}</div>`}
+        <button class="btn block" data-a="pirata">${ico('user')} Il mio pirata</button>${testBox()}</div>` };
+    },
+    after() { const f = IM.$('.nv-fleet'), on = f && f.querySelector('.on'); if (on) f.scrollLeft = Math.max(0, on.offsetLeft - f.offsetLeft - 90); }
+  };
+  IM.A.nave = () => { if (!need()) return; IM.closeModal(); U().try = {}; IM.sfx('splash'); IM.go('nave'); full(); again('nave'); };
+  IM.A.nvTab = (el) => { U().nv = el.dataset.k; U().try = {}; IM.sfx('click'); IM.refresh(); };
+  IM.A.nvWho = (el) => { U().st = !!el.dataset.k; U().try = {}; if (!U().st) U().nv = 'cresci'; IM.sfx('whoosh'); IM.refresh(); };
+  IM.A.nvUse = async (el) => { const c = mine(), k = el.dataset.k; if (c.ship.use === k) return; c.ship.use = k; IM.sfx('pop'); IM.refresh(); say(k === 'studio' ? 'Nei contest vai in battaglia con <b>l\'Ammiraglia</b>.' : 'Nei contest vai in battaglia con <b>la tua nave</b>.', 'ship'); if (!ON()) return IM.save(); const { error } = await IM.cloud.sb.rpc('ship_use', { p_studio: k === 'studio' }); if (error) { say(esc(errText(error))); CP.load().then(IM.refresh); } };
+  IM.A.nvTry = (el) => { const { k, v } = el.dataset, u = U(), c = deck(); if (c.ship[k] === v && !(cover[k] && c.ship.part[cover[k]])) delete u.try[k]; else u.try[k] = v; IM.sfx('pop'); IM.refreshPart('.nv-scene'); IM.refreshPart('.cp-body'); };
+  IM.A.nvUndo = () => { U().try = {}; IM.sfx('click'); IM.refresh(); };
+  IM.A.nvPaint = async () => {
+    const u = U(), c = deck(), tr = Object.assign({}, u.try), ks = Object.keys(tr), n = ks.reduce((a, k) => a + ME.paint(k, c.ship.t), 0);
+    if (!await pay(n, 'ship_paint', { p_studio: !!c.id, p_parts: tr }, () => ks.forEach((k) => { c.ship[k] = tr[k]; if (cover[k]) delete c.ship.part[cover[k]]; }))) return;
+    u.try = {}; IM.sfx('coin'); IM.refresh(); say('Vernice fresca: <b>non toccare!</b>', 'check');
+  };
+  IM.A.nvMount = async (el) => {
+    const c = deck(), st = !!c.id, m = mine(), it = own(m, el.dataset.id) || own(c, el.dataset.id); if (!it || busy) return; const off = c.ship.part[it.slot] === it.id;
+    if (ON()) { busy = true; await flush(); const { data, error } = await IM.cloud.sb.rpc('ship_mount', { p_studio: st, p_slot: it.slot, p_id: off ? null : +it.id }); busy = false; if (error) { IM.sfx('error'); return say(esc(errText(error))); } apply(IM.cloud.scrub(data), dirty > 0); }
+    else { const f = flagship(); [m, f].forEach((x) => { if (x && x.ship.part[it.slot] === it.id) delete x.ship.part[it.slot]; }); if (!off) { c.ship.part[it.slot] = it.id; if (st && !own(c, it.id)) c.own.push(it); } IM.save(); CP.paint(); }
+    IM.sfx('pop'); IM.refresh(); if (!off && it.slot === 'ponte' && NV.SHIPS[c.ship.t].L < 200) say('Sulla tua barca non ci sta: si vedrà dal <b>Cutter</b> in su.');
+  };
+  IM.A.nvSee = (el) => {
+    const t = +el.dataset.t, s = NV.SHIPS[t], c = mine(), k = NV.tot(t) - NV.tot(c.ship.t);
+    IM.modal(`<h3>${esc(s.n)}</h3><div class="nv-big"><img src="${NV.img(Object.assign(CP.ship(c), { t }), { cap: CP.img(c, { shadow: false }) })}" alt=""></div><p>${esc(s.d)}</p>${t > c.ship.t ? `<p class="muted">Costa ${coin(s.p)}${t > c.ship.t + 1 ? ` e prima servono le navi in mezzo: in tutto <b>${num(k)}</b> dobloni, ${ME.giorni(k)} di gioco.` : '.'}</p>` : `<p class="muted">${t === c.ship.t ? 'È la tua nave.' : 'Ci sei già passato.'}</p>`}`, { cls: 'narrow' });
+  };
+  IM.A.nvOther = (el) => { const o = other(el.dataset.n, +el.dataset.t); IM.sfx('pop'); IM.modal(`<h3>${esc(el.dataset.n)}</h3><div class="nv-big"><img src="${NV.img(CP.ship(o), { cap: CP.img(o, { shadow: false }) })}" alt=""></div><div class="nv-who">${CP.draw(o)}<p>${esc(NV.SHIPS[o.ship.t].n)}, nave ${o.ship.t + 1} di ${NV.MAX}.<br><span class="muted">Capitano di fantasia, solo nella demo.</span></p></div>`, { cls: 'narrow' }); };
+  IM.A.nvGrow = async () => {
+    const c = mine(), t = c.ship.t, nx = t < 11 ? NV.SHIPS[t + 1] : null; if (!nx) return; const old = CP.ship(c);
+    if (!await pay(nx.p, 'ship_grow', { p_from: t }, () => { c.ship.t++; })) return;
+    U().try = {}; IM.refresh(); IM.sfx('level'); IM.confetti({ n: 160 }); const m = mine();
+    IM.modal(`<div class="nv-up"><small>La tua nave è cresciuta</small><h3 class="center">${esc(nx.n)}</h3><div class="nv-big"><img class="was" src="${NV.img(old, {})}" alt=""><img class="now" src="${NV.img(CP.ship(m), { cap: CP.img(m, { shadow: false }) })}" alt=""></div><p class="center">${esc(nx.d)}</p><button class="btn primary big block" data-a="closeModal">Tutti a bordo!</button></div>`, { cls: 'narrow' });
+  };
+  IM.A.nvName = () => { const c = mine(); IM.modal(`<h3>Come si chiama?</h3><form data-form="nvName"><input name="n" class="input" maxlength="14" value="${esc(c.ship.name)}" placeholder="La Vongola Nera" autocomplete="off" autofocus aria-label="Nome della nave"><p class="tiny muted">Al massimo 14 lettere, niente parolacce: lo vedono tutti. ${c.ship.named ? `Costa ${ME.NOME} dobloni.` : 'Il primo nome è gratis.'}</p><button class="btn primary block big">${c.ship.named ? `Cambia nome per ${coin(ME.NOME)}` : 'Battezzala'}</button></form>`, { cls: 'narrow' }); };
+  IM.F.nvName = async (f) => { const c = mine(), n = f.n.value.trim().slice(0, 14); if (!n || n === c.ship.name) return IM.closeModal(); if (!await pay(c.ship.named ? ME.NOME : 0, 'ship_name', { p_name: n }, () => { c.ship.name = n; c.ship.named = 1; })) return; IM.closeModal(); IM.sfx('splash'); IM.refresh(); say(`Bottiglia rotta sulla prua: benvenuta <b>${esc(n)}</b>!`, 'ship'); };
+
+  /* ================= LE BOTTEGHE ================= */
+  const shelves = {}; // online: gli scaffali letti dal database
+  const shelf = (sid) => (ON() ? shelves[sid] : ME.stock(sid));
+  const loadShelf = async (sid) => { const { data, error } = await IM.cloud.sb.rpc('bay_shelf', { p_shop: sid }); if (error) { console.warn('InkyRoad: bottega', error.message); shelves[sid] = shelves[sid] || 'chiusa'; } else shelves[sid] = IM.cloud.scrub(data).map(ME.named); if (IM.top().v === 'bottega' && IM.top().p.id === sid) IM.refresh(); };
+  IM.V.bottega = {
+    render(p) {
+      const sh = ME.SHOP[p.id]; if (IM.role() === 'visitor') return outside('Bottega', 'door'); const c = mine(), l = shelf(p.id); if (!sh || !c || !l) return wait(sh ? sh.n : 'Bottega', 'door');
+      if (l === 'chiusa') return { title: sh.n, icon: 'door', html: IM.h.empty('La bottega ha la porta incastrata. Riprova tra un attimo.', 'door', `<button class="btn primary" data-a="cpShop" data-id="${p.id}">Bussa ancora</button>`) };
+      const u = U(), have = sh.slots.filter((s) => l.some((x) => x.slot === s)), sel = have.includes(u.bs) ? u.bs : '';
+      return { title: sh.n, icon: 'door', html: `<div class="cp-page"><div class="cp-keeper">${PI.draw(KEEP[p.id].look, KEEP[p.id].gear, {}, { vb: 'bust' })}<p><b>${esc(sh.who)}</b>${esc(sh.say)}</p></div>
+        <div class="cp-purse">Nella tua borsa ${coin(S.game.coins)}</div>
+        ${have.length > 1 ? `<div class="cp-chips"><button class="${sel ? '' : 'on'}" data-a="cpBs" data-k="">Tutto</button>${have.map((s) => `<button class="${sel === s ? 'on' : ''}" data-a="cpBs" data-k="${s}">${ME.slotName(s)}</button>`).join('')}</div>` : ''}
+        <div class="cp-grid shop">${l.filter((x) => !sel || x.slot === sel).map((it) => goods(it, 'cpSee', `<small>${it.slot === 'tat' ? esc(it.sub) : 'Pezzo unico n. ' + it.n}</small>${rarTag(it)}<span class="cp-price ${S.game.coins < it.price ? 'no' : ''}">${it.sold ? `<em>Venduto a ${esc(it.sold)}</em>` : coin(it.price)}</span>${it.nuovo ? '<i class="cp-new">Nuovo</i>' : ''}`, it.sold ? 'sold' : '')).join('')}</div>
+        <p class="tiny muted">Ogni pezzo esiste una volta sola. Quando qualcuno lo compra ne arriva uno diverso, e gli invenduti cambiano ogni tre giorni.</p>${testBox()}</div>` };
+    }
+  };
+  const mk = (k, c, p, x) => Object.assign({ k, c, p: p || 'tinta' }, x);
+  const KEEP = {
+    ancora: { look: { sk: 2, ha: 'chignon', hc: 9, ey: 'felici', br: 'sottili', fa: 'tonda', mo: 'sorriso', ex: ['rughe', 'guance'], bd: 'robusto', be: 'niente' }, gear: { maglia: mk('dolcevita', ['#80283a', '#f2e2b8']), viso: mk('tondi_o', ['#f7c93f']), collo: mk('perle_c', ['#fbf7ee']) } },
+    uncino: { look: { sk: 6, ha: 'monaco', hc: 8, ey: 'furbi', br: 'folte', no: 'aquilino', mo: 'oro', be: 'lunga', mu: 'niente', fa: 'quadrata', bd: 'atletico' }, gear: { maglia: mk('marinara', ['#fbf7ee', '#2c64a6', '#c93a2e']), viso: mk('benda', ['#2c2830']), orecchie: mk('cerchi', ['#f7c93f']), spalla: mk('pappagallo', ['#c93a2e', '#2c64a6', '#f4c33c']) } },
+    teschio: { look: { sk: 1, ha: 'undercut', hc: 14, ey: 'ciglia', ec: 3, br: 'taglio', mo: 'ghigno', fa: 'cuore', bd: 'asciutto', be: 'niente' }, gear: { maglia: mk('tee', ['#2c2830', '#fbf7ee'], 'tinta', { l: 'macchinetta', tc: '#fbf7ee' }), piercing: mk('septum', ['#dfe7ec']), orecchie: mk('dilatatori', ['#2c2830']) } },
+    bussola: { look: { sk: 9, ha: 'corti', hc: 0, ey: 'tondi', br: 'dritte', no: 'largo', mo: 'risata', be: 'piena', fa: 'mascella', bd: 'robusto' }, gear: { maglia: mk('canotta', ['#d9bb8a', '#74452a']), testa: mk('cuffia', ['#c93a2e', '#2c2830']) } },
+    barile: { look: { sk: 4, ha: 'mossi', hc: 5, ey: 'mandorla', ec: 4, br: 'arcuate', mo: 'labbra', fa: 'ovale', ex: ['neo'], bd: 'morbido', be: 'niente' }, gear: { maglia: mk('corsetto', ['#2d6e4c', '#f2e2b8', '#f7c93f']), testa: mk('bandana', ['#2d6e4c', '#f4c33c'], 'pois'), orecchie: mk('perle', ['#fbf7ee']) } },
+    palla: { look: { sk: 7, ha: 'dread', hc: 1, ey: 'grandi', ec: 2, br: 'sottili', mo: 'denti', fa: 'lunga', bd: 'medio', be: 'pizzetto' }, gear: { maglia: mk('camicia', ['#2fa7a0', '#f2e2b8'], 'onde'), viso: mk('monocolo', ['#f7c93f']) } }
+  };
+  IM.A.cpShop = (el) => { if (!need()) return; const id = el.dataset.id; IM.closeModal(); U().bs = ''; if (id === 'bussola') { U().st = false; U().nv = 'cresci'; IM.A.nave(); return; } IM.sfx('open'); if (id === 'palla') IM.go('ricami'); else { if (ON()) { if (shelves[id] === 'chiusa') delete shelves[id]; loadShelf(id); } IM.go('bottega', { id }); } full(); again(IM.top().v); };
+  IM.A.cpBs = (el) => { U().bs = el.dataset.k; IM.sfx('click'); IM.refresh(); };
+  const found = (id) => (ON() ? Object.values(shelves).flatMap((l) => (Array.isArray(l) ? l : [])).find((x) => x.id === id) : ME.find(id));
+  const tryOn = (c, it) => {
+    if (it.slot === 'tat') { const s = it.g === 'L' ? 'petto' : it.g === 'M' ? 'braccioS' : 'avambraccioS', g = pickOwn(c, c.gear); return PI.draw(c.look, { gambe: g.gambe, testa: g.testa, scarpe: g.scarpe }, Object.assign(pickOwn(c, c.tats), { [s]: it }), { vb: 'torso' }); }
+    if (ME.isShip(it)) return NV.svg(CP.ship(c, { part: { [it.slot]: it } }), { cap: CP.img(c, { shadow: false }), t: it.slot === 'ponte' && c.ship.t < 3 ? 3 : it.slot === 'vela' && c.ship.t < 1 ? 1 : undefined });
+    return CP.draw(c, { gear: { [it.slot]: it } });
+  };
+  IM.A.cpSee = (el) => {
+    const c = mine(), it = found(el.dataset.id); if (!it) return;
+    if (it.sold) { IM.sfx('error'); say(`Troppo tardi: l'ha preso <b>${esc(it.sold)}</b>. Era l'unico.`); return; }
+    const ok = S.game.coins >= it.price, nav = ME.isShip(it), small = (it.slot === 'ponte' && c.ship.t < 3) || (it.slot === 'vela' && c.ship.t < 1); IM.sfx('pop');
+    IM.modal(`<h3>${esc(it.name)}</h3><div class="cp-try ${nav ? 'ship' : ''}"><div class="cp-try-pic ${it.slot === 'tat' ? 'flash' : ''}">${ME.pic(it)}</div><div class="cp-try-me">${tryOn(c, it)}</div></div>
+      <p class="center">${rarTag(it)}${it.nick ? ` <b>«${esc(it.nick)}»</b>` : ''}</p><p class="muted center">${it.slot === 'tat' ? `Disegno ${esc(ME.TG[it.g][0])} in stile ${esc(it.s)}. ` : ''}Pezzo unico n. ${it.n}. Dopo di te non lo può avere nessun altro.${small ? ` Te lo mostro su una nave più grande: sulla tua si vedrà ${it.slot === 'ponte' ? 'dal Cutter' : 'dalla barca a vela'} in su.` : ''}</p>
+      ${ok ? `<button class="btn primary big block" data-a="cpBuy" data-id="${it.id}">Compra per ${coin(it.price)}</button><p class="tiny muted center">Ti restano ${num(S.game.coins - it.price)} dobloni.</p>` : `<div class="nv-bar"><i style="width:${(S.game.coins / it.price * 100).toFixed(1)}%"></i><span>${num(S.game.coins)} / ${num(it.price)}</span></div><p class="nv-miss">Ti mancano <b>${num(it.price - S.game.coins)}</b> dobloni: ${ME.giorni(it.price - S.game.coins)} di gioco.</p>`}`, { cls: 'narrow' });
+  };
+  IM.A.cpBuy = async (el, ev) => {
+    const c = mine(), it = found(el.dataset.id); if (!it || it.sold || busy) return; el.disabled = true; const pt = ev ? { x: ev.clientX, y: ev.clientY } : {};
+    const ok = await pay(it.price, 'bay_buy', { p_id: +it.id }, () => { const x = ME.take(it.id); delete x.nuovo; c.own.push(x); if (ME.isShip(x)) c.ship.part[x.slot] = x.id; else if (x.slot !== 'tat') c.gear[x.slot] = x.id; }); el.disabled = false; if (!ok) return;
+    if (ON()) { const l = Object.keys(shelves).find((k) => Array.isArray(shelves[k]) && shelves[k].includes(it)); if (l) { shelves[l] = shelves[l].filter((x) => x !== it); loadShelf(l); } }
+    IM.closeModal(); IM.sfx('coin'); IM.confetti(pt); IM.refresh(); if (it.slot === 'tat') { IM.A.cpTat({ dataset: { id: it.id } }); return; }
+    say(`<b>${esc(it.name)}</b> è tuo, e solo tuo. ${ME.isShip(it) ? 'Già montato sulla nave.' : 'Lo indossi già.'}`, 'check');
+  };
+
+  /* ================= RICAMI: scritte e disegnini ================= */
+  const target = (c, id) => (id === 'vela' ? { id, name: 'Le tue vele', vela: 1, on: c } : id === 'vela-studio' && flagship() ? { id, name: 'Le vele dell\'Ammiraglia', vela: 1, on: flagship() } : own(c, id));
+  IM.V.ricami = {
+    render(p) {
+      if (IM.role() === 'visitor') return outside('Ricami', 'edit'); const c = mine(); if (!c) return wait(ME.SHOP.palla.n, 'edit');
+      const l = c.own.filter(canMark), it = p.id ? target(c, p.id) : null, r = U().rc;
+      if (!it) return { title: ME.SHOP.palla.n, icon: 'edit', html: `<div class="cp-page"><div class="cp-keeper">${PI.draw(KEEP.palla.look, KEEP.palla.gear, {}, { vb: 'bust' })}<p><b>${ME.SHOP.palla.who}</b>${ME.SHOP.palla.say}</p></div><div class="cp-purse">Nella tua borsa ${coin(S.game.coins)}</div><h4 class="cp-h">Su che cosa lavoro?</h4><div class="cp-grid">${c.ship.t > 0 ? `<button class="cp-item r0" data-a="cpRic" data-id="vela"><span class="cp-pic"><img src="${NV.img(CP.ship(c), {})}" alt=""></span><b>Le tue vele</b></button>` : ''}${flagship() ? `<button class="cp-item r0" data-a="cpRic" data-id="vela-studio"><span class="cp-pic"><img src="${NV.img(CP.ship(flagship()), {})}" alt=""></span><b>Le vele dell'Ammiraglia</b></button>` : ''}${l.map((x) => goods(x, 'cpRic')).join('')}</div>${testBox()}</div>` };
+      const mode = r.m || (r.m = 'l'), cost = it.vela ? ME.emblem(it.on.ship.t) : ME.RICAMO[mode], col = r.c || (r.c = it.vela ? '#2c2830' : '#fbf7ee'), ready = mode === 'l' ? !!r.l : !!(r.t || '').trim();
+      const w = mode === 'l' ? { l: r.l, t: '', tc: col } : { l: '', t: (r.t || '').trim(), tc: col };
+      const demo = it.vela ? NV.svg(CP.ship(it.on, ready ? { em: mode === 'l' ? { l: r.l, c: col } : { w: w.t, c: col } } : {}), { cap: CP.img(c, { shadow: false }) }) : ME.pic(ready ? Object.assign({}, it, w) : it);
+      return { title: 'Scritta o disegno', icon: 'edit', html: `<div class="cp-page"><div class="rc-prev ${it.vela ? 'ship' : ''}">${demo}</div><p class="center"><b>${esc(it.name)}</b></p>
+        <div class="seg"><button class="${mode === 'l' ? 'on' : ''}" data-a="rcMode" data-k="l">Un disegnino</button><button class="${mode === 't' ? 'on' : ''}" data-a="rcMode" data-k="t">Una parola</button></div>
+        ${mode === 'l' ? `<div class="rc-logos">${Object.keys(PI.LOGO).map((k) => `<button class="${r.l === k ? 'on' : ''}" data-a="rcLogo" data-k="${k}" aria-label="${PI.LOGO[k][0]}"><svg viewBox="-14 -14 28 28">${PI.logo(k, 0, 0, 24, '#2b1a10')}</svg></button>`).join('')}</div>` : `<input class="input rc-in" data-in="rcText" maxlength="10" value="${esc(r.t || '')}" placeholder="Al massimo 10 lettere" autocomplete="off" aria-label="La parola da ricamare">`}
+        <h4 class="cp-h">Colore</h4><div class="cp-cols">${PI.COL.map(([n, h]) => `<button class="cp-col ${col === h ? 'on' : ''}" style="--c:${h}" data-a="rcCol" data-k="${h}" aria-label="${n}"></button>`).join('')}</div>
+        <div class="rc-pay"><button class="btn primary big block" data-a="rcPay" ${ready ? '' : 'disabled'}>${ready ? `Fallo per ${coin(cost)}` : mode === 'l' ? 'Scegli un disegnino' : 'Scrivi la parola'}</button></div></div>` };
+    }
+  };
+  IM.A.cpRic = (el) => { const c = mine(), it = target(c, el.dataset.id); if (!it) return; const em = it.vela && it.on.ship.em; U().rc = it.vela ? { m: em && em.w ? 't' : 'l', l: em && em.l, t: (em && em.w) || '', c: em ? em.c : '#2c2830' } : { m: it.t ? 't' : 'l', t: it.t || '', l: it.l || '', c: it.tc || '#fbf7ee' }; IM.sfx('pop'); IM.go('ricami', { id: el.dataset.id }); full(); };
+  IM.A.rcMode = (el) => { U().rc.m = el.dataset.k; IM.sfx('click'); IM.refresh(); };
+  IM.A.rcLogo = (el) => { U().rc.l = el.dataset.k; IM.sfx('pop'); IM.refresh(); };
+  IM.A.rcCol = (el) => { U().rc.c = el.dataset.k; IM.sfx('pop'); IM.refresh(); };
+  IM.IN.rcText = (el) => { U().rc.t = el.value; IM.typing('rc', () => { IM.refreshPart('.rc-prev'); IM.refreshPart('.rc-pay'); }); };
+  IM.A.rcPay = async () => {
+    const c = mine(), it = target(c, IM.top().p.id), r = U().rc, logo = r.m === 'l' ? r.l : null, w = r.m === 't' ? r.t.trim().slice(0, 10) : null; if (!it) return;
+    const ok = it.vela ? await pay(ME.emblem(it.on.ship.t), 'ship_emblem', { p_studio: !!it.on.id, p_logo: logo, p_word: w, p_color: r.c }, () => { it.on.ship.em = logo ? { l: logo, c: r.c } : { w, c: r.c }; })
+      : await pay(ME.RICAMO[r.m], 'item_mark', { p_id: it.id, p_logo: logo, p_word: w, p_color: r.c }, () => { it.t = w || ''; it.l = logo || ''; it.tc = r.c; });
+    if (!ok) return; if (!it.vela && PI.SLOT[it.slot] && mine().gear[it.slot] !== it.id) { mine().gear[it.slot] = it.id; CP.save(); }
+    IM.sfx('stamp'); IM.back(); IM.refresh(); say('Fatto a mano, punto per punto.', 'check');
+  };
+
+  /* ================= LE FINALI DEI CONTEST ================= */
+  const fighter = (c, st, o) => { const s = st || c; return Object.assign({ ship: CP.ship(s), cap: CP.draw(c, { raw: true, shadow: false }), face: CP.img(c, { vb: 'head' }), bust: CP.img(c, { vb: 'bust' }) }, o); };
+  // rows: i primi due del podio con { name, sub, work, pct, entryId, artistId, studioId }
+  CP.final = async (cid, title, rows) => {
+    let data = [];
+    if (ON()) { const { data: d, error } = await IM.cloud.sb.rpc('contest_fleet', { p_contest: cid }); if (error) return say(esc(errText(error))); data = IM.cloud.scrub(d) || []; }
+    const two = rows.slice(0, 2).map((r) => {
+      const d = data.find((x) => x.entryId === r.entryId); let c, st = null;
+      if (d) { c = build(d); st = d.studio && (c.ship.use === 'studio' || !c.made) ? fleet(d.studio) : null; } else { c = other(r.name, ON() ? 3 : 3 + IM.hash(r.name) % 8); if (r.studioId && (ON() || IM.hash(r.name) % 3 === 0)) st = fleet({ id: r.studioId, ship: {}, items: [] }); }
+      return fighter(c, st, r);
+    });
+    IM.bt.show({ title, a: two[0], b: two[1], win: 'a' });
+  };
+  // battaglia di prova contro un capitano di fantasia: il risultato è a caso
+  IM.A.cpDuel = () => {
+    IM.closeModal(); const c = mine(), f = c.ship.use === 'studio' ? flagship() : null, a = IM.myArtist(), s = IM.myStudio(), ws = (s ? IM.worksOf(s.id) : a ? IM.worksOfArtist(a.id) : []).filter((w) => w.style !== 'piercing');
+    const foe = other('Barbarossa', 9), draw = (m) => ({ id: 'prova-' + m, style: 'traditional', motif: m, seed: 7 + m.length });
+    IM.bt.show({ title: 'Battaglia di prova', win: Math.random() < 0.6 ? 'a' : 'b', note: 'Era una prova: nei contest veri decidono i voti raccolti prima, con le foto anonime.', a: fighter(c, f, { name: ((IM.me() || {}).name || 'Tu').split(' ')[0], sub: f && IM.studio(f.id) ? IM.studio(f.id).name : NV.SHIPS[c.ship.t].n, work: ws[0] || draw('swallow') }), b: fighter(foe, null, { name: 'Barbarossa', sub: 'Terrore dei mari', work: draw('skull') }) });
+  };
+
+  /* ================= LO STAFF: nomi e scritte ================= */
+  let texts = null;
+  IM.V.capTesti = {
+    render() {
+      if (IM.role() !== 'admin') return { title: 'Nomi e scritte', icon: 'edit', html: '' }; const D = { nave: 'Nome della nave', vela: 'Scritta sulla vela', canotta: 'Scritta sulla canotta', ammiraglia: 'Scritta sull\'Ammiraglia', pezzo: 'Scritta su un pezzo' };
+      return { title: 'Nomi e scritte', icon: 'edit', html: `<p class="muted">Nomi di navi e parole ricamate, dalle più recenti. Le parolacce più comuni le blocca già il database.</p>${!texts ? '<p class="muted center">Leggo…</p>' : texts.length ? `<div class="list">${texts.map((x, i) => `<div class="card row-card plain">${ico('edit')}<span><b>${esc(x.testo)}</b><small>${D[x.dove] || ''}, ${esc(x.chi)}</small></span><button class="btn small" data-a="capWipe" data-i="${i}">Togli</button></div>`).join('')}</div>` : IM.h.empty('Ancora niente da leggere.', 'edit')}` };
+    }
+  };
+  IM.A.capTesti = async () => { texts = ON() ? null : []; IM.go('capTesti'); full(); if (!ON()) return; const { data, error } = await IM.cloud.sb.rpc('cap_texts'); texts = error ? [] : IM.cloud.scrub(data); if (IM.top().v === 'capTesti') IM.refresh(); };
+  IM.A.capWipe = async (el) => { const x = texts[+el.dataset.i]; el.disabled = true; const { error } = await IM.cloud.sb.rpc('cap_wipe', { p_dove: x.dove, p_id: x.id }); if (error) { el.disabled = false; return say(esc(errText(error))); } texts.splice(+el.dataset.i, 1); IM.sfx('pop'); IM.refresh(); };
+
+  /* ================= SOLO NELLA DEMO: borsa finta e tempi ================= */
+  const testBox = () => (ON() || IM.tourMode ? '' : '<div class="cp-test"><b>Solo nella demo</b><p>Dobloni finti per vedere tutto senza aspettare mesi.</p><div class="row-btns"><button class="btn small" data-a="tsGive" data-n="1000">+1.000</button><button class="btn small" data-a="tsGive" data-n="20000">+20.000</button><button class="btn small" data-a="tsZero">Svuota la borsa</button><button class="btn small" data-a="tsConti">Quanto ci vuole?</button></div></div>');
+  IM.A.tsGive = (el, ev) => { if (ON()) return; S.game.coins += +el.dataset.n; IM.coinFly(12, ev ? { x: ev.clientX, y: ev.clientY } : null); IM.sfx('coin'); IM.renderCoins(); IM.save(); setTimeout(() => IM.refresh(), 300); };
+  IM.A.tsZero = () => { if (ON()) return; S.game.coins = 0; IM.renderCoins(); IM.save(); IM.refresh(); };
+  IM.A.tsConti = () => { IM.sfx('pop'); IM.go('conti'); full(); };
+  IM.A.tsAll = () => { U().all = !U().all; IM.refresh(); };
+  IM.V.conti = {
+    render() {
+      const d = (n, r) => { const g = Math.ceil(n / r); return g < 60 ? g + ' g' : g < 730 ? Math.round(g / 30.4) + ' mesi' : (g / 365).toFixed(1).replace('.', ',') + ' anni'; }, row = (n, c) => `<tr><td>${esc(n)}</td><td>${num(c)}</td>${ME.RITMI.map((r) => `<td>${d(c, r[1])}</td>`).join('')}</tr>`;
+      return { title: 'Quanto ci vuole', icon: 'scroll', html: `<div class="cp-page"><p>Tempi calcolati sui dobloni che l'app dà davvero: forziere, X del tesoro, bottiglie, mi piace e battaglie votate.</p><div class="cp-rit">${ME.RITMI.map((r) => `<div><b>${r[1]}</b><small>dobloni al giorno<br>${esc(r[0].toLowerCase())}</small></div>`).join('')}</div>
+        <div class="cp-tab"><table><thead><tr><th>Che cosa</th><th>Costa</th><th>Tutto ogni giorno</th><th>Con calma</th><th>3 volte a sett.</th></tr></thead><tbody>${NV.SHIPS.slice(1, NV.MAX).map((s, i) => row(`${i + 2}. ${s.n}`, NV.tot(i + 1))).join('')}</tbody></table></div><button class="btn" data-a="tsAll">${U().all ? 'Nascondi le navi future' : 'Mostra tutte le navi a colori'}</button></div>` };
+    }
+  };
+
+  /* ================= AGGANCI AL RESTO DELL'APP ================= */
+  // la faccia del pirata al posto dell'avatar disegnato, per chi non ha messo la sua foto
+  let faces = {}; // online: i pirati dei tatuatori, per le loro schede
+  const BG = ['#ffd166', '#ef8354', '#7bdff2', '#b2f7ef', '#f7aef8', '#a0c4ff', '#caffbf', '#ffadad'];
+  const headOf = (o) => {
+    if (!o || typeof o !== 'object') return ''; const mineId = IM.userId(), a = IM.myArtist();
+    if (o.id && (o.id === mineId || (a && o.id === a.id))) { const c = mine(); return c ? CP.img(c, { vb: 'head', bg: BG[IM.hash(mineId) % 8] }) : ''; }
+    if (ON()) return faces[o.id] ? CP.img(faces[o.id], { vb: 'head', bg: BG[IM.hash(o.id) % 8] }) : ''; const c = (S.data.cap || {})[o.id]; return c ? CP.img(c, { vb: 'head', bg: BG[IM.hash(o.id) % 8] }) : '';
+  };
+  const av0 = IM.h.av;
+  IM.h.av = (x, cls = '') => { if (!x || typeof x !== 'object' || IM.picUrl(x.pic)) return av0(x, cls); const h = headOf(x); return h ? `<span class="av ${cls}"><img class="av-img" src="${h}" alt=""></span>` : av0(x, cls); };
+  // la mia nave naviga sulla mappa e aspetta in rada nella baia
+  const ship0 = IM.art.ship;
+  IM.art.ship = () => { const c = S.data && S.session && IM.userId() ? mine() : null; if (!c) return ship0(); const k = 62 + c.ship.t * 4.4; return `<g class="ship-art"><ellipse cx="0" cy="12" rx="30" ry="5" fill="#1d4f6b" opacity=".25"/><g transform="scale(-1 1)"><image href="${NV.img(Object.assign(CP.ship(c), { name: '' }), { sea: false })}" x="${-k / 2}" y="${14 - k}" width="${k}" height="${k}" preserveAspectRatio="xMidYMax meet"/></g></g>`; };
+  let last = null;
+  CP.paint = () => {
+    const uid = IM.userId(), me = IM.me(), c = uid ? mine() : null;
+    if (me && c && !IM.picUrl(me.pic)) { const r = IM.$('#role-btn .role-av'), h = headOf(me); if (r && h) r.innerHTML = `<img src="${h}" alt="">`; }
+    const g = document.querySelector('#ship .ship-art'), k = c ? JSON.stringify(CP.ship(c)) : ''; if (g && k !== last) { last = k; g.outerHTML = IM.art.ship(); }
+  };
+  const chrome0 = IM.renderChrome;
+  IM.renderChrome = () => { chrome0(); CP.paint(); };
+  const card = () => { const c = mine(); if (!c) return ''; const s = NV.SHIPS[c.ship.t], nx = c.ship.t < 11 ? NV.SHIPS[c.ship.t + 1] : null; return `<div class="card cp-card"><button data-a="pirata"><span class="cp-card-me">${CP.draw(c, { vb: 'bust' })}</span><b>Il mio pirata</b></button><button data-a="nave"><span class="cp-card-sh"><img src="${NV.img(CP.ship(c), {})}" alt=""></span><b>La mia nave</b><small>${esc(s.n)}${nx ? `, prossima a ${num(nx.p)}` : ''}</small></button><button class="btn small" data-a="baia">Vai alla Baia dei Pirati</button></div>`; };
+  const me0 = IM.V.me.render;
+  IM.V.me.render = (p) => { const o = me0(p); if (IM.role() !== 'visitor') o.html = card() + o.html + (IM.role() === 'admin' ? `<button class="card row-card" data-a="capTesti">${ico('edit')}<span><b>Nomi e scritte</b><small>Nomi delle navi e parole ricamate dagli utenti</small></span>${ico('chevron')}</button>` : ''); return o; };
+  const vb0 = IM.volto.btns;
+  IM.volto.btns = () => { const h = vb0(); return h ? h + `<div class="row-btns vo-btns"><button class="btn primary" data-a="pirata">${ico('user')} Il mio pirata</button><button class="btn primary" data-a="nave">${ico('ship')} La mia nave</button></div>` : h; };
+
+  /* ================= PARTENZA ================= */
+  const NEWS = 'inkmap.novita1';
+  const news = () => {
+    if (IM.tourMode || IM.role() === 'visitor' || !S.game.onboarded || IM.$('#modal-root').classList.contains('open')) return; try { if (localStorage.getItem(NEWS)) return; localStorage.setItem(NEWS, '1'); } catch (e) { return; }
+    const c = mine(); if (!c) return;
+    IM.modal(`<div class="nv-up"><small>InkyRoad 1.0</small><h3 class="center">La Baia dei Pirati apre!</h3><div class="nv-big"><img src="${NV.img(CP.ship(c), { cap: CP.img(c, { shadow: false }) })}" alt=""></div><p>Da oggi hai <b>un pirata e una nave tutti tuoi</b>. Si parte con una barchetta a remi: con i dobloni la fai crescere fino alla galea gigante, ti vesti e ti tatui nelle botteghe. Ogni pezzo è unico: chi prima arriva se lo tiene.</p><button class="btn primary big block" data-a="pirata">Crea il mio pirata</button><button class="btn block" data-a="closeModal">Più tardi</button></div>`, { cls: 'narrow' });
+  };
+  CP.start = async () => {
+    setInterval(() => { const e = document.querySelector('.cp-stage .pi-eyes'); if (!e || document.hidden) return; e.classList.add('shut'); setTimeout(() => e.classList.remove('shut'), 150); }, 4200);
+    CP.paint();
+    if (ON()) { await Promise.all([CP.load(), IM.cloud.sb.rpc('crew_faces').then(({ data }) => { if (data) { faces = {}; Object.entries(IM.cloud.scrub(data)).forEach(([id, d]) => { faces[id] = build(Object.assign({ seed: id }, d)); }); } }, () => {})]); IM.renderChrome(); if (IM.cloud.softRefresh) IM.cloud.softRefresh(); }
+    setTimeout(news, 1500);
+  };
+})(window.IM);
 
 })();
