@@ -1,4 +1,4 @@
-/* InkyRoad 20270127: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270128: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -2738,8 +2738,8 @@ window.IM = window.IM || {};
     const meIco = { visitor: 'user', client: 'user', studio: 'door', guest: 'camera', resident: 'camera', piercer: 'gem', shop: 'box', organizer: 'tent', admin: 'crown', school: 'scroll' }[role];
     const v = S.ui.stack[0].v;
     const b = IM.badges();
-    const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
-    IM.$('#nav').innerHTML = item('explore', 'compass', 'Esplora') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
+    const item = (id, ico, label, badge) => `<button class="nav-it ${v === id || (id === 'pergamena' && v === 'log') ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
+    IM.$('#nav').innerHTML = item('explore', 'compass', 'Esplora') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('pergamena', 'scroll', 'Pergamena', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
   };
   IM.renderChips = () => {
     // Fila corta: cosa c'è adesso (walk-in, posti liberi, contest) e, per chi lavora nel settore, offerte, Isola, fornitori e piercing.
@@ -2800,6 +2800,7 @@ window.IM = window.IM || {};
     nav: (el) => {
       const v = el.dataset.v; IM.sfx('click');
       IM.root(v);
+      if (v === 'pergamena' && IM.isMobile()) IM.setSheet('full');
       if (v === 'explore') { IM.applyFilters(); if (IM.isMobile()) IM.setSheet('full'); } // «Esplora» si apre tutta; la mappa si rivede abbassando il pannello o toccando il logo
       if (IM.isMobile() && (S.ui.sheet === 'peek' || S.ui.sheet === 'clip')) IM.setSheet('half');
     },
@@ -3455,12 +3456,12 @@ window.IM = window.IM || {};
     const q = (S.data.requests || []).filter((x) => x.kind === 'studio' && (x.uid === uid || (x.payload || {}).ownerUserId === uid)).sort((a, b) => b.t - a.t)[0], nm = q ? IM.esc(q.payload.name) : '';
     if (q && q.status === 'pending') return `<div class="pro-cta top wait"><b>${IM.ico('clock')} «${nm}» è in attesa</b><span>Hai mandato la richiesta ${IM.timeAgo(q.t)}. Appena il Capitano la approva, il tuo studio compare sulla mappa e ti arriva un avviso.</span></div>`;
     const back = q && (q.status === 'changes' || q.status === 'rejected') ? `<span class="pro-note"><b>«${nm}»: ${q.status === 'changes' ? 'serve una modifica' : 'richiesta non accettata'}.</b> ${IM.esc(q.note || '')}</span>` : '';
-    return `<div class="pro-cta top"><b>Hai uno studio?</b>${back || '<span>Mettilo sulla mappa: il Capitano lo approva e compare con il suo puntino arancione.</span>'}<button class="btn primary block" data-a="wizard">${IM.ico('flag')} ${back ? 'Manda di nuovo la richiesta' : 'Registra il tuo studio'}</button>${r === 'guest' ? '<button class="link small" data-a="rsAsk">Lavori in uno studio che c\'è già? Chiedi di entrare</button>' : ''}</div>`;
+    return `<div class="pro-cta top"><b>Hai uno studio?</b>${back || '<span>Mettilo sulla mappa: lo approva il Capitano.</span>'}<button class="btn primary block" data-a="wizard">${IM.ico('flag')} ${back ? 'Manda di nuovo la richiesta' : 'Registra il tuo studio'}</button>${r === 'guest' ? '<button class="link small" data-a="rsAsk">Lavori in uno studio che c\'è già? Chiedi di entrare</button>' : ''}</div>`;
   };
 
   /* ---------- ESPLORA ----------
-     Prima i lavori nuovi, poi «Per te», il grado e il tour; in fondo gli studi più amati.
-     Regioni e studi vicini si cercano dalla mappa, i guest dal bottone in basso. */
+     Tre cose sole: il grado con il forziere del giorno, i lavori appena pubblicati e in fondo gli studi più amati.
+     Il tatuatore senza studio ha il suo bottone subito sotto il grado. Tutto il resto sta nella Pergamena (js/pergamena.js). */
   IM.V.explore = {
     render() {
       const list = IM.sorted(IM.filtered()); const f = S.ui.filters; const g = S.game; const rk = IM.rankOf(g.xp); const d = IM.daily();
@@ -3474,23 +3475,15 @@ window.IM = window.IM || {};
         ${d.chest ? `<button class="btn gold block wobble" data-a="chest">${IM.ico('chest')} Apri il forziere del giorno!</button>` : ''}
       </div>`;
       const top = active ? '' : h.regCard();
-      let html = top;
+      let html = active ? '' : hero() + top;
       if (!active && IM.vt) html += IM.vt.latest();
-      if (!active && IM.ct) html += IM.ct.banner();
       if (active) html += h.sec(`${list.length} ${list.length === 1 ? 'studio trovato' : 'studi trovati'}`, '<button class="link" data-a="clearFilters">Azzera filtri</button>');
       if (active) html += `<div class="active-f">${f.q ? h.pill('«' + IM.esc(f.q) + '»') : ''}${f.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}${f.chat ? h.pill('Chat attiva', 'green') : ''}${f.near && S.loc ? h.pill('Vicino a ' + IM.esc(S.loc.label), 'blue') : ''}</div>`;
       if (f.near && S.loc) html += `<div class="seg">${[15, 30, 60, 120, 9999].map((r) => `<button class="${f.radius === r ? 'on' : ''}" data-a="radius" data-r="${r}">${r === 9999 ? 'Italia' : r + ' km'}</button>`).join('')}</div><button class="link small" data-a="chooseLoc">${IM.ico('pin', 'tiny')} Cambia posizione (${IM.esc(S.loc.label)})</button>`;
-      if (!active) {
-        if (IM.idee && IM.role() !== 'studio' && IM.role() !== 'admin') html += IM.idee.forYou();
-        html += hero();
-        if (IM.tourCta) html += IM.tourCta();
-        html += h.sec(S.loc ? 'Gli studi più vicini a te' : 'Gli studi più amati', `<small class="muted">${list.length} sulla mappa</small>`);
-      }
+      if (!active) html += h.sec(S.loc ? 'Gli studi più vicini a te' : 'Gli studi più amati', `<small class="muted">${list.length} sulla mappa</small>`);
       html += list.length ? h.lazyList('explore', list, h.studioCard)
         : h.empty('Nessuno studio con questi filtri. Prova a toglierne qualcuno!', 'search', '<button class="btn" data-a="clearFilters">Azzera filtri</button>');
-      if (h.canRegStudio() && !top) html += IM.role() === 'admin'
-        ? `<div class="pro-cta"><b>Aggiungi uno studio</b><span>Mandi la richiesta e la approvi dalla Plancia: compare con il suo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra uno studio</button></div>`
-        : `<div class="pro-cta"><b>Hai uno studio tuo?</b><span>Mettilo sulla mappa: l'owner approva e appari con il tuo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra il tuo studio</button></div>`;
+
       return { title: 'Esplora', icon: 'compass', html };
     },
     enter() { IM.map.select(null); }
@@ -11798,7 +11791,7 @@ window.IM = window.IM || {};
   ID.pubForm = (sid, arts) => {
     const mine = D().works.filter((w) => w.sketch && (sid ? w.studioId === sid : arts.some((a) => a.id === w.artistId))).sort((a, b) => b.t - a.t);
     return `<form data-form="pubSketch" class="form card pad sk-form"><b>✏️ Pubblica uno sketch da tatuare</b>
-        <small class="muted">Un disegno tuo che vorresti tatuare. Lo vedono i clienti che seguono quello stile, nella fila «Per te».</small>
+        <small class="muted">Un disegno tuo che vorresti tatuare. Lo vedono i clienti che seguono quello stile, tra le novità del Diario.</small>
         <input type="hidden" name="sid" value="${sid || ''}">
         <label class="drop"><input type="file" name="img" accept="image/*" data-ch="previewSk"><span id="sk-prev">${IM.ico('upload', 'big')}<small>Scegli la foto dello sketch</small></span></label>
         <div class="two"><label class="fld"><span>Artista</span><select name="artist">${arts.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('')}</select></label>
@@ -11903,7 +11896,7 @@ window.IM = window.IM || {};
   IM.A.styles = () => {
     const g = G(), all = IM.allTags().slice(0, 24).map(([t]) => t);
     g.styles.forEach((t) => { if (!all.includes(t)) all.unshift(t); });
-    IM.modal(`<h3>Gli stili che segui</h3><p class="muted">Gli sketch e i tatuaggi di questi stili compaiono in «Per te» e tra le novità del Diario.</p>
+    IM.modal(`<h3>Gli stili che segui</h3><p class="muted">Gli sketch e i tatuaggi di questi stili compaiono tra le novità del Diario di bordo.</p>
       <div class="tags fy-styles">${all.map((t) => `<button class="tag ${g.styles.includes(t) ? 'on' : ''}" data-a="styleToggle" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <button class="btn primary block" data-a="stylesDone">${IM.ico('check')} Fatto</button>`, { cls: 'narrow' });
   };
@@ -12047,7 +12040,7 @@ window.IM = window.IM || {};
 ;(function () {
 /* InkyRoad · Vetrina: i lavori appena pubblicati dai tatuatori.
    La vedono tutti quelli che entrano nell'app, tatuatori compresi.
-   - in Esplora le ultime 9 foto, piccole, a griglia (3 per fila);
+   - in Esplora le ultime 3 foto, in fila, e il bottone per vederle tutte;
    - la pagina «Vetrina» con tutti i lavori, dal più nuovo, nella stessa griglia.
    Ogni foto ha il tasto dei dobloni; toccandola si apre la finestra del lavoro. */
 (function () {
@@ -12082,12 +12075,12 @@ window.IM = window.IM || {};
   // gli ultimi lavori in Esplora
   VT.latest = () => {
     if (!VT.can()) return '';
-    const all = VT.works(), list = all.slice(0, 9);
+    const all = VT.works(), list = all.slice(0, 3);
     if (!list.length) return '';
     const today = all.filter(isNew).length;
-    return h.sec(`${IM.ico('image')} Lavori appena pubblicati`, `${today ? h.pill(today + ' oggi', 'orange') + ' ' : ''}<button class="link" data-a="vetrina">Vedi tutti</button>`)
+    return h.sec(`${IM.ico('image')} Lavori appena pubblicati`, today ? h.pill(today + ' oggi', 'orange') : '')
       + `<div class="vt-grid" id="vt-latest">${list.map(card).join('')}</div>`
-      + (all.length > list.length ? `<button class="btn block" data-a="vetrina">${IM.ico('image')} Vedi tutti i lavori</button>` : '');
+      + (all.length > list.length ? `<button class="btn block vt-all" data-a="vetrina">${IM.ico('image')} Vedi tutti (${all.length})</button>` : '');
   };
 
   IM.A.vetrina = () => IM.go('vetrina');
@@ -12104,7 +12097,7 @@ window.IM = window.IM || {};
       let html = `<p class="muted">Le foto che i tatuatori pubblicano ogni giorno, dalla più nuova. Tocca una foto per aprirla, o la moneta per donare dobloni.</p>`;
       if (tags.length > 1) html += `<div class="hscroll vt-tags"><button class="chip ${tag ? '' : 'on'}" data-a="vtTag" data-t="">Tutti</button>${tags.map((t) => `<button class="chip ${t === tag ? 'on' : ''}" data-a="vtTag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>`;
       html += list.length ? h.lazyList('vetrina:' + tag, list, card, 'vt-grid') : h.empty('Nessun lavoro pubblicato per ora. Torna presto: i tatuatori pubblicano ogni giorno!', 'image');
-      return { title: 'Vetrina', icon: 'image', html };
+      return { title: 'Lavori appena pubblicati', icon: 'image', html };
     }
   };
 
@@ -12967,7 +12960,7 @@ window.IM = window.IM || {};
         <label class="kind"><input type="radio" name="kind" value="client" ${!KINDS.includes(authKind) ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('user')}<b>Cliente</b><small>Cerco tatuatori, prenoto e chatto</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="tattoo" ${authKind === 'tattoo' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('door')}<b>Tatuatore</b><small>Carico le mie foto</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="piercer" ${authKind === 'piercer' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('gem')}<b>Piercer</b><small>Faccio piercing in uno studio</small></span></label>
-        <label class="kind"><input type="radio" name="kind" value="shop" ${authKind === 'shop' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('box')}<b>Negozio</b><small>Vendo materiale per tatuatori</small></span></label>
+        <label class="kind"><input type="radio" name="kind" value="shop" ${authKind === 'shop' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('box')}<b>Negozio o produttore</b><small>Vendo materiale per tatuatori</small></span></label>
         <label class="kind"><input type="radio" name="kind" value="organizer" ${authKind === 'organizer' ? 'checked' : ''} data-ch="authKind"><span>${IM.ico('tent')}<b>Convention</b><small>Organizzo tattoo convention</small></span></label>
       </div>
       <label class="fld"><span>Nome e cognome</span><input name="name" required maxlength="40" autocomplete="name" placeholder="Es. Giulia Rossi"></label>
@@ -13496,8 +13489,8 @@ window.IM = window.IM || {};
       go: () => { root('explore'); sheet('peek'); }, at: () => $('#chips [data-a="walkins"]'), click: true },
     { t: 'Segui i guest artist', s: 'Apri il tour di un guest artist e vedi le sue tappe, unite da una rotta tratteggiata.',
       go: () => { role('client'); root('guests'); sheet('half'); }, at: () => $('#panel [data-a="tour"]'), click: true },
-    { t: 'Contest dal vivo', s: 'I tatuatori si sfidano uno contro uno, ognuno con un tatuaggio solo. Quando c\'è un contest te lo dice la barra in alto.',
-      go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#panel .ct-banner .btn') },
+    { t: 'Contest dal vivo', s: 'I tatuatori si sfidano uno contro uno, ognuno con un tatuaggio solo. Quando c\'è un contest lo trovi in cima alla Pergamena.',
+      go: () => { role('client'); root('pergamena'); sheet('full'); }, at: () => $('#panel [data-a="ctOpen"]') },
     { t: 'Battaglia navale!', s: 'Un minuto di cannonate. Tocca la nave con il tatuaggio che ti piace: ogni tocco è un doblone al suo tatuatore.',
       go: () => { role('client'); IM.go('contest', { id: 'ct-demo-black' }); sheet('full'); }, at: () => $('#panel [data-a="ctBattle"]'), click: true,
       after: async (tk) => { await wait(4200, tk); const s = $('#bt-show .ar-hit.a'); if (s) { cur = s; follow(); await wait(900, tk); for (let i = 0; i < 3; i++) { tap(); s.click(); await wait(500, tk); } cur = null; } } },
@@ -16185,6 +16178,103 @@ window.IM = window.IM || {};
     CP.paint();
     if (ON()) { await Promise.all([CP.load(), IM.cloud.sb.rpc('crew_faces').then(({ data }) => { if (data) { faces = {}; Object.entries(IM.cloud.scrub(data)).forEach(([id, d]) => { faces[id] = build(Object.assign({ seed: id }, d), true); }); } }, () => {})]); IM.renderChrome(); if (IM.cloud.softRefresh) IM.cloud.softRefresh(); }
     setTimeout(news, 1500);
+  };
+})(window.IM);
+
+})();
+/* js/pergamena.js */
+;(function () {
+/* InkyRoad — la Pergamena: tutto quello che c'è nell'app, a elenco, nel menu in basso.
+   Ognuno vede solo le righe che può usare. COME SI CAMBIA: l'ordine sullo schermo è l'ordine in questo file.
+   Una riga è t(icona, titolo, spiegazione, azione, opzioni). Opzioni: d = dati per l'azione, n = numero giallo di quanti ce ne sono,
+   nw = numero rosso di novità, hot = riga in evidenza. */
+'use strict';
+(function (IM) {
+  const S = IM.S, h = IM.h, esc = (x) => IM.esc(x);
+  const t = (ico, b, s, a, o = {}) => `<button class="pg-it ${o.hot ? 'hot' : ''}" data-a="${a}" ${o.d || ''}>${IM.ico(ico)}<span><b>${b}</b><small>${s}</small></span>${o.nw ? `<i class="pg-n new">${o.nw}</i>` : o.n ? `<i class="pg-n">${o.n}</i>` : ''}${IM.ico('chevron')}</button>`;
+  const sec = (n, l) => { const v = l.filter(Boolean); return v.length ? h.sec(n) + `<div class="pg-list">${v.join('')}</div>` : ''; };
+  const quanti = (f) => { try { return f() || 0; } catch (e) { return 0; } };
+  // i contest aperti adesso; chi può iscriversi e non l'ha ancora fatto lo legge subito
+  const contests = () => {
+    const CT = IM.ct; if (!CT) return [];
+    const l = CT.all().filter((c) => ['voto', 'iscrizioni', 'attesa'].includes(CT.phase(c)));
+    const nm = (c) => (c.kind === 'studio' ? 'Contest degli studi' : 'Contest dei tatuatori') + (c.tag ? ' ' + esc(c.tag) : '');
+    if (!l.length) return [`<p class="pg-none">${IM.ico('trophy')} <span>Adesso non c'è nessun contest. Quando se ne apre uno lo trovi qui, e i tatuatori si iscrivono da qui.</span></p>`];
+    // prima quello che si combatte adesso, poi quelli a cui posso iscrivermi
+    const voce = (c) => {
+      const ph = CT.phase(c), can = ph === 'iscrizioni' && CT.canEnter(c), in_ = can && CT.myEntries(c.id).length, d = `data-id="${c.id}"`;
+      if (ph === 'voto') return [0, t('trophy', nm(c), 'Si combatte adesso: guarda la battaglia', 'ctOpen', { d, hot: 1, nw: 'Ora' })];
+      if (can && !in_) return [1, t('trophy', 'Iscriviti al contest', nm(c) + ': scegli il tatuaggio', 'ctOpen', { d, hot: 1 })];
+      return [2, t('trophy', nm(c), in_ ? 'Sei in gara: puoi ancora cambiare tatuaggio' : ph === 'attesa' ? 'Si parte tra poco' : 'Iscrizioni aperte: guarda chi è in gara', 'ctOpen', { d })];
+    };
+    return l.map(voce).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  };
+  IM.V.pergamena = {
+    render() {
+      const r = IM.role(), out = r === 'visitor', trade = IM.inTrade(), cli = r === 'client' && !S.session.pro && !S.session.pierc, shop = r === 'shop' && IM.pro.mine(), solo = !!h.regCard(), news = quanti(() => IM.idee.newCount()), chest = IM.daily().chest;
+      const me = { studio: 'La mia bottega', shop: 'Il mio negozio', organizer: 'Le mie convention', school: 'La mia scuola', admin: 'La Plancia', client: 'Il mio profilo', piercer: 'La mia postazione' }[r] || 'La mia plancia';
+      const wk = quanti(() => IM.wk.all(14).filter((o) => IM.wk.state(o.w) === 'now').length);
+      const studio = (hot) => t('flag', r === 'admin' ? 'Aggiungi uno studio' : 'Aggiungi il tuo studio', 'Mettilo sulla mappa: lo approva il Capitano', out ? 'pgTatuatore' : solo ? 'pgStudio' : 'wizard', { hot });
+      let html = `<div class="pg-list">${[
+        t('scroll', 'Diario di bordo', chest ? 'Il forziere di oggi è pronto!' : 'Livello, forziere, dobloni e novità', 'pgDiario', { hot: 1, nw: chest ? '!' : news }),
+        solo && studio(1)
+      ].filter(Boolean).join('')}</div>`;
+      html += sec('Contest', contests());
+      html += out ? '' : sec('Le mie cose', [
+        t(cli ? 'user' : 'door', me, 'La tua area, con messaggi e avvisi', 'nav', { d: 'data-v="me"', nw: IM.badges() }),
+        t('calendar', 'Agenda', 'Appuntamenti e richieste', 'nav', { d: 'data-v="agenda"', nw: quanti(() => IM.cal.badge()) }),
+        t('chest', 'Bottino', 'Studi e tatuaggi salvati', 'nav', { d: 'data-v="loot"' }),
+        cli && IM.tm && t('image', 'La mia pagina', 'Timbri, foto e il tuo codice', 'tmMine'),
+        cli && IM.cura && t('heart', 'Cura del tatuaggio', 'Che cosa fare, giorno per giorno', 'cura'),
+        cli && t('hash', 'I miei stili', 'Le novità arrivano nel Diario', 'styles')
+      ]);
+      html += sec('Sulla mappa', [
+        t('map', 'Mappa', 'Tutti gli studi d\'Italia', 'home', { n: IM.visibleStudios().length }),
+        t('image', 'Lavori appena pubblicati', 'Le foto nuove dei tatuatori', 'vetrina', { n: quanti(() => IM.vt.works().length) }),
+        t('flame', 'Walk-in', wk ? 'Oggi si tatua senza appuntamento' : 'Si tatua senza appuntamento', 'walkins', wk ? { nw: wk } : { n: quanti(() => IM.wk.all(14).length) }),
+        t('clock', 'Posti liberi', 'Buchi in agenda e flash a prezzo fisso', 'offers', { n: quanti(() => IM.pl.all().length) }),
+        t('ship', 'Guest artist', 'Chi arriva e in che città', 'nav', { d: 'data-v="guests"', n: IM.guests().length }),
+        t('tent', 'Convention', 'Le fiere del tatuaggio', 'convAll', { n: quanti(() => IM.conv.upcoming().length) }),
+        t('gem', 'Piercing', 'Gli studi con un piercer', 'pgPiercing'),
+        IM.V.schools && t('users', 'Scuole', 'I corsi per diventare tatuatore', 'scList')
+      ]);
+      html += trade ? sec('Per chi lavora', [
+        IM.isola && t('flagX', 'Isola del Tesoro', 'Compra e vendi l\'usato', 'isola', { n: quanti(() => IM.isola.list().length) }),
+        t('box', 'Fornitori', 'Negozi di materiale', 'shops', { n: IM.pro.list().length }),
+        IM.cat && t('sparkle', 'Offerte', 'Gli sconti dei fornitori', 'deals')
+      ]) : '';
+      html += out ? '' : sec('Baia dei Pirati', [
+        t('user', 'Il mio pirata', 'Faccia, vestiti e tatuaggi', 'pirata'),
+        t('anchor', 'La mia nave', 'Falla crescere e arredala', 'nave'),
+        t('chest', 'Le botteghe', 'Qui si paga in dobloni', 'baia')
+      ]);
+      html += sec('Porta la tua attività', [
+        (h.canRegStudio() || out) && !solo && studio(0),
+        r === 'guest' && t('users', 'Entra in uno studio', 'Lavori in uno che c\'è già? Chiedi al titolare', 'rsAsk'),
+        shop ? t('box', 'Modifica il tuo negozio', 'La scheda che vedono i tatuatori', 'shopEdit') : r !== 'admin' && t('box', 'Crea il tuo negozio', 'Per produttori e fornitori di materiale', 'pgNegozio'),
+        out && t('camera', 'Sono un tatuatore', 'Profilo e foto, gratis', 'pgTatuatore'),
+        out && t('gem', 'Sono un piercer', 'Lavoro in uno studio', 'joinAs', { d: 'data-k="piercer"' }),
+        out && t('tent', 'Organizzo convention', 'Metti la fiera sulla mappa', 'joinAs', { d: 'data-k="organizer"' }),
+        (r === 'organizer' || r === 'admin') && t('tent', 'Aggiungi una convention', 'Mettila sulla mappa', 'cvNew')
+      ]);
+      html += sec('Aiuto', [
+        out && t('anchor', 'Iscriviti o accedi', 'È gratis', 'joinNow', { hot: 1 }),
+        IM.tourCta && t('play', 'Come funziona InkyRoad', 'Il tour guidato', 'tourOpen'),
+        !out && r !== 'admin' && t('ticket', 'Ho un problema', 'Scrivi allo staff', 'newTicket')
+      ]);
+      return { title: 'Pergamena', icon: 'scroll', html: `<div class="pg">${html}</div>` };
+    }
+  };
+  // il bottone dello studio porta al riquadro di Esplora se c'è già una richiesta, altrimenti apre la procedura
+  IM.A.pgStudio = () => { if (/pro-cta top wait/.test(h.regCard())) { IM.root('explore'); full(); } else IM.A.wizard(); };
+  const full = () => { if (IM.isMobile()) IM.setSheet('full'); };
+  IM.A.pgDiario = () => { IM.sfx('pop'); IM.go('log'); full(); };
+  IM.A.pgPiercing = () => { if (!S.ui.filters.piercing) IM.A.pcFilter(); IM.root('explore'); full(); };
+  IM.A.pgTatuatore = () => (IM.cloud && IM.cloud.on ? IM.openAuth('Crea un account da tatuatore: poi registri il tuo studio dalla cima di Esplora.', { mode: 'up', kind: 'tattoo' }) : IM.A.joinNow());
+  // un account ha un ruolo solo: chi è già cliente o tatuatore apre il negozio con un'altra email
+  IM.A.pgNegozio = (el) => {
+    const r = IM.role(); if (r === 'shop') return IM.A.shopEdit(); el.dataset.k = 'shop'; if (r === 'visitor') return IM.A.joinAs(el);
+    IM.modal(`<div class="modal-hero emoji">📦</div><h3 class="center">Il negozio ha un account suo</h3><p>Questo account è da <b>${esc(IM.ROLE_LABEL[r] || 'utente').toLowerCase()}</b>. Per vendere ai tatuatori serve un account da negozio, con un'altra email:</p><ol class="pg-steps"><li>esci da questo account</li><li>tocca «Iscriviti ora» e scegli <b>Negozio</b></li><li>crea la scheda: il Capitano la approva e i tatuatori ti trovano</li></ol><p class="tiny muted">Questo account resta com'è, con i tuoi dobloni: ci rientri quando vuoi.</p><button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
   };
 })(window.IM);
 
