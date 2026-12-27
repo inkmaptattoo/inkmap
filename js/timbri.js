@@ -173,7 +173,7 @@
   };
   IM.F.tmSave = async (f) => { const open = f.open.checked, bio = f.bio.value.trim(); try { await api().save(open, bio); Object.assign(TM.me, { open, bio }); IM.sfx('pop'); IM.toast(open ? 'Salvato: ora i tatuatori possono trovarti.' : 'Salvato: la tua pagina è chiusa.', 'check'); IM.refresh(); } catch (e) { fail(e); } };
   const link = (code) => location.origin + location.pathname + '?t=' + encodeURIComponent(code);
-  IM.A.tmCode = () => { const m = TM.me; if (!m) return; IM.sfx('pop'); IM.modal(`<h3 class="center">Fai vedere questo al tatuatore</h3><div class="tm-bigqr">${IM.qr.svg(link(m.code), 260)}</div><p class="tm-bigcode">${esc(m.code)}</p><p class="center muted small">Può inquadrare il quadrato con il telefono oppure scrivere il codice in «Metti un timbro».</p><button class="btn primary big block" data-a="closeModal">Fatto</button>`, { cls: 'narrow' }); };
+  IM.A.tmCode = () => { const m = TM.me; if (!m) return; IM.sfx('pop'); IM.modal(`<h3 class="center">Fai vedere questo al tatuatore</h3><div class="tm-bigqr">${IM.qr.svg(link(m.code), 260)}</div><p class="tm-bigcode">${esc(m.code)}</p><p class="center muted small">In «Metti un timbro» apre la fotocamera e inquadra il quadrato, oppure scrive il codice.</p><button class="btn primary big block" data-a="closeModal">Fatto</button>`, { cls: 'narrow' }); };
   const findSt = (id) => (TM.me && IM.role() === 'client' ? TM.me.stamps : []).concat(TM.pg ? TM.pg.stamps : [], TM.gv ? TM.gv.list : []).find((x) => x.id === id);
   IM.A.tmSee = (el) => {
     const x = findSt(el.dataset.id); if (!x) return; const s = IM.studio(x.studioId); IM.sfx('pop');
@@ -220,7 +220,8 @@
   IM.A.tmMineC = () => { IM.closeModal(); IM.A.tmMine(); };
 
   /* ================= METTI UN TIMBRO ================= */
-  TM.proBtn = () => (TM.can() ? `<button class="card tm-card" data-a="tmOpen">${TM.svg(TM.look())}<span><b>Metti un timbro a un cliente</b><small>Riceve ${COINS} dobloni e il timbro del tuo studio</small></span>${IM.ico('chevron')}</button>` : '');
+  const camBtn = (label, big) => (IM.lettore ? `<button class="btn primary${big ? ' big block' : ''}" data-a="tmCam">${IM.ico('camera')} ${label}</button>` : '');
+  TM.proBtn = () => (TM.can() ? `<div class="card tm-pro"><button class="tm-card" data-a="tmOpen">${TM.svg(TM.look())}<span><b>Metti un timbro a un cliente</b><small>Riceve ${COINS} dobloni e il timbro del tuo studio</small></span></button><div class="row-btns">${camBtn('Apri la fotocamera')}<button class="btn" data-a="tmOpen">${IM.ico('search')} Cerca per nome</button></div></div>` : '');
   IM.A.tmOpen = () => { IM.sfx('pop'); TM.q = ''; TM.cl = TM.gv = null; IM.go('timbra'); if (IM.isMobile()) IM.setSheet('full'); };
   const loadCl = async () => { const q = TM.q || ''; const l = await api().clients(q); if (q === (TM.q || '')) { TM.cl = l; TM.clQ = q; } };
   const loadGv = async () => { TM.gv = await api().given(); };
@@ -235,7 +236,8 @@
       if (!TM.can()) return { title: 'Metti un timbro', icon: 'users', html: h().empty('I timbri li mette chi lavora in uno studio approvato.', 'info') };
       if (!TM.cl) lazy('cl', loadCl, 'timbra'); if (!TM.gv) lazy('gv', loadGv, 'timbra');
       const gv = TM.gv, k = TM.look();
-      const html = `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Nome o codice del cliente" aria-label="Cerca un cliente per nome o codice" value="${esc(TM.q || '')}" data-in="tmQ" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
+      const html = `${camBtn('Inquadra il codice del cliente', true)}<p class="muted small center tm-or">oppure cercalo per nome</p>
+        <label class="search-in">${IM.ico('search')}<input type="search" placeholder="Nome o codice del cliente" aria-label="Cerca un cliente per nome o codice" value="${esc(TM.q || '')}" data-in="tmQ" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
         <div id="tm-res">${results()}</div>
         ${h().sec('Il tuo timbro')}<div class="card pad tm-mine">${TM.svg(k, IM.today())}<div><b>${esc(k.name)}</b><small class="muted">${IM.role() === 'studio' ? 'Lo usa tutto lo studio' : 'È il tuo: gli altri hanno il loro'}</small>${isStaff() ? '' : `<button class="btn" data-a="tmEdit">${IM.ico('edit')} Personalizza</button>`}</div></div>
         ${IM.cura ? IM.cura.editBtn() : ''}
@@ -256,6 +258,49 @@
       IM.modal(`<div class="tm-big hit">${TM.svg(x.look, x.day)}</div><h3 class="center pirate">Timbrato!</h3><p class="center"><b>${esc(x.client)}</b> riceve ${x.coins} dobloni.</p><button class="btn primary big block" data-a="closeModal">Fatto</button>`, { cls: 'narrow' });
       IM.sfx('coin'); setTimeout(() => IM.confetti({ n: 60 }), 380); TM.gv = null; (TM.cl || []).forEach((c) => { if (c.uid === uid) { c.done = true; c.n++; } }); redraw('timbra', 'cliente');
     } catch (e) { el.disabled = false; IM.closeModal(); fail(e); }
+  };
+
+  /* ---------- timbrare dalla fotocamera: si inquadra il QR del cliente e si timbra senza uscire da lì ---------- */
+  // dal QR esce il link con ?t=CODICE (o il codice da solo). Il link non si apre mai: serve solo il codice
+  const codeIn = (t) => { const m = /[?&]t=([A-Za-z0-9]{6})(?:&|#|$)/.exec(t) || /^\s*([A-Za-z0-9]{6})\s*$/.exec(t); return m ? m[1].toUpperCase() : null; };
+  const WHERE = '<b>Profilo → La mia pagina → Il tuo codice</b>', ASK = `Il cliente apre ${WHERE}. Inquadra il quadrato.`;
+  const camLow = (t, btns) => `<p>${t}</p>${btns ? `<div class="row-btns">${btns}</div>` : ''}`;
+  const AGAIN = `<button class="btn" data-a="tmCamAgain">${IM.ico('camera')} Un altro cliente</button>`, WRITE = `<button class="btn" data-a="tmCamWrite">${IM.ico('edit')} Scrivi il codice</button>`;
+  let shotCl = null, sayT = 0; // il cliente inquadrato
+  const camSay = (t) => { IM.lettore.low(camLow(t)); clearTimeout(sayT); sayT = setTimeout(() => { if (IM.lettore.isOpen() && !shotCl) IM.lettore.low(camLow(ASK)); }, 3500); };
+  // true = codice buono: la fotocamera si ferma lì
+  const camRead = (t) => {
+    const code = codeIn(t);
+    if (!code) { IM.sfx('error'); camSay(/[?&]s=/.test(t) ? 'Questo è il QR di uno studio. Serve quello del cliente: ' + WHERE + '.' : 'Questo non è il codice di un cliente InkyRoad. Lo trova in ' + WHERE + '.'); return false; }
+    clearTimeout(sayT); shotCl = { code }; IM.lettore.freeze(); IM.sfx('pop'); if (navigator.vibrate) navigator.vibrate(40);
+    IM.lettore.low(camLow('Codice letto, cerco il cliente…')); camFind(shotCl); return true;
+  };
+  const camFind = async (s) => {
+    try {
+      const c = (await api().clients(s.code) || []).find((x) => x.bycode); if (shotCl !== s || !IM.lettore.isOpen()) return;
+      if (!c) { IM.sfx('error'); IM.lettore.low(camLow(`Nessun cliente con il codice <b>${esc(s.code)}</b>.`, AGAIN + WRITE)); return; }
+      Object.assign(s, c);
+      const who = `<div class="cam-who">${h().av(c, 'lg')}<span><b>${esc(c.name)}</b><small>${c.today ? 'Appuntamento oggi' : c.n ? plural(c.n) + ' da voi' : 'Il primo timbro da voi'}</small></span></div>`;
+      if (c.done) IM.lettore.low(who + camLow('Oggi ha già il timbro del tuo studio.', AGAIN + '<button class="btn primary" data-a="camX">Fine</button>'));
+      else { IM.lettore.mid(`<div class="tm-big ghost">${TM.svg(TM.look(), IM.today())}</div>`); IM.lettore.low(who + `<button class="btn primary big block" data-a="tmCamGo">Timbra: +${COINS} dobloni</button><button class="link center" data-a="tmCamAgain">Non è questo cliente</button>`); }
+    } catch (e) { if (shotCl === s && IM.lettore.isOpen()) { IM.sfx('error'); IM.lettore.low(camLow(esc((e && e.message) || 'Qualcosa non ha funzionato. Riprova.'), AGAIN + WRITE)); } }
+  };
+  IM.A.tmCam = () => {
+    if (!TM.can() || !IM.lettore) return; IM.closeModal(); IM.sfx('pop'); shotCl = null;
+    IM.lettore.open({ title: 'Metti un timbro', low: camLow(ASK), onText: camRead, onClose: () => { shotCl = null; clearTimeout(sayT); redraw('timbra', 'me'); },
+      onFail: (why) => IM.lettore.low(camLow(why === 'permesso' ? 'La fotocamera è bloccata. Dalle il permesso nelle impostazioni del telefono (su iPhone: Impostazioni → Safari → Fotocamera) e riprova. Intanto puoi fare una foto al codice o scriverlo.' : 'Non riesco ad aprire la fotocamera. Fai una foto al codice, oppure scrivilo.', `<label class="btn primary up-btn">${IM.ico('camera')} Fai una foto<input type="file" accept="image/*" capture="environment" data-ch="tmCamPic"></label>` + WRITE)) });
+  };
+  IM.IN.tmCamPic = async (el) => { const f = el.files && el.files[0]; el.value = ''; if (!f) return; const t = await IM.lettore.fromFile(f); if (!IM.lettore.isOpen()) return; if (t) camRead(t); else { IM.sfx('error'); IM.toast('In questa foto non trovo il codice: avvicinati e tieni fermo il telefono.', 'info'); } };
+  IM.A.tmCamAgain = () => { shotCl = null; IM.sfx('click'); IM.lettore.again(); };
+  IM.A.tmCamWrite = () => { IM.lettore.close(); TM.q = ''; TM.cl = null; if (IM.top().v !== 'timbra') IM.go('timbra'); else IM.refresh(); if (IM.isMobile()) IM.setSheet('full'); const f = () => { const i = IM.$('[data-in=tmQ]'); if (i && document.activeElement !== i) i.focus(); }; f(); setTimeout(f, 700); };
+  IM.A.tmCamGo = async (el) => {
+    const s = shotCl; if (!s || !s.uid || !TM.can()) return; el.disabled = true;
+    try {
+      const x = await api().give(s.uid, s.code); if (TM.pg && TM.pg.uid === s.uid) { TM.pg.stamps.unshift(x); TM.pg.done = true; }
+      TM.cl = TM.gv = null; if (!IM.lettore.isOpen()) return;
+      IM.lettore.mid(`<div class="tm-big hit">${TM.svg(x.look, x.day)}</div>`); IM.lettore.low(`<h3 class="center pirate">Timbrato!</h3>` + camLow(`<b>${esc(x.client)}</b> riceve ${x.coins} dobloni.`, AGAIN + '<button class="btn primary" data-a="camX">Fine</button>'));
+      if (navigator.vibrate) navigator.vibrate([30, 40, 60]); IM.sfx('coin'); setTimeout(() => IM.confetti({ n: 60 }), 380);
+    } catch (e) { IM.sfx('error'); if (IM.lettore.isOpen()) { IM.lettore.mid(''); IM.lettore.low(camLow(esc((e && e.message) || 'Qualcosa non ha funzionato. Riprova.'), AGAIN + '<button class="btn primary" data-a="camX">Chiudi</button>')); } }
   };
   IM.A.tmUndo = async (el) => { if (!confirm('Togliere questo timbro?')) return; el.disabled = true; try { await api().undo(el.dataset.id); IM.sfx('click'); IM.toast('Timbro tolto.', 'trash'); } catch (e) { fail(e); } TM.cl = TM.gv = null; redraw('timbra'); };
   // dall'agenda: solo appuntamenti confermati di oggi o delle ultime due settimane

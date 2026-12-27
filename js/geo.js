@@ -134,13 +134,13 @@
   ];
   // Creature marine decorative
   G.CREATURES = [
-    { kind: 'kraken', lat: 39.05, lon: 11.25 },
+    { kind: 'kraken', lat: 38.75, lon: 11.0 },
     { kind: 'serpent', lat: 37.55, lon: 18.45 },
     { kind: 'whale', lat: 43.05, lon: 7.25 }
   ];
-  G.SEA_SPOTS = [ // punti di mare per bottiglie e onde (non a est del Gargano: lì c'è la Baia dei Pirati)
-    [41.05, 10.95], [39.60, 13.40], [43.40, 14.75], [38.60, 17.60], [36.55, 14.10], [40.55, 7.90], [43.75, 9.40],
-    [39.20, 10.40], [36.00, 15.60], [37.70, 11.60], [40.30, 13.10], [44.30, 13.40], [38.90, 12.20], [37.20, 16.80]
+  G.SEA_SPOTS = [ // punti di mare per bottiglie e onde (non a est del Gargano e in mezzo al Tirreno: lì ci sono l'Isola del Tesoro e la Baia dei Pirati)
+    [41.05, 10.95], [39.30, 14.30], [43.40, 14.75], [38.60, 17.60], [36.55, 14.10], [40.55, 7.90], [43.75, 9.40],
+    [39.20, 10.40], [36.00, 15.60], [37.70, 11.60], [36.60, 12.60], [44.30, 13.40], [38.75, 13.20], [37.20, 16.80]
   ];
   G.TREASURE_SPOTS = [[42.85, 12.85], [40.55, 16.35], [45.55, 8.55], [37.45, 14.45], [40.15, 9.25], [44.25, 11.15], [41.75, 13.95], [39.45, 16.25]];
 

@@ -765,27 +765,27 @@
     L.extras.innerHTML = h;
   };
 
-  /* ---------- l'Isola del Tesoro: isoletta ferma nel Tirreno (solo per i tatuatori), senza animazioni ---------- */
+  /* ---------- l'Isola del Tesoro: isoletta ferma nell'Adriatico (per chi lavora nel settore), senza animazioni ---------- */
   M.setIsle = (show) => {
     if (!L.isle) return;
     if (!show) { if (L.isle.firstChild) L.isle.innerHTML = ''; return; }
     if (L.isle.firstChild) return;
-    const p = G.project(40.05, 12.35);
-    L.isle.innerHTML = `<g class="pin isle" data-act="isle" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-40 -46) scale(1.25)">
+    const p = G.project(42.38, 17.0);
+    L.isle.innerHTML = `<g class="pin isle" data-act="isle" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-32 -37) scale(1)">
       <ellipse cx="32" cy="40" rx="30" ry="6" fill="#8cc6ee" stroke="#2b1d14" stroke-width="2.5"/><path d="M8 40c4-10 12-14 24-14s20 4 24 14z" fill="#f2d48a" stroke="#2b1d14" stroke-width="2.5" stroke-linejoin="round"/>
       <path d="M30 28c0-8 1-14 3-20" fill="none" stroke="#6b3f1d" stroke-width="3" stroke-linecap="round"/>
       <path d="M33 8c-6-2-12 0-14 4 5-1 9-1 14-4zm0 0c6-3 12-2 15 2-5 0-10-1-15-2zm0 0c-3 4-4 8-3 12 2-4 3-8 3-12z" fill="#7cc576" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/>
       <rect x="38" y="31" width="11" height="7" rx="1.5" fill="#b8742f" stroke="#2b1d14" stroke-width="2"/><path d="M38 33.5h11" stroke="#2b1d14" stroke-width="1.5"/><rect x="42.5" y="32.5" width="2.5" height="2.5" fill="#f5c542" stroke="#2b1d14" stroke-width="1"/></g>
-      <text class="isle-lbl" y="22">Isola del Tesoro</text></g></g>`;
+      <text class="isle-lbl" y="20">Isola del Tesoro</text></g></g>`;
   };
 
-  /* ---------- la Baia dei Pirati: isola a ferro di cavallo nell'Adriatico (per chi ha un account), senza animazioni ---------- */
+  /* ---------- la Baia dei Pirati: isola a ferro di cavallo in mezzo al Tirreno (per chi ha un account), senza animazioni ---------- */
   M.setBay = (show) => {
     if (!L.bay) return;
     if (!show) { if (L.bay.firstChild) L.bay.innerHTML = ''; return; }
     if (L.bay.firstChild) return;
-    const p = G.project(42.38, 17.12);
-    L.bay.innerHTML = `<g class="pin isle bay" data-act="bay" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-46 -52) scale(.96)" stroke="${O}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+    const p = G.project(40.12, 11.7);
+    L.bay.innerHTML = `<g class="pin isle bay" data-act="bay" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-39 -45) scale(.82)" stroke="${O}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
       <ellipse cx="48" cy="58" rx="46" ry="10" fill="#8cc6ee"/>
       <path d="M34 20 V2" fill="none"/><path d="M34 3 C40 0 44 6 52 3 V13 C44 16 40 10 34 13Z" fill="#1c1c22" stroke-width="2"/><circle cx="43" cy="8" r="2.3" fill="#fff7e0" stroke="none"/>
       <path d="M8 56 C6 40 14 20 30 18 C46 16 50 34 54 54Z" fill="#b0946d"/><circle cx="23" cy="34" r="4" fill="${O}" stroke="none"/><circle cx="36" cy="34" r="4" fill="${O}" stroke="none"/><path d="M29.500 39 l2.500 5 h-5z" fill="${O}" stroke="none"/><path d="M21 49 H40 M26 46 V52 M31 46 V52 M36 46 V52" fill="none" stroke-width="2"/>
@@ -793,7 +793,7 @@
       <path d="M5 57 C10 50 24 51 32 55 C42 60 54 59 62 53 C72 46 88 48 92 57 C88 66 68 69 48 69 C28 69 8 66 5 57Z" fill="#f2d48a"/>
       <path d="M60 54 V42 H74 V54Z" fill="#c98d4e" stroke-width="2.200"/><path d="M57 43 L67 33 L77 43Z" fill="#d23b2b" stroke-width="2.200"/><path d="M65 54 V48 H69 V54" fill="${O}" stroke="none"/>
       <path d="M46 62 V52 H57 V62Z" fill="#e0b98a" stroke-width="2.200"/><path d="M43.500 53 L51.500 45 L59.500 53Z" fill="#4f7f78" stroke-width="2.200"/><path d="M49.500 62 V57 H53 V62" fill="${O}" stroke="none"/></g>
-      <text class="isle-lbl" y="28">Baia dei Pirati</text></g></g>`;
+      <text class="isle-lbl" y="24">Baia dei Pirati</text></g></g>`;
   };
 
   /* ---------- tattoo convention: tendone sulla città, che lampeggia nei giorni della fiera ---------- */
