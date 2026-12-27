@@ -1,4 +1,4 @@
-/* InkyRoad 20270124: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270125: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -1269,6 +1269,7 @@ window.IM = window.IM || {};
     gong: () => { [98, 147, 233].forEach((f) => tone(f, 1.3, 'triangle', 0.1)); noise(0.2, 0.06, 3000, 800); },
     charge: () => { tone(180, 0.75, 'sawtooth', 0.045, 0, 880); tone(270, 0.75, 'triangle', 0.05, 0, 1320); },
     bubbles: () => { for (let i = 0; i < 7; i++) tone(260 + (i * 97) % 240, 0.09, 'sine', 0.07, i * 0.11, 620 + (i * 53) % 300); },
+    parrot: () => { tone(1250, 0.13, 'sawtooth', 0.05, 0, 820); tone(1420, 0.16, 'sawtooth', 0.05, 0.17, 760); },
     monster: () => { tone(70, 0.9, 'sawtooth', 0.09, 0, 120); tone(52, 1, 'square', 0.05, 0.05, 90); },
     slam: () => { tone(160, 0.22, 'square', 0.12, 0, 45); noise(0.14, 0.16, 1200, 200); },
     arr: () => { tone(220, 0.25, 'sawtooth', 0.05, 0, 160); tone(165, 0.3, 'sawtooth', 0.04, 0.18, 120); }
@@ -4210,7 +4211,7 @@ window.IM = window.IM || {};
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
       ${IM.push ? IM.push.row() : ''}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
-      <p class="tiny muted"><b>InkyRoad 1.1</b></p>
+      <p class="tiny muted"><b>InkyRoad 1.2</b></p>
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
@@ -9823,9 +9824,12 @@ window.IM = window.IM || {};
 })();
 /* js/contest.js */
 ;(function () {
-/* InkyRoad · Contest tra tatuatori: battaglie navali dal vivo.
-   - Lo staff lancia un contest dalla Plancia: libero (tutti gli stili) o su uno stile, con il giorno, l'ora e la durata.
-   - In alto compare a tutti la barra «Contest attivo». Si iscrivono solo i tatuatori, con UN tatuaggio.
+/* InkyRoad · Contest: battaglie navali dal vivo, tra tatuatori o tra studi.
+   - Il Capitano e i moderatori lanciano un contest dalla Plancia: tra tatuatori o tra studi, libero o su uno stile, con ora e durata.
+   - Solo il Capitano accende gli automatici: ogni sera alle 21 (lunedì-sabato) i tatuatori, la domenica alle 19 gli studi.
+     Li crea, li annuncia e li chiude l'orologio del database (contest_tick).
+   - In alto compare a tutti la barra del contest: lampeggia per chi può iscriversi e non l'ha ancora fatto, e un pappagallo passa ad avvisare.
+   - Tra tatuatori ognuno ha UN tatuaggio; tra studi combatte l'Ammiraglia, con un tatuaggio dello studio, e i dobloni vanno in cassa.
    - All'ora fissata partono le battaglie, una ogni 75 secondi, uno contro uno a sorteggio: chi apre l'app vede la stessa
      battaglia degli altri. Chi guarda tocca la nave che gli piace e le dà dobloni, che vanno al tatuatore.
    - L'ultima battaglia è tra i due in testa. Vince il contest chi ha raccolto più dobloni: corona sulla mappa per 7 giorni.
@@ -9846,11 +9850,16 @@ window.IM = window.IM || {};
   const now = CT.now = () => Date.now() + off;
   const WEEK = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
   const clock = (ts) => { const d = new Date(ts); return d.getHours() + ':' + pad(d.getMinutes()); };
+  const ora = (ts) => { const d = new Date(ts); return d.getHours() + (d.getMinutes() ? ':' + pad(d.getMinutes()) : ''); };
   const dayOf = (ts) => { const d = new Date(ts), t = iso(d), a = iso(new Date(now())), b = iso(new Date(now() + DAY)); return t === a ? 'oggi' : t === b ? 'domani' : WEEK[d.getDay()] + ' ' + IM.fmtDay(t); };
-  const when = (ts) => dayOf(ts) + ' alle ' + clock(ts);
+  const GIORNI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+  const when = (ts) => { const g = dayOf(ts), d = new Date(ts); return (g === 'oggi' ? (d.getHours() >= 18 ? 'stasera' : g) : g !== 'domani' && ts > now() && ts - now() < 6 * DAY + 12 * HOUR ? GIORNI[d.getDay()] : g) + ' alle ' + ora(ts); };
+  const Su = (s) => s.replace(/^./, (x) => x.toUpperCase());
   const left = (ms) => { const m = Math.max(0, Math.ceil(ms / 1000)); if (m < 600) return Math.floor(m / 60) + ':' + pad(m % 60); if (m < 7200) return Math.round(m / 60) + ' minuti'; if (m < 172800) return Math.round(m / 3600) + ' ore'; return Math.round(m / 86400) + ' giorni'; };
   const coins = (n) => n + (n === 1 ? ' doblone' : ' dobloni');
-  const nameOf = (c) => 'Contest ' + (c.tag || 'libero');
+  const isSt = (c) => !!c && c.kind === 'studio';
+  const nameOf = (c) => (isSt(c) ? 'Contest degli studi' + (c.tag ? ' ' + c.tag : '') : c.tag ? 'Contest ' + c.tag : 'Contest dei tatuatori');
+  const crewOf = (c, n) => (isSt(c) ? (n === 1 ? 'studio' : 'studi') : n === 1 ? 'tatuatore' : 'tatuatori');
 
   /* ---------- dati ---------- */
   const list = () => (D().contests || (D().contests = []));
@@ -9868,11 +9877,11 @@ window.IM = window.IM || {};
   };
   CT.all = () => list().filter((c) => c.status !== 'cancelled' && c.fromTs).sort((a, b) => b.fromTs - a.fromTs);
   CT.entriesOf = (cid, approvedOnly) => entries().filter((e) => e.contestId === cid && (!approvedOnly || e.status === 'approved') && IM.work(e.workId));
-  CT.artistsIn = (c) => new Set(CT.entriesOf(c.id, true).map((e) => e.artistId || e.studioId || e.uid)).size;
+  CT.artistsIn = (c) => new Set(CT.entriesOf(c.id, true).map((e) => (isSt(c) ? e.studioId : e.artistId || e.studioId || e.uid))).size;
   // il contest da mostrare adesso: prima quello dal vivo, poi il prossimo, poi l'ultimo finito da poco
   CT.current = () => {
     const all = CT.all();
-    return all.find((c) => CT.phase(c) === 'voto')
+    return all.find((c) => CT.phase(c) === 'voto') || all.find((c) => CT.phase(c) === 'iscrizioni' && toDo(c))
       || all.filter((c) => ['iscrizioni', 'attesa'].includes(CT.phase(c))).sort((a, b) => a.fromTs - b.fromTs)[0]
       || all.find((c) => CT.phase(c) === 'finito' && now() - endOf(c) < (c.prova ? HOUR : 7 * DAY) && c.podium && c.podium.length) || null;
   };
@@ -9880,20 +9889,23 @@ window.IM = window.IM || {};
 
   // vincitori recenti: corona per 7 giorni dalla fine (non per i contest di prova)
   const winners = () => CT.all().filter((c) => !c.prova && c.podium && c.podium[0] && CT.phase(c) === 'finito' && now() - endOf(c) < 7 * DAY);
-  CT.crownOf = (sid) => { const c = winners().find((x) => x.podium[0].studioId === sid); return c ? c.tag || 'libero' : ''; };
-  CT.crownWork = (wid) => { const c = winners().find((x) => x.podium[0].workId === wid); return c ? c.tag || 'libero' : ''; };
+  CT.crownOf = (sid) => { const c = winners().find((x) => x.podium[0].studioId === sid); return c ? c.tag || (isSt(c) ? 'degli studi' : 'dei tatuatori') : ''; };
+  CT.crownWork = (wid) => { const c = winners().find((x) => x.podium[0].workId === wid); return c ? c.tag || (isSt(c) ? 'degli studi' : 'dei tatuatori') : ''; };
 
   /* ---------- chi può fare cosa ---------- */
   // il titolare iscrive i lavori dello studio e dei tatuatori senza account: chi ha il suo account si iscrive da solo
   const alone = (w) => { const a = w.artistId ? IM.artist(w.artistId) : null; return !!(a && a.userId && a.userId !== IM.userId()); };
-  const mine = () => { const s = IM.myStudio(), a = IM.myArtist(); return { s, a, works: (s ? IM.worksOf(s.id).filter((w) => !online() || !alone(w)) : a ? IM.worksOfArtist(a.id) : []).filter((w) => w.style !== 'piercing') }; };
-  CT.canEnter = () => { const m = mine(); return !!(m.s || m.a); };
-  const isMine = (e) => { const m = mine(); return !!((m.s && e.studioId === m.s.id) || (m.a && e.artistId === m.a.id) || (e.uid && e.uid === IM.userId())); };
+  // lo studio in cui lavoro: il titolare e i suoi tatuatori
+  const crew = () => { const s = IM.myStudio(), a = IM.myArtist(), t = s || (a && a.studioId ? IM.studio(a.studioId) : null); return t && t.status !== 'pending' && !t.suspended ? t : null; };
+  const mine = (c) => { if (isSt(c)) { const s = crew(); return { s, a: null, works: s ? IM.worksOf(s.id).filter((w) => w.style !== 'piercing') : [] }; } const s = IM.myStudio(), a = IM.myArtist(); return { s, a, works: (s ? IM.worksOf(s.id).filter((w) => !online() || !alone(w)) : a ? IM.worksOfArtist(a.id) : []).filter((w) => w.style !== 'piercing') }; };
+  CT.canEnter = (c) => { const m = mine(c); return !!(m.s || m.a); };
+  const toDo = (c) => CT.canEnter(c) && !CT.myEntries(c.id).some((e) => e.status !== 'rejected');
+  const isMine = (e) => { if (e.kind === 'studio') { const s = crew(); return !!(s && e.studioId === s.id); } const m = mine(); return !!((m.s && e.studioId === m.s.id) || (m.a && e.artistId === m.a.id) || (e.uid && e.uid === IM.userId())); };
   CT.myEntries = (cid) => entries().filter((e) => e.contestId === cid && isMine(e));
   // giorni di vita dell'account (online): per dare dobloni ne servono 7, tranne che nei contest di prova
   const born = () => { const p = online() && IM.cloud.profile; return p && p.created_at ? new Date(p.created_at).getTime() : 0; };
   const tooNew = (c) => (!online() || c.prova || now() - born() >= 7 * DAY ? '' : when(born() + 7 * DAY));
-  const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : a && a.studioId ? IM.studio(a.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? s.name + ' · ' + s.city : 'Guest artist' }; };
+  const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : a && a.studioId ? IM.studio(a.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? (a ? s.name + ' · ' : '') + s.city : 'Guest artist' }; };
 
   /* ---------- le battaglie: online le dice il database, nella demo si calcolano qui ---------- */
   const demoPairs = (c) => {
@@ -9931,18 +9943,18 @@ window.IM = window.IM || {};
 
   /* ---------- la barra in alto: «Contest attivo», uguale per tutti ---------- */
   const stripText = (c) => {
-    const ph = CT.phase(c), nm = esc(c.tag || 'libero') + (c.prova ? ' · prova' : ''), my = CT.canEnter() ? CT.myEntries(c.id).filter((e) => e.status !== 'rejected').length : 0;
-    if (ph === 'voto') return ['live', `Contest ${nm}: battaglia in corso`, 'Guarda'];
-    if (ph === 'iscrizioni') return CT.canEnter() && !my ? ['hot', `Contest ${nm}: scegli il tuo tatuaggio`, 'Iscriviti'] : ['', `Contest ${nm}: battaglie tra ${left(c.fromTs - now())}`, my ? 'Sei in gara' : 'Scopri'];
-    if (ph === 'attesa') return ['hot', `Contest ${nm}: si combatte tra ${left(c.fromTs - now())}`, my ? 'Sei in gara' : 'Preparati'];
+    const ph = CT.phase(c), pr = c.prova ? ' (prova)' : '', my = CT.canEnter(c) && !toDo(c), who = c.tag ? esc(c.tag) : isSt(c) ? 'studi contro studi' : 'tatuatori in battaglia', dove = isSt(c) ? 'Contest studi' : 'Contest', vicino = c.fromTs - now() < 5400000, q = vicino ? 'tra ' + left(c.fromTs - now()) : when(c.fromTs);
+    if (ph === 'voto') return ['live', `${esc(nameOf(c))}${pr}: battaglia in corso`, 'Guarda', 'Dal vivo'];
+    if (ph === 'iscrizioni' && toDo(c)) return ['hot', `${Su(q)}${pr}: iscrizioni aperte`, 'Iscriviti', dove];
+    if (ph === 'iscrizioni' || ph === 'attesa') return [vicino ? 'near' : '', `${Su(q)}${pr}: ${who}`, my ? (isSt(c) ? 'Siete in gara' : 'Sei in gara') : 'Scopri', dove];
     return null;
   };
   let was = '';
   CT.strip = () => {
-    const c = IM.$('#splash') || IM.tourMode ? null : CT.all().filter((x) => ['voto', 'iscrizioni', 'attesa'].includes(CT.phase(x))).sort((a, b) => (CT.phase(b) === 'voto') - (CT.phase(a) === 'voto') || a.fromTs - b.fromTs)[0], t = c && stripText(c); let el = IM.$('#ct-strip');
+    const c = IM.$('#splash') || IM.tourMode ? null : CT.all().filter((x) => ['voto', 'iscrizioni', 'attesa'].includes(CT.phase(x))).sort((a, b) => (CT.phase(b) === 'voto') - (CT.phase(a) === 'voto') || (CT.phase(b) === 'iscrizioni' && toDo(b)) - (CT.phase(a) === 'iscrizioni' && toDo(a)) || a.fromTs - b.fromTs)[0], t = c && stripText(c); let el = IM.$('#ct-strip');
     document.documentElement.classList.toggle('ct-on', !!t); if (!t) { if (el) { el.remove(); IM.layout(); } return; }
     if (!el) { el = document.createElement('button'); el.id = 'ct-strip'; el.dataset.a = 'ctStrip'; document.body.appendChild(el); was = ''; IM.layout(); }
-    const k = c.id + t.join('|'); if (k === was) return; was = k; el.className = t[0]; el.dataset.id = c.id; el.innerHTML = `<b>${t[0] === 'live' ? '<i class="ct-dot"></i>Dal vivo' : 'Contest attivo'}</b><span>${t[1].replace(/^Contest /, t[0] === 'live' ? 'Contest ' : '').replace(/^./, (x) => x.toUpperCase())}</span><em>${t[2]}</em>`;
+    const k = c.id + t.join('|'); if (k === was) return; was = k; el.className = t[0]; el.dataset.id = c.id; el.innerHTML = `<b>${t[0] === 'live' ? '<i class="ct-dot"></i>' : ''}${t[3]}</b><span>${t[1]}</span><em>${t[2]}</em>`;
   };
   IM.A.ctStrip = (el) => { const c = CT.get(el.dataset.id); if (!c) return; if (CT.phase(c) === 'voto') return IM.A.ctBattle({ dataset: { id: c.id } }); IM.A.ctOpen(el); if (IM.isMobile()) IM.setSheet('full'); };
 
@@ -9954,21 +9966,38 @@ window.IM = window.IM || {};
     let ch = false; CT.all().slice(0, 6).forEach((c) => { const p = CT.phase(c); if (phases[c.id] && phases[c.id] !== p) { ch = true; if (p === 'voto' && once(c.id + ':voto')) { IM.sfx('gong'); IM.toast(`⚔️ <b>${esc(nameOf(c))}</b>: è iniziata la prima battaglia!`, 'trophy'); } } phases[c.id] = p; });
     if (ch) { proclaimDue(); IM.renderChips(); IM.renderNav(); if (IM.top().v === 'contest') IM.refresh(); }
   };
-  CT.check = () => { if (IM.tourMode) return; proclaimDue(); const c = CT.current(); if (c && CT.phase(c) === 'iscrizioni' && CT.canEnter() && !CT.myEntries(c.id).length && once(c.id + ':iscr')) IM.toast(`🏆 <b>${esc(nameOf(c))}</b>: iscrivi un tuo tatuaggio entro ${when(c.subTs)}.`, 'trophy'); };
+  CT.check = () => { if (IM.tourMode) return; proclaimDue(); CT.parrot(); };
+
+  /* ---------- il pappagallo: arriva in volo, si posa e avvisa chi può iscriversi e non l'ha ancora fatto ---------- */
+  const PAP = 'inkmap.ctPap', GIRO = 3 * HOUR; // ripassa ogni tre ore, finché non ci si iscrive
+  const papLog = () => { try { return JSON.parse(localStorage.getItem(PAP)) || {}; } catch (e) { return {}; } };
+  const O = '#2b1a10', ala = (f) => `<path d="M0 0C12-34 40-50 66-46C60-18 40 6 14 16Z" fill="${f}" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><path d="M16-14C28-28 42-34 54-36M18 0C32-8 44-18 52-26" fill="none" stroke="${O}" stroke-width="2.500" stroke-linecap="round" opacity=".5"/>`;
+  const PAPPO = `<svg viewBox="-8 -14 176 150" aria-hidden="true"><path d="M104 82L164 104L152 112L98 98Z" fill="#2c64a6" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><path d="M100 90L150 120L136 124L92 102Z" fill="#f4c33c" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><g transform="translate(78 66)"><g class="pp-a dietro">${ala('#21508a')}</g></g><path d="M34 54C32 30 58 18 78 34C104 48 116 74 106 92C92 110 48 100 38 76Z" fill="#c93a2e" stroke="${O}" stroke-width="4.500" stroke-linejoin="round"/><path d="M42 78C52 96 76 102 92 98C80 86 60 74 42 78Z" fill="#e8604c"/><g class="pp-z" fill="none" stroke="${O}" stroke-width="4" stroke-linecap="round"><path d="M66 100V114M60 116H72M84 102V114M78 116H90"/></g><circle cx="48" cy="42" r="25" fill="#c93a2e" stroke="${O}" stroke-width="4.500"/><circle cx="40" cy="42" r="12" fill="#fff" stroke="${O}" stroke-width="3"/><circle cx="37" cy="42" r="4.500" fill="${O}"/><path d="M27 44C8 40 2 58 14 68C18 60 26 58 32 56Z" fill="#f4c33c" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><g class="pp-b"><path d="M16 60C16 68 22 72 28 66L30 58Z" fill="#dc9d2e" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/></g><path d="M20 26C22 4 40-8 52-6C66-6 80 6 80 24C62 14 38 14 20 26Z" fill="#2c2830" stroke="${O}" stroke-width="4" stroke-linejoin="round"/><path d="M22 24C40 13 62 13 79 22" fill="none" stroke="#f4c33c" stroke-width="4" stroke-linecap="round"/><circle cx="51" cy="5" r="5" fill="#fff4dc"/><g transform="translate(66 62)"><g class="pp-a">${ala('#2c64a6')}</g></g></svg>`;
+  CT.parrot = (force) => {
+    if (IM.tourMode || document.hidden || IM.$('#splash') || IM.$('#ct-pap') || IM.bt.close || (IM.$('#modal-root') || document.body).classList.contains('open') || IM.$('#wk-alert.show') || IM.$('#dl-alert.show')) return;
+    const log = papLog(), c = CT.all().filter((x) => CT.phase(x) === 'iscrizioni' && toDo(x) && (force || Date.now() - (log[x.id] || 0) > GIRO)).sort((a, b) => a.fromTs - b.fromTs)[0]; if (!c) return;
+    try { localStorage.setItem(PAP, JSON.stringify(Object.fromEntries(Object.entries(Object.assign(log, { [c.id]: Date.now() })).filter((x) => Date.now() - x[1] < 9 * DAY)))); } catch (e) { /* pieno */ }
+    const st = isSt(c), s = st ? crew() : null, el = document.createElement('div'); el.id = 'ct-pap'; el.setAttribute('role', 'status');
+    el.innerHTML = `<button class="pp-bird" data-a="ctPapGo" data-id="${c.id}" aria-label="Apri il contest">${PAPPO}</button><div class="pp-say"><b>${st ? 'Studi contro studi' : 'Contest'} ${when(c.fromTs)}!</b><span>${st ? `Iscrivi <b>${esc(s.name)}</b>: vi basta un tatuaggio, l'Ammiraglia c'è già.` : 'Iscrizioni aperte: scegli il tatuaggio con cui combattere.'}</span><div><button class="btn sm primary" data-a="ctPapGo" data-id="${c.id}">Iscriviti</button><button class="btn sm ghost" data-a="ctPapX">Più tardi</button></div></div>`;
+    document.body.appendChild(el); IM.sfx('parrot'); setTimeout(() => { if (el.isConnected) { el.classList.add('sit'); IM.sfx('parrot'); } }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 30 : 2300); setTimeout(() => papVia(el), 20000);
+  };
+  const papVia = (el) => { if (!el || !el.isConnected || el.classList.contains('bye')) return; el.classList.add('bye'); setTimeout(() => el.remove(), 1100); };
+  IM.A.ctPapX = () => { IM.sfx('click'); papVia(IM.$('#ct-pap')); };
+  IM.A.ctPapGo = (el) => { const id = el.dataset.id; papVia(IM.$('#ct-pap')); IM.A.ctOpen({ dataset: { id } }); if (IM.isMobile()) IM.setSheet('full'); };
 
   /* ---------- chip, riquadro in Esplora, corona sulla scheda ---------- */
   CT.chip = () => { const c = CT.current(); return c && CT.phase(c) === 'finito' ? `<button class="chip spec ct-chip" data-a="ctOpen" data-id="${c.id}">👑 Vincitore ${esc(c.tag || 'del contest')}</button>` : ''; };
   CT.banner = () => {
     const c = CT.current(); if (!c) return '';
     const ph = CT.phase(c), n = CT.entriesOf(c.id, true).length, nm = esc(nameOf(c)); let t = '', s = '', b = '', hot = false, a = 'ctOpen';
-    if (ph === 'voto') { hot = true; a = 'ctBattle'; t = `${nm}: si combatte adesso`; s = `${n} tatuatori in gara, uno contro uno. Tocca la nave con il tatuaggio che ti piace e dalle dobloni: chi ne ha di più vince.`; b = '⚔️ Guarda la battaglia'; }
-    else if (ph === 'iscrizioni' && CT.canEnter()) { const my = CT.myEntries(c.id).length; hot = !my; t = `${nm}: iscrizioni aperte`; s = my ? `Sei in gara. Si combatte ${when(c.fromTs)}.` : `Scegli il tatuaggio con cui combattere entro ${when(c.subTs)}. Uno solo: scegli bene.`; b = my ? 'Il mio tatuaggio in gara' : '🏆 Partecipa'; }
-    else if (ph === 'iscrizioni' || ph === 'attesa') { t = `${nm} in arrivo`; s = `Le battaglie navali tra tatuatori iniziano ${when(c.fromTs)}.`; b = 'Scopri di più'; }
-    else if (ph === 'finito') { const x = whoOf(c.podium[0]); t = `👑 Ha vinto il ${nm.replace('Contest', 'contest')}`; s = `${esc(x.name)}${x.s && x.a ? ' di ' + esc(x.s.name) : ''}, con ${coins(c.podium[0].tot)}. Guarda il podio!`; b = 'Vedi il podio'; }
+    if (ph === 'voto') { hot = true; a = 'ctBattle'; t = `${nm}: si combatte adesso`; s = `${n} ${crewOf(c, n)} in gara, uno contro uno. Tocca la nave con il tatuaggio che ti piace e dalle dobloni: chi ne ha di più vince.`; b = '⚔️ Guarda la battaglia'; }
+    else if (ph === 'iscrizioni' && CT.canEnter(c)) { const my = !toDo(c), st = isSt(c); hot = !my; t = `${nm}: iscrizioni aperte`; s = my ? `${st ? 'Siete' : 'Sei'} in gara. Si combatte ${when(c.fromTs)}.` : st ? `Si combatte ${when(c.fromTs)}, Ammiraglia contro Ammiraglia. Scegliete un tatuaggio dello studio entro le ${ora(c.subTs)}.` : `Si combatte ${when(c.fromTs)}. Scegli il tuo tatuaggio entro le ${ora(c.subTs)}: uno solo, scegli bene.`; b = my ? 'Il tatuaggio in gara' : '🏆 Partecipa'; }
+    else if (ph === 'iscrizioni' || ph === 'attesa') { t = `${nm} in arrivo`; s = `Le battaglie navali ${isSt(c) ? 'tra studi' : 'tra tatuatori'} iniziano ${when(c.fromTs)}.`; b = 'Scopri di più'; }
+    else if (ph === 'finito') { const x = whoOf(c.podium[0]); t = `👑 Vincitore del ${nm.replace('Contest', 'contest')}`; s = `${esc(x.name)}${x.s && x.a ? ' di ' + esc(x.s.name) : ''}, con ${coins(c.podium[0].tot)}. Guarda il podio!`; b = 'Vedi il podio'; }
     if (!t) return '';
     return `<div class="ct-banner ${hot ? 'hot' : ''}"><span class="ct-trophy">${ph === 'finito' ? '👑' : '🏆'}</span><div><b>${t}</b><small>${s}</small><button class="btn ${hot ? 'primary' : ''} sm" data-a="${a}" data-id="${c.id}">${b}</button></div></div>`;
   };
-  CT.studioBadge = (sid) => { const t = CT.crownOf(sid); return t ? `<div class="note ct-note">👑 <span>Vincitore del contest <b>${esc(t)}</b>!</span></div>` : ''; };
+  CT.studioBadge = (sid) => { const t = CT.crownOf(sid); return t ? `<div class="note ct-note">👑 <span>Vincitore del contest <b>${esc(t)}</b>!</span></div>` : ''; }; // per 7 giorni
   IM.A.ctOpen = (el) => { IM.closeModal(); IM.go('contest', { id: el.dataset.id }); };
 
   /* ---------- pagina del contest ---------- */
@@ -9985,26 +10014,27 @@ window.IM = window.IM || {};
     render({ id }) {
       const c = CT.get(id); if (!c || !c.fromTs) return { title: 'Contest', icon: 'trophy', html: h.empty('Questo contest non c\'è più.', 'trophy') };
       const ph = CT.phase(c), [pl, pk] = PH[ph], game = CT.entriesOf(c.id, true), min = Math.max(2, c.minArtists || 2), na = CT.artistsIn(c);
-      let html = `<div class="ct-head"><span class="ct-trophy big">${ph === 'finito' ? '👑' : '🏆'}</span><div><h2 class="pirate">${esc(nameOf(c))}</h2>${h.pill(pl, pk)} ${h.pill(game.length + ' in gara')}${c.prova ? ' ' + h.pill('Di prova', 'blue') : ''}</div></div>
-        <div class="ct-dates"><span><small>Iscrizioni</small><b>fino a ${when(c.subTs)}</b></span><span><small>Battaglie</small><b>${dayOf(c.fromTs)}, ${clock(c.fromTs)}–${clock(endOf(c))}</b></span><span><small>Quante</small><b>${slots(c)} da un minuto</b></span></div>`;
-      if (ph === 'voto') html += `<div class="ct-sea-cta"><b>⚔️ Si combatte adesso</b><small>Due tatuatori, due tatuaggi, un minuto. Tocca la nave che ti piace: ogni tocco è un doblone${c.prova ? ' finto' : ' che va al suo tatuatore'}.</small><button class="btn primary big block ct-go" data-a="ctBattle" data-id="${c.id}">⚔️ Guarda la battaglia</button></div>`;
-      if (ph === 'iscrizioni' || ph === 'attesa') html += `<div class="ct-sea-cta"><b>La prima battaglia tra <span data-ctt="${c.fromTs}">${left(c.fromTs - now())}</span></b><small>${ph === 'attesa' ? 'Le coppie si sorteggiano alla partenza. Tieni pronti i dobloni!' : c.tag ? `Tatuaggi in stile ${esc(c.tag)}, uno per tatuatore.` : 'Tutti gli stili insieme, un tatuaggio per tatuatore.'}</small></div>`;
+      let html = `<div class="ct-head"><span class="ct-trophy big">${ph === 'finito' ? '👑' : '🏆'}</span><div><h2 class="pirate">${esc(nameOf(c))}</h2>${h.pill(pl, pk)} ${h.pill(game.length + ' in gara')}${c.prova ? ' ' + h.pill('Di prova', 'blue') : ''}${c.auto ? ' ' + h.pill('Automatico', 'blue') : ''}</div></div>
+        <div class="ct-dates"><span><small>Iscrizioni</small><b>fino a ${when(c.subTs)}</b></span><span><small>Battaglie</small><b>${c.auto && ph !== 'finito' && ph !== 'voto' ? when(c.fromTs) : `${dayOf(c.fromTs)}, ${clock(c.fromTs)}–${clock(endOf(c))}`}</b></span><span><small>Quante</small><b>${c.auto && ph !== 'finito' && ph !== 'voto' ? 'dipende dagli iscritti' : slots(c) + ' da un minuto'}</b></span></div>`;
+      if (ph === 'voto') html += `<div class="ct-sea-cta"><b>⚔️ Si combatte adesso</b><small>${isSt(c) ? 'Due studi, due Ammiraglie' : 'Due tatuatori, due tatuaggi'}, un minuto. Tocca la nave che ti piace: ogni tocco è un doblone${c.prova ? ' finto' : isSt(c) ? ' nella cassa dello studio' : ' che va al suo tatuatore'}.</small><button class="btn primary big block ct-go" data-a="ctBattle" data-id="${c.id}">⚔️ Guarda la battaglia</button></div>`;
+      if (ph === 'iscrizioni' || ph === 'attesa') html += `<div class="ct-sea-cta"><b>La prima battaglia tra <span data-ctt="${c.fromTs}">${left(c.fromTs - now())}</span></b><small>${ph === 'attesa' ? 'Le coppie si sorteggiano alla partenza. Tieni pronti i dobloni!' : (c.tag ? `Tatuaggi in stile ${esc(c.tag)}, ` : 'Tutti gli stili insieme, ') + (isSt(c) ? 'uno per studio. In mare ci va l\'Ammiraglia.' : 'uno per tatuatore.')}</small></div>`;
       if (ph === 'finito') {
         const pod = c.podium || []; if (pod.length > 1) html += `<div class="ct-sea-cta"><b>I primi due</b><small>${esc(whoOf(pod[0]).name)} contro ${esc(whoOf(pod[1]).name)}: le loro navi, i loro pirati, i loro tatuaggi.</small><button class="btn primary big block ct-go" data-a="ctFinal" data-id="${c.id}">${IM.ico('play')} Rivedi la sfida</button></div>`;
         html += h.sec(IM.ico('trophy') + ' Il podio') + (pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${esc(x.name)}</b><small>${esc(x.place)}</small><small class="ct-pct">${coins(p.tot)}</small></button>`; }).join('')}</div>` : h.empty(c.podium ? 'Nessuno ha dato dobloni: niente vincitore questa volta.' : 'Si contano i dobloni…', 'trophy'));
       }
-      if (ph === 'pochi') html += `<div class="note orange">${IM.ico('info')} <span><b>Servono almeno ${min} tatuatori</b>: in gara ce ne sono ${na}. Lo staff può spostare la partenza.</span></div>`;
-      else if (ph === 'iscrizioni') html += `<p class="muted small">Si parte con almeno <b>${min} tatuatori</b> (adesso ${na}).</p>`;
+      if (ph === 'pochi') html += `<div class="note orange">${IM.ico('info')} <span><b>Servono almeno ${min} ${crewOf(c, min)}</b>: in gara ce ne ${na === 1 ? 'è 1' : 'sono ' + na}. ${c.auto ? `Questa volta niente battaglie: si riprova ${isSt(c) ? 'domenica prossima' : 'alla prossima sera di contest'}.` : 'Lo staff può spostare la partenza.'}</span></div>`;
+      else if (ph === 'iscrizioni') html += `<p class="muted small">Si parte con almeno <b>${min} ${crewOf(c, min)}</b> (adesso ${na}).</p>`;
 
-      if (CT.canEnter() && ph !== 'finito' && ph !== 'voto') {
-        const m = mine(), my = CT.myEntries(c.id), open = ph === 'iscrizioni', ws = c.tag ? m.works.slice().sort((a, b) => (b.tag === c.tag) - (a.tag === c.tag)) : m.works, ST = { pending: ['In attesa', 'orange'], approved: ['In gara', 'green'], rejected: ['Rifiutato', 'red'] };
-        html += h.sec('Il tuo tatuaggio in gara') + `<p class="muted">${open ? `Tocca il tatuaggio con cui vuoi combattere. <b>${m.s && new Set(m.works.map((w) => w.artistId || '')).size > 1 ? 'Uno solo per ogni tatuatore dello studio' : 'Uno solo'}</b>: se ne tocchi un altro lo cambi, se ritocchi quello in gara lo ritiri.${c.prova ? '' : ' Lo staff lo controlla prima della partenza.'}` : 'Le iscrizioni sono chiuse.'}</p>`;
+      if (isSt(c) && !CT.canEnter(c) && ph === 'iscrizioni' && IM.myArtist()) html += `<div class="note blue">${IM.ico('info')} <span>Qui si iscrivono gli studi. Se lavori in uno studio, chiedi di entrare nella sua ciurma dal tuo profilo.</span></div>`;
+      if (CT.canEnter(c) && ph !== 'finito' && ph !== 'voto') {
+        const m = mine(c), my = CT.myEntries(c.id), open = ph === 'iscrizioni', ws = c.tag ? m.works.slice().sort((a, b) => (b.tag === c.tag) - (a.tag === c.tag)) : m.works, ST = { pending: ['In attesa', 'orange'], approved: ['In gara', 'green'], rejected: ['Rifiutato', 'red'] };
+        html += h.sec(isSt(c) ? 'Il tatuaggio di ' + esc(m.s.name) : 'Il tuo tatuaggio in gara') + `<p class="muted">${open ? isSt(c) ? 'Scegliete il tatuaggio da mettere sulla vela dell\'Ammiraglia. <b>Uno solo per tutto lo studio</b>: lo può cambiare chiunque della ciurma, fino alla chiusura.' : `Tocca il tatuaggio con cui vuoi combattere. <b>${m.s && new Set(m.works.map((w) => w.artistId || '')).size > 1 ? 'Uno solo per ogni tatuatore dello studio' : 'Uno solo'}</b>: se ne tocchi un altro lo cambi, se ritocchi quello in gara lo ritiri.${c.prova || c.auto ? '' : ' Lo staff lo controlla prima della partenza.'}` : 'Le iscrizioni sono chiuse.'}</p>`;
         if (!m.works.length) html += h.empty('Non hai ancora tatuaggi pubblicati.', 'camera', `<button class="btn primary" data-a="mtabGo" data-t="pub">${IM.ico('upload')} Pubblica una foto</button>`);
         else html += `<div class="ct-grid">${(open ? ws.slice(0, 40) : m.works.filter((w) => my.some((e) => e.workId === w.id))).map((w) => { const e = my.find((x) => x.workId === w.id); return `<button class="ct-pick ${e ? 'on ' + e.status : ''}" ${open ? `data-a="ctToggle" data-cid="${c.id}" data-w="${w.id}"` : 'disabled'}>${tile(w, e ? `<i class="ct-st">${h.pill(ST[e.status][0], ST[e.status][1])}</i>` : w.tag ? `<i class="ct-tag">${esc(w.tag)}</i>` : '')}</button>`; }).join('')}</div>`;
       }
       if (ph === 'voto' || ph === 'finito') html += h.sec('Classifica', `<small class="muted">${ph === 'voto' ? 'in questo momento' : 'finale'}</small>`) + `<div id="ct-board" data-id="${c.id}">${boardHTML(boards[c.id], c)}</div>`;
 
-      html += h.sec('Come funziona') + `<ul class="ct-rules"><li>🎨 Si iscrivono solo i tatuatori, con <b>un tatuaggio solo</b>.</li><li>🎲 Si combatte <b>uno contro uno a sorteggio</b>, una battaglia al minuto. L'ultima è tra i due in testa.</li><li>🪙 Chi guarda tocca la nave che gli piace: ogni tocco è un <b>doblone che va al tatuatore</b>. Al massimo ${MAX} a battaglia e 100 al giorno.</li><li>👑 Alla fine vince chi ha raccolto <b>più dobloni in tutto</b>: corona sulla mappa per una settimana.</li><li>⛵ La nave non conta: la vela col tatuaggio è grande uguale per tutti.</li><li>🕵️ Per dare dobloni l'account deve avere almeno 7 giorni, e nessuno può darli a sé stesso.</li></ul>`;
+      html += h.sec('Come funziona') + `<ul class="ct-rules"><li>${isSt(c) ? '⛵ Si iscrivono gli <b>studi</b>, con l\'Ammiraglia e <b>un tatuaggio solo</b>. Al timone c\'è chi ha iscritto lo studio.' : '🎨 Si iscrivono solo i tatuatori, con <b>un tatuaggio solo</b>.'}</li><li>🎲 Si combatte <b>uno contro uno a sorteggio</b>, una battaglia al minuto. L'ultima è tra i due in testa.</li><li>🪙 Chi guarda tocca la nave che gli piace: ogni tocco è un <b>doblone che va ${isSt(c) ? 'nella cassa dello studio' : 'al tatuatore'}</b>. Al massimo ${MAX} a battaglia e 100 al giorno.</li><li>👑 Alla fine vince chi ha raccolto <b>più dobloni in tutto</b>: corona sulla mappa per una settimana.</li><li>⛵ La nave non conta: la vela col tatuaggio è grande uguale per tutti.</li><li>🕵️ Per dare dobloni l'account deve avere almeno 7 giorni, e nessuno può darli ${isSt(c) ? 'al proprio studio' : 'a sé stesso'}.</li></ul>`;
       if (isStaff()) html += staffBlock(c, ph);
       return { title: 'Contest', icon: 'trophy', html };
     },
@@ -10013,8 +10043,8 @@ window.IM = window.IM || {};
       if (ph === 'voto' || ph === 'finito') { loadBoard(c); clearInterval(CT._b); CT._b = setInterval(() => { if (IM.top().v !== 'contest' || IM.top().p.id !== id || CT.phase(c) !== 'voto') return clearInterval(CT._b); if (!document.hidden && !IM.bt.close) loadBoard(c); }, 6000); }
     }
   };
-  const row2 = (p) => { const x = whoOf(p); return { name: x.name.split(' ')[0].slice(0, 14), sub: x.a && x.s ? x.s.name : x.s ? x.s.city : 'Guest artist', work: IM.work(p.workId), entryId: p.entryId || p.id, artistId: p.artistId, studioId: p.studioId, tot: p.tot }; };
-  IM.A.ctFinal = (el) => { const c = CT.get(el.dataset.id); if (!c || !c.podium || c.podium.length < 2) return; IM.sfx('pop'); IM.cap.final(nameOf(c), c.podium.map(row2)); };
+  const row2 = (p, c) => { const x = whoOf(p), st = p.kind === 'studio' || isSt(c); return { kind: st ? 'studio' : '', name: x.a ? x.name.split(' ')[0].slice(0, 14) : x.name.slice(0, 18), sub: x.a && x.s ? x.s.name : x.s ? x.s.city : 'Guest artist', work: IM.work(p.workId), entryId: p.entryId || p.id, artistId: p.artistId, studioId: p.studioId, tot: p.tot }; };
+  IM.A.ctFinal = (el) => { const c = CT.get(el.dataset.id); if (!c || !c.podium || c.podium.length < 2) return; IM.sfx('pop'); IM.cap.final(nameOf(c), c.podium.map((p) => row2(p, c))); };
   IM.A.mtabGo = (el) => { S.ui.mtab = el.dataset.t; IM.root('me'); };
 
   // parte riservata allo staff: tatuaggi da approvare, partenza anticipata, rinvio, annullamento
@@ -10033,12 +10063,14 @@ window.IM = window.IM || {};
   IM.A.ctToggle = async (el) => {
     const c = CT.get(el.dataset.cid), w = IM.work(el.dataset.w); if (!c || !w || busy || CT.phase(c) !== 'iscrizioni') return;
     const arr = entries(), i = arr.findIndex((e) => e.contestId === c.id && e.workId === w.id && e.status !== 'rejected');
-    if (i >= 0) { arr.splice(i, 1); IM.sfx('click'); IM.toast('Tatuaggio ritirato dal contest.', 'trophy'); IM.save(); }
+    const st = isSt(c), same = (e) => e.contestId === c.id && (st ? isMine(e) : (e.artistId || null) === (w.artistId || null) && (w.artistId || (e.studioId || null) === (w.studioId || null)));
+    if (i >= 0) { if (online()) { busy = true; const r = await IM.cloud.ct.leave(c.id, arr[i].id); busy = false; if (!r.ok) { IM.sfx('error'); IM.toast(esc(r.msg), 'info'); return; } } else { arr.splice(i, 1); IM.save(); } IM.sfx('click'); IM.toast('Tatuaggio ritirato dal contest.', 'trophy'); }
     else {
-      const old = CT.myEntries(c.id).some((e) => (e.artistId || null) === (w.artistId || null));
-      if (online()) { busy = true; const r = await IM.cloud.ct.enter(c.id, w.id); busy = false; if (!r.ok) { IM.sfx('error'); IM.toast(esc(r.msg), 'info'); return; } }
-      else { for (let k = arr.length - 1; k >= 0; k--) if (arr[k].contestId === c.id && (arr[k].artistId || null) === (w.artistId || null) && (arr[k].studioId || null) === (w.studioId || null)) arr.splice(k, 1); arr.push({ id: IM.uid('en'), contestId: c.id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: IM.userId(), status: c.prova ? 'approved' : 'pending', t: Date.now() }); if (!c.prova) IM.notify('u-admin', `🏆 Nuovo tatuaggio nel ${nameOf(c)}: da approvare.`); IM.save(); }
-      IM.sfx('pop'); IM.toast(old ? 'Cambiato: adesso combatti con <b>questo</b>.' : `Sei nel <b>${esc(nameOf(c))}</b>! Si combatte ${when(c.fromTs)}.`, 'trophy');
+      const old = arr.some((e) => same(e) && e.status !== 'rejected');
+      if (online()) { busy = true; const r = await IM.cloud.ct.enter(c.id, w.id, arr.filter(same).map((e) => e.id)); busy = false; if (!r.ok) { IM.sfx('error'); IM.toast(esc(r.msg), 'info'); return; } }
+      else { const pass = c.prova || c.auto || st; for (let k = arr.length - 1; k >= 0; k--) if (same(arr[k])) arr.splice(k, 1); arr.push(Object.assign({ id: IM.uid('en'), contestId: c.id, workId: w.id, studioId: st ? crew().id : w.studioId || null, artistId: st ? null : w.artistId || null, uid: IM.userId(), status: pass ? 'approved' : 'pending', t: Date.now() }, st ? { kind: 'studio' } : {})); if (!pass) IM.notify('u-admin', `🏆 Nuovo tatuaggio nel ${nameOf(c)}: da approvare.`); IM.save(); }
+      IM.sfx('pop'); IM.toast(old ? 'Cambiato: adesso combatti con <b>questo</b>.' : `${st ? 'Siete' : 'Sei'} nel <b>${esc(nameOf(c).replace('Contest', 'contest'))}</b>! Si combatte ${when(c.fromTs)}.`, 'trophy');
+      const pp = IM.$('#ct-pap'); if (pp) papVia(pp);
     }
     IM.refresh(); CT.strip();
   };
@@ -10054,44 +10086,67 @@ window.IM = window.IM || {};
   const days = (c) => Object.assign(c, { submitUntil: iso(new Date(c.subTs)), voteFrom: iso(new Date(c.fromTs)), voteUntil: iso(new Date(endOf(c))) });
   const after = (c) => { IM.save(); IM.renderChips(); CT.strip(); IM.sfx('pop'); IM.refresh(); return c; };
   IM.A.ctGo = (el) => { const c = CT.get(el.dataset.id); if (!c || CT.artistsIn(c) < 2) return; const dur = c.toTs - c.fromTs; c.subTs = Math.floor(now()); c.fromTs = c.subTs + MIN; c.toTs = c.fromTs + dur; c.minArtists = Math.min(c.minArtists || 2, CT.artistsIn(c)); after(days(c)); IM.toast('Si parte tra <b>un minuto</b>: tutti in coperta!', 'trophy'); };
-  IM.A.ctExtend = (el) => { const c = CT.get(el.dataset.id); if (!c) return; const by = c.prova ? 10 * MIN : DAY, dur = c.toTs - c.fromTs, gap = c.fromTs - c.subTs; c.fromTs = Math.max(c.fromTs, Math.floor(now())) + by; c.toTs = c.fromTs + dur; c.subTs = c.fromTs - gap; after(days(c)); if (!c.prova) notifyCrew(`🏆 ${nameOf(c)} spostato: si combatte ${when(c.fromTs)}. Iscriviti entro ${when(c.subTs)}.`); IM.toast(`Nuova partenza: <b>${when(c.fromTs)}</b>.`, 'trophy'); };
+  IM.A.ctExtend = (el) => { const c = CT.get(el.dataset.id); if (!c) return; const by = c.prova ? 10 * MIN : DAY, dur = c.toTs - c.fromTs, gap = c.fromTs - c.subTs; c.fromTs = Math.max(c.fromTs, Math.floor(now())) + by; c.toTs = c.fromTs + dur; c.subTs = c.fromTs - gap; after(days(c)); if (!c.prova) notifyCrew(`🏆 ${nameOf(c)} spostato: si combatte ${when(c.fromTs)}. Iscriviti entro ${when(c.subTs)}.`, c); IM.toast(`Nuova partenza: <b>${when(c.fromTs)}</b>.`, 'trophy'); };
   IM.A.ctCancelAsk = (el) => IM.modal(`<h3>Annullare il contest?</h3><p class="muted">Sparisce dall'app per tutti, con i tatuaggi iscritti. I dobloni già dati restano ai tatuatori. Non si può tornare indietro.</p><div class="row-btns"><button class="btn" data-a="closeModal">Tienilo</button><button class="btn primary danger" data-a="ctCancel" data-id="${el.dataset.id}">${IM.ico('trash')} Annulla il contest</button></div>`, { cls: 'narrow' });
   IM.A.ctCancel = (el) => { const c = CT.get(el.dataset.id); if (!c) return; c.status = 'cancelled'; const arr = entries(); for (let i = arr.length - 1; i >= 0; i--) if (arr[i].contestId === c.id) arr.splice(i, 1); IM.closeModal(); IM.save(); IM.renderChips(); CT.strip(); IM.root('me'); IM.toast('Contest annullato.', 'info'); };
 
   /* ---------- Plancia: lanciare un contest ---------- */
-  const notifyCrew = (text) => { const ids = new Set(); IM.visibleStudios().forEach((s) => { if (s.ownerId) ids.add(s.ownerId); }); D().artists.forEach((a) => { if (a.userId && a.status === 'approved') ids.add(a.userId); }); ids.forEach((u) => IM.notify(u, text)); };
+  const notifyCrew = (text, c) => { const ids = new Set(); IM.visibleStudios().forEach((s) => { if (s.ownerId) ids.add(s.ownerId); }); D().artists.forEach((a) => { if (a.userId && a.status === 'approved' && (!isSt(c) || a.studioId)) ids.add(a.userId); }); ids.forEach((u) => IM.notify(u, text)); };
+  // gli automatici: online li sa il database, nella demo stanno qui
+  let autos = null; const isOwner = () => isStaff() && (!online() || !IM.cloud.isMod());
+  const loadAutos = async () => { if (!online() || autos) return; autos = {}; const a = await IM.cloud.ct.autos(); autos = a || null; if (a && IM.top().v === 'me' && S.ui.mtab === 'ct') IM.refresh(); };
+  const autoBox = () => {
+    const a = online() ? autos || {} : D().ctAuto || {}, own = isOwner(), riga = (k, t, s) => `<label class="switch big ${a[k] ? 'on' : ''}"><input type="checkbox" data-ch="ctAuto" data-k="${k}" ${a[k] ? 'checked' : ''} ${own && (!online() || autos) ? '' : 'disabled'}><span class="sw"></span><span><b>${t}</b><small>${s}</small></span></label>`;
+    return `<div class="card pad ct-auto"><b>🦜 Contest automatici</b><p class="muted">Partono da soli, con gli avvisi e il pappagallo. ${own ? 'Li accendi e li spegni solo tu.' : 'Li accende e li spegne solo il Capitano.'}</p>${riga('tattoo', 'Ogni sera alle 21: tatuatori', 'Dal lunedì al sabato. Ci si iscrive dalle 9 del mattino alle 20:55.')}${riga('studio', 'Ogni domenica alle 19: studi', 'Ci si iscrive dal sabato mattina alla domenica alle 18:55.')}</div>`;
+  };
+  const setAuto = async (k, on) => {
+    if (!isOwner()) return; if (online()) { const r = await IM.cloud.ct.autoSet(k, on); if (!r.ok) { IM.sfx('error'); IM.toast(esc(r.msg), 'info'); IM.refresh(); return; } autos = r.d; } else { D().ctAuto = Object.assign({}, D().ctAuto, { [k]: on }); demoAuto(); IM.save(); }
+    IM.sfx('pop'); IM.closeModal(); IM.refresh(); IM.toast(on ? `Acceso: ${k === 'studio' ? 'ogni domenica alle 19 tocca agli <b>studi</b>' : 'ogni sera alle 21 tocca ai <b>tatuatori</b>'}.` : 'Spento. Se ce n\'è già uno in programma resta: lo annulli dalla sua pagina.', 'trophy');
+  };
+  IM.IN.ctAuto = (el) => {
+    const k = el.dataset.k; if (!el.checked) return setAuto(k, false); el.checked = false; const st = k === 'studio';
+    IM.modal(`<h3>Accendo il contest ${st ? 'della domenica' : 'di ogni sera'}?</h3><p>${st ? 'Ogni sabato mattina titolari e tatuatori degli studi ricevono l\'avviso: la domenica alle 19 si combatte.' : 'Ogni mattina alle 9 tutti i tatuatori ricevono l\'avviso: alle 21 si combatte.'} ${st ? '' : 'Se oggi siamo ancora in tempo, si parte già da stasera.'}</p><p class="muted small">Con meno di due iscritti quella volta non si combatte, e si riprova la prossima.</p><div class="row-btns"><button class="btn" data-a="closeModal">Non ancora</button><button class="btn primary" data-a="ctAutoOn" data-k="${k}">Accendi</button></div>`, { cls: 'narrow' });
+  };
+  IM.A.ctAutoOn = (el) => setAuto(el.dataset.k, true);
+  // nella demo l'orologio del database non c'è: il contest di stasera nasce qui
+  const demoAuto = () => {
+    const a = D().ctAuto || {}, d = new Date(now()), w = d.getDay(), fa = (k, g, ore) => { const f = new Date(g); f.setHours(ore, 0, 0, 0); const id = 'auto-' + k + '-' + iso(f); if (list().some((c) => c.id === id) || f - now() < 15 * MIN) return; list().push(days({ id, kind: k, tag: '', auto: true, demo: true, status: 'active', minArtists: 2, createdAt: Date.now(), subTs: f - 5 * MIN, fromTs: +f, toTs: +f + HOUR })); };
+    if (a.tattoo && w !== 0) fa('tattoo', d, 21); if (a.studio) { const g = new Date(d); g.setDate(g.getDate() + (7 - w) % 7); if (w === 0 && d.getHours() >= 18) g.setDate(g.getDate() + 7); fa('studio', g, 19); }
+  };
   const DUR = [[10, '10 minuti'], [30, 'mezz\'ora'], [60, '1 ora'], [120, '2 ore'], [180, '3 ore']], SHUT = [[10, '10 minuti prima'], [60, '1 ora prima'], [1440, 'il giorno prima']];
   const styles = (sel) => `<option value="">Libero: tutti gli stili</option>${IM.dataDefs.STYLE_TAGS.slice().sort().map((t) => `<option ${t === sel ? 'selected' : ''}>${t}</option>`).join('')}`;
   CT.adminTab = () => {
     const d = new Date(now()); if (d.getHours() >= 18) d.setDate(d.getDate() + 1); d.setHours(21, 0, 0, 0);
-    let html = `<form data-form="ctTry" class="form card pad ct-try"><b>⚔️ Provalo subito</b><p class="muted">Contest di prova: 5 minuti per iscriversi, poi 10 minuti di battaglie. Tatuaggi ammessi da soli, <b>dobloni finti</b>, e può toccare le navi anche chi si è iscritto oggi. Bastano 2 tatuatori.</p><label class="fld"><span>Tema</span><select name="tag">${styles()}</select></label><button class="btn primary big" type="submit">Lancia una prova</button></form>
-      <form data-form="ctNew" class="form card pad"><b>🏆 Lancia un contest vero</b><p class="muted">In alto compare a tutti «Contest attivo», e i tatuatori ricevono l'avviso.</p>
+    loadAutos(); const chi = '<label class="fld"><span>Chi combatte</span><select name="kind"><option value="tattoo">I tatuatori</option><option value="studio">Gli studi, con l\'Ammiraglia</option></select></label>';
+    let html = `${autoBox()}<form data-form="ctTry" class="form card pad ct-try"><b>⚔️ Provalo subito</b><p class="muted">Contest di prova: 5 minuti per iscriversi, poi 10 minuti di battaglie. Tatuaggi ammessi da soli, <b>dobloni finti</b>, e può toccare le navi anche chi si è iscritto oggi. Bastano in 2.</p>${chi}<label class="fld"><span>Tema</span><select name="tag">${styles()}</select></label><button class="btn primary big" type="submit">Lancia una prova</button></form>
+      <form data-form="ctNew" class="form card pad"><b>🏆 Lancia un contest quando vuoi</b><p class="muted">In alto compare a tutti la barra del contest, e chi può iscriversi riceve l'avviso.</p>${chi}
       <label class="fld"><span>Tema</span><select name="tag">${styles()}</select></label>
       <label class="fld"><span>Prima battaglia</span><input type="datetime-local" name="from" value="${iso(d)}T21:00" required></label>
       <div class="two"><label class="fld"><span>Quanto dura</span><select name="dur">${DUR.map(([m, n]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${n}, ${Math.floor(m * 60 / 75)} battaglie</option>`).join('')}</select></label><label class="fld"><span>Iscrizioni chiuse</span><select name="shut">${SHUT.map(([m, n]) => `<option value="${m}">${n}</option>`).join('')}</select></label></div>
-      <label class="fld"><span>Minimo di tatuatori</span><input type="number" name="min" value="4" min="2" max="60" required></label>
+      <label class="fld"><span>Minimo di iscritti</span><input type="number" name="min" value="4" min="2" max="60" required></label>
       <button class="btn primary big" type="submit">${IM.ico('trophy')} Lancia il contest</button></form>`;
     const all = CT.all(); html += h.sec('Contest', `<small class="muted">${all.length}</small>`);
-    return html + (all.length ? `<div class="list">${all.map((c) => { const [pl, pk] = PH[CT.phase(c)], pend = CT.entriesOf(c.id).filter((e) => e.status === 'pending').length; return `<button class="card row-card" data-a="ctOpen" data-id="${c.id}"><span class="ct-trophy">${CT.phase(c) === 'finito' ? '👑' : '🏆'}</span><span><b>${esc(c.tag || 'Libero')}${c.prova ? ' (prova)' : ''}</b><small>${when(c.fromTs)} · ${CT.entriesOf(c.id, true).length} in gara${pend ? ` · <b>${pend} da approvare</b>` : ''}</small></span>${h.pill(pl, pk)}</button>`; }).join('')}</div>` : h.empty('Nessun contest ancora: lanciane uno!', 'trophy'));
+    return html + (all.length ? `<div class="list">${all.map((c) => { const [pl, pk] = PH[CT.phase(c)], pend = CT.entriesOf(c.id).filter((e) => e.status === 'pending').length; return `<button class="card row-card" data-a="ctOpen" data-id="${c.id}"><span class="ct-trophy">${CT.phase(c) === 'finito' ? '👑' : '🏆'}</span><span><b>${isSt(c) ? 'Studi' : 'Tatuatori'}${c.tag ? ' ' + esc(c.tag) : ''}${c.prova ? ' (prova)' : c.auto ? ' (automatico)' : ''}</b><small>${when(c.fromTs)} · ${CT.entriesOf(c.id, true).length} in gara${pend ? ` · <b>${pend} da approvare</b>` : ''}</small></span>${h.pill(pl, pk)}</button>`; }).join('')}</div>` : h.empty('Nessun contest ancora: lanciane uno!', 'trophy'));
   };
-  const launch = (c) => {
+  const launch = async (c) => {
     const e = endOf(c), clash = CT.all().find((x) => ['iscrizioni', 'attesa', 'voto'].includes(CT.phase(x)) && x.fromTs < e && endOf(x) > c.fromTs); if (clash) { IM.toast(`In quell'orario c'è già il <b>${esc(nameOf(clash))}</b>.`, 'info'); return false; }
     list().push(days(Object.assign({ id: IM.uid('ct'), status: 'active', createdAt: Math.floor(now()) }, c))); const k = list()[list().length - 1];
-    notifyCrew(c.prova ? `⚔️ Contest di prova ${c.tag || 'libero'}: iscrivi un tatuaggio entro le ${clock(c.subTs)}, poi si combatte. Dobloni finti.` : `🏆 ${nameOf(k)}! Iscrivi un tuo tatuaggio, uno solo, entro ${when(c.subTs)}: si combatte ${when(c.fromTs)}.`);
-    IM.save(); IM.renderChips(); CT.strip(); IM.sfx('pop'); IM.toast(`<b>${esc(nameOf(k))}</b> lanciato! Ho avvisato i tatuatori.`, 'trophy'); IM.go('contest', { id: k.id }); return true;
+    if (!online()) notifyCrew(`🦜 ${nameOf(k)}${c.prova ? ' di prova' : ''} ${when(c.fromTs)}: iscrizioni aperte!`, k);
+    IM.save(); IM.renderChips(); CT.strip(); IM.sfx('pop'); IM.toast(`<b>${esc(nameOf(k))}</b> lanciato! Ho avvisato ${isSt(k) ? 'gli studi' : 'i tatuatori'}.`, 'trophy'); IM.go('contest', { id: k.id });
+    if (online()) { await IM.cloud.sync(); await IM.cloud.ct.tell(k.id); } return true; // gli avvisi li manda il database, una volta sola
   };
-  IM.F.ctTry = (f) => { const t = Math.floor(now()); launch({ tag: f.tag.value, prova: true, subTs: t + 5 * MIN, fromTs: t + 5.5 * MIN, toTs: t + 15.5 * MIN, minArtists: 2 }); };
+  IM.F.ctTry = (f) => { const t = Math.floor(now()); launch({ kind: f.kind.value, tag: f.tag.value, prova: true, subTs: t + 5 * MIN, fromTs: t + 5.5 * MIN, toTs: t + 15.5 * MIN, minArtists: 2 }); };
   IM.F.ctNew = (f) => {
     const from = new Date(f.from.value).getTime(), sub = from - f.shut.value * MIN; if (!from) return IM.toast('Scegli il giorno e l\'ora.', 'info');
     if (sub < now() + 5 * MIN) return IM.toast('Lascia almeno cinque minuti per iscriversi: sposta l\'ora più avanti.', 'info');
-    launch({ tag: f.tag.value, subTs: sub, fromTs: from, toTs: from + f.dur.value * MIN, minArtists: Math.max(2, Math.min(60, parseInt(f.min.value, 10) || 4)) });
+    launch({ kind: f.kind.value, tag: f.tag.value, subTs: sub, fromTs: from, toTs: from + f.dur.value * MIN, minArtists: Math.max(2, Math.min(60, parseInt(f.min.value, 10) || 4)) });
   };
 
   /* ---------- la battaglia dal vivo ---------- */
   IM.A.ctBattle = async (el) => {
     const c = CT.get(el.dataset.id); if (!c || CT.phase(c) !== 'voto' || busy) return; busy = true; IM.closeModal(); IM.sfx('pop');
-    let L = await live(c); busy = false; if (!L) return IM.toast('Connessione assente: riprova tra un attimo.', 'info'); if (L.fase !== 'voto') { if (L.fase === 'finito') proclaimDue(); IM.refresh(); return IM.toast(L.fase === 'pochi' ? 'Non ci sono abbastanza tatuatori in gara.' : L.fase === 'attesa' ? 'Ancora un attimo: si parte tra pochissimo.' : 'Le battaglie sono finite: guarda il podio.', 'info'); }
-    const sums = {}, given = {}, wait = {}, crew = {}; let err = '', errT = 0, sending = null, timer = 0, open = true, pairOf = {};
+    let L = await live(c); busy = false; if (!L) return IM.toast('Connessione assente: riprova tra un attimo.', 'info'); if (L.fase !== 'voto') { if (L.fase === 'finito') proclaimDue(); IM.refresh(); return IM.toast(L.fase === 'pochi' ? `Non ci sono abbastanza ${crewOf(c, 2)} in gara.` : L.fase === 'attesa' ? 'Ancora un attimo: si parte tra pochissimo.' : 'Le battaglie sono finite: guarda il podio.', 'info'); }
+    const sums = {}, given = {}, wait = {}, flotta = {}; let err = '', errT = 0, sending = null, timer = 0, open = true, pairOf = {};
     const learn = (d) => { if (!d) return; L = d; if (d.fase === 'voto') { sums[d.slot] = d.sum; given[d.slot] = Math.max(given[d.slot] || 0, d.mine || 0); pairOf[d.slot] = d.pair; if (d.next) pairOf[d.slot + 1] = d.next; } }; learn(L);
     const pend = (k) => wait[k] || (wait[k] = [0, 0]), entry = (id) => entries().find((e) => e.id === id), used = (k) => (given[k] || 0) + pend(k)[0] + pend(k)[1];
     // i tocchi si raccolgono per mezzo secondo e partono insieme
@@ -10100,7 +10155,7 @@ window.IM = window.IM || {};
       sending = (async () => { for (const i of go) { const n = w[i], id = pairOf[k][i]; if (!online()) { gifts().push({ c: c.id, f: c.fromTs, k, e: id, n }); w[i] -= n; learn(demoLive(c)); if (!c.prova) { S.game.coins -= n; IM.renderCoins(); } IM.save(); continue; } const r = await IM.cloud.ct.tap(c.id, k, id, n); w[i] -= n; if (r.ok) { learn(r.d); if (r.d.coins != null) IM.gained(0, null, { coins: r.d.coins, xp: r.d.xp }); } else { err = r.msg; errT = Date.now(); } } })(); await sending; sending = null;
     };
     const poll = setInterval(async () => { if (!open || document.hidden || sending) return; const d = await live(c); if (open && !sending) learn(d); }, 2000);
-    const fighters = async (pr) => { const need = pr.filter((id) => !crew[id]); if (need.length) (await IM.cap.crew(need.map((id) => row2(Object.assign({ id }, entry(id)))))).forEach((f) => { crew[f.entryId] = f; }); return pr.map((id) => crew[id]); };
+    const fighters = async (pr) => { const need = pr.filter((id) => !flotta[id]); if (need.length) (await IM.cap.crew(need.map((id) => row2(Object.assign({ id }, entry(id)))))).forEach((f) => { flotta[f.entryId] = f; }); return pr.map((id) => flotta[id]); };
     const label = (id) => esc(row2(Object.assign({ id }, entry(id))).name), left10 = (k) => Math.max(0, MAX - used(k));
     IM.bt.arena({
       title: nameOf(c), first: () => Math.floor((now() - L.from) / LEN), time: (k) => (now() - L.from - k * LEN) / 1000, count: (k) => (k === L.slots - 1 && L.slots > 2 ? 'Finale' : `Battaglia ${k + 1} di ${L.slots}`) + (c.prova ? ', dobloni finti' : ''),
@@ -10111,10 +10166,10 @@ window.IM = window.IM || {};
       sums: (k) => { const v = sums[k] || [0, 0], w = pend(k); return [v[0] + w[0], v[1] + w[1]]; },
       tap: (k, i) => {
         const e = entry((pairOf[k] || [])[i]); if (!e) return 'Un attimo…'; if (IM.role() === 'visitor') return 'Per dare dobloni serve un account gratuito: chiudi e tocca <b>Iscriviti ora</b>.';
-        if (isMine(e)) return 'Questa è la tua nave: i dobloni te li danno gli altri!'; const n = tooNew(c); if (n) return `Il tuo account è nuovo: potrai dare dobloni da <b>${n}</b>.`;
+        if (isMine(e)) return isSt(c) ? 'Questa è la vostra Ammiraglia: i dobloni ve li danno gli altri!' : 'Questa è la tua nave: i dobloni te li danno gli altri!'; const n = tooNew(c); if (n) return `Il tuo account è nuovo: potrai dare dobloni da <b>${n}</b>.`;
         if (used(k) >= MAX) return `Hai già dato ${MAX} dobloni in questa battaglia.`; const w = pend(k); if (!c.prova && S.game.coins - w[0] - w[1] < 1) return 'Hai finito i dobloni: ne trovi nel forziere del giorno.'; w[i]++; clearTimeout(timer); timer = setTimeout(() => send(k), 500); return true;
       },
-      foot: (k) => { if (Date.now() - errT < 3500) return esc(err); const p = pairOf[k] || [], own = p.some((id) => isMine(entry(id) || {})); if (own) return 'Stai combattendo! Chiama a raccolta chi ti segue.'; if (IM.role() === 'visitor') return 'Tocca la nave che ti piace. Per dare dobloni serve un account gratuito.'; return `Ogni tocco è un doblone${c.prova ? ' finto' : ' al tatuatore'}. Te ne restano <b>${left10(k)}</b> per questa battaglia.`; },
+      foot: (k) => { if (Date.now() - errT < 3500) return esc(err); const p = pairOf[k] || [], own = p.some((id) => isMine(entry(id) || {})); if (own) return isSt(c) ? 'Il tuo studio sta combattendo! Chiamate a raccolta chi vi segue.' : 'Stai combattendo! Chiama a raccolta chi ti segue.'; if (IM.role() === 'visitor') return 'Tocca la nave che ti piace. Per dare dobloni serve un account gratuito.'; return `Ogni tocco è un doblone${c.prova ? ' finto' : isSt(c) ? ' allo studio' : ' al tatuatore'}. Te ne restano <b>${left10(k)}</b> per questa battaglia.`; },
       last: async (k) => { clearTimeout(timer); await send(k); while (open && (now() - L.from - k * LEN) / 1000 < 65.2) await new Promise((r) => setTimeout(r, 150)); for (let i = 0; i < 3; i++) { const d = await live(c); if (d) { learn(d); break; } } return sums[k] || [0, 0]; },
       card: (k, w, v) => { const nx = pairOf[k + 1], p = pairOf[k], more = k + 1 < L.slots; return `<span class="bs-crown">${w < 0 ? '🤝' : '👑'}</span><small>${w < 0 ? 'Finisce' : 'Vince la battaglia'}</small><b class="pirate">${w < 0 ? 'Pareggio' : label(p[w])}</b><p>${v[0]} a ${v[1]} ${v[0] + v[1] === 1 ? 'doblone' : 'dobloni'}</p><p class="ar-next">${!more ? 'Era l\'ultima: adesso il podio.' : nx ? `Tra poco <b>${label(nx[0])}</b> contro <b>${label(nx[1])}</b>` : k + 1 === L.slots - 1 && L.slots > 2 ? 'Tra poco la <b>finale</b> tra i primi due!' : 'La prossima sta arrivando…'}</p>`; },
       over: () => `<span class="bs-crown">🏆</span><small>${esc(nameOf(c))}</small><b class="pirate">Contest finito!</b><p>I dobloni sono contati: guarda chi ha vinto.</p><div class="row-btns"><button class="btn primary" data-x="podio">Vai al podio</button><button class="btn" data-x="close">Chiudi</button></div>`,
@@ -10131,11 +10186,12 @@ window.IM = window.IM || {};
     const mk = (id, tag, sub, from, min, n, pend, x) => { let c = (d.contests || (d.contests = [])).find((y) => y.id === id); if (!c || !c.fromTs) { d.contests = d.contests.filter((y) => y.id !== id); d.entries = (d.entries || []).filter((e) => e.contestId !== id); c = { id, tag, status: 'active', demo: true, minArtists: 2 }; d.contests.push(c); pickWorks(tag, n).forEach((w, i) => d.entries.push({ id: id + '-e' + i, contestId: id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: null, status: i < n - pend ? 'approved' : 'pending', t: t - i * HOUR })); } if (c.status === 'cancelled') return; if (!x || !c.fromTs || endOf(c) < t || c.subTs < t && x === 2) { Object.assign(c, { subTs: sub, fromTs: from, toTs: from + min * MIN, podium: null }); days(c); } };
     const used = new Set((d.entries || []).map((e) => e.workId)), pickWorks = (tag, n) => { const per = {}, out = [], ws = d.works.filter((w) => !w.sketch && !used.has(w.id) && w.studioId && w.studioId !== 's01' && w.style !== 'piercing'); for (const w of ws.filter((y) => y.tag === tag).concat(ws.filter((y) => y.tag !== tag))) { const k = w.artistId || w.studioId, l = w.img || w.style + '|' + w.motif; if (per[k] || per[l]) continue; per[k] = per[l] = 1; used.add(w.id); out.push(w); if (out.length >= n) break; } return out; };
     mk('ct-demo-fine', '#fineline', t - 2 * DAY - HOUR, t - 2 * DAY, 30, 8, 0); mk('ct-demo-black', '#blackwork', G - 4 * LEN - 10 * MIN, G - 4 * LEN, 120, 9, 0, 1); mk('ct-demo-jap', '#japanese', t + 3 * DAY, t + 3 * DAY + 10 * MIN, 60, 4, 1, 2);
+    if (d.ctAuto) { const S0 = S.data; S.data = d; try { demoAuto(); } finally { S.data = S0; } }
     if (d.tifo) d.tifo = d.tifo.filter((g) => d.contests.some((c) => c.id === g.c && c.fromTs === g.f));
   };
 
   const chips0 = IM.renderChips; IM.renderChips = () => { chips0(); CT.strip(); };
-  CT.init = () => { proclaimDue(); setTimeout(CT.check, 3500); setInterval(beat, 1000); setInterval(proclaimDue, 60000); };
+  CT.init = () => { proclaimDue(); setTimeout(CT.check, 5000); setInterval(CT.parrot, 25000); setInterval(beat, 1000); setInterval(proclaimDue, 60000); };
 })();
 
 })();
@@ -11546,7 +11602,7 @@ window.IM = window.IM || {};
   // proposta al momento giusto: appena prenotato
   PU.offer = () => (!ON() || PU.isOn() || (can() && Notification.permission === 'denied') ? '' : `<div class="pu-row">${IM.ico('bell')}<span><b>Vuoi un avviso quando rispondono?</b><small>E uno il giorno prima dell'appuntamento.</small></span><button class="btn small primary" data-a="puOn">Sì</button></div>`);
 
-  const go = (v) => { const to = v === 'agenda' ? 'agenda' : 'me'; const sp = IM.$('#splash'); if (sp) sp.remove(); IM.closeModal(); IM.root(to); if (IM.isMobile()) IM.setSheet('full'); };
+  const go = (v) => { const to = v === 'agenda' ? 'agenda' : 'me', c = v === 'contest' && IM.ct ? IM.ct.current() : null; const sp = IM.$('#splash'); if (sp) sp.remove(); IM.closeModal(); if (c) IM.go('contest', { id: c.id }); else IM.root(to); if (IM.isMobile()) IM.setSheet('full'); };
   PU.init = () => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.inkyroad === 'vai') go(e.data.go); });
     const m = /^#vai-([a-z]{2,10})$/.exec(location.hash);
@@ -12300,7 +12356,8 @@ window.IM = window.IM || {};
     COLS.forEach((c) => { d[c] = []; });
     const N = 1000;
     for (let from = 0; ; from += N) {
-      const { data, error } = await sb.from('docs').select('col,id,data').order('col').order('id').range(from, from + N - 1);
+      // dei contest bastano quelli dell'ultimo mese: con uno ogni sera, dopo un anno sarebbero centinaia
+      const { data, error } = await sb.from('docs').select('col,id,data').or(`col.not.in.(contests,entries),updated_at.gte.${new Date(Date.now() - 30 * 864e5).toISOString()}`).order('col').order('id').range(from, from + N - 1);
       if (error) throw error;
       data.forEach((row) => { if (d[row.col] && row.data) { const r = scrub(row.data); r.id = scrub(row.id); d[row.col].push(r); } });
       if (data.length < N) break;
@@ -12421,7 +12478,7 @@ window.IM = window.IM || {};
   };
   C.afterStart = () => {
     bootUI(null);
-    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.1';
+    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.2';
     let after = null; try { after = sessionStorage.getItem('inkmap.after'); sessionStorage.removeItem('inkmap.after'); } catch (e) { /* niente */ }
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
@@ -12763,13 +12820,17 @@ window.IM = window.IM || {};
     rank: async (cid) => { const { data, error } = await sb.rpc('contest_rank', { p_contest: cid }); return error ? null : data; },
     tap: async (cid, slot, entry, n) => { const { data, error } = await sb.rpc('contest_tap', { p_contest: cid, p_slot: slot, p_entry: entry, p_n: n }); return error ? { ok: false, msg: ctMsg(error) } : { ok: true, d: data }; },
     close: async (cid) => { const { data, error } = await sb.rpc('contest_close', { p_contest: cid }); if (error || !data) return null; const c = (D().contests || []).find((x) => x.id === cid); if (c) { c.podium = scrub(data); settle('contests', cid); } return data; },
-    // iscrive un tatuaggio al posto di quello di prima: il database toglie il vecchio e scrive il nuovo
-    enter: async (cid, wid) => {
+    // iscrive un tatuaggio al posto di quello di prima (old): il database toglie il vecchio e scrive il nuovo
+    enter: async (cid, wid, old) => {
       const { data, error } = await sb.rpc('contest_enter', { p_contest: cid, p_work: wid }); if (error) return { ok: false, msg: ctMsg(error) };
-      const w = IM.work(wid) || {}, arr = D().entries; for (let i = arr.length - 1; i >= 0; i--) { const e = arr[i]; if (e.contestId === cid && (e.artistId || null) === (w.artistId || null) && (w.artistId || (e.studioId || null) === (w.studioId || null))) { snapOf('entries').delete(e.id); arr.splice(i, 1); } }
-      await reloadDoc('entries', data); return { ok: true, id: data };
-    }
+      (old || []).forEach(offEntry); await reloadDoc('entries', data); return { ok: true, id: data };
+    },
+    leave: async (cid, eid) => { const { error } = await sb.rpc('contest_leave', { p_contest: cid, p_entry: eid }); if (error) return { ok: false, msg: ctMsg(error) }; offEntry(eid); return { ok: true }; },
+    tell: async (cid) => { const { error } = await sb.rpc('contest_tell', { p_contest: cid }); if (error) console.warn('InkyRoad: avvisi del contest', error.message); },
+    autos: async () => { const { data, error } = await sb.rpc('contest_autos'); return error ? null : data; },
+    autoSet: async (kind, on) => { const { data, error } = await sb.rpc('contest_auto_set', { p_kind: kind, p_on: on }); return error ? { ok: false, msg: ctMsg(error) } : { ok: true, d: data }; }
   };
+  const offEntry = (id) => { const arr = D().entries, i = arr.findIndex((e) => e.id === id); snapOf('entries').delete(id); if (i >= 0) arr.splice(i, 1); };
   /* ---------- QR degli studi e «porta un amico» ---------- */
   C.qrHit = (sid) => { sb.rpc('qr_hit', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkyRoad: scansione QR non contata', error.message); }); };
   C.qrRanks = async () => {
@@ -15164,7 +15225,7 @@ window.IM = window.IM || {};
   const chestBox = (f) => `<div class="card nv-chest"><div class="nv-chest-top">${ico('chest', 'big')}<span><b>Cassa dello studio</b><small>La riempite voi, paga solo l'Ammiraglia</small></span><strong>${coin(f.chest)}</strong></div>
       <div class="nv-give">${[50, 200, 1000].map((n) => `<button class="btn small" data-a="nvGive" data-n="${n}" ${S.game.coins < n ? 'disabled' : ''}>+${num(n)}</button>`).join('')}<button class="btn small primary" data-a="nvGiveAsk">Altra cifra</button></div>
       <p class="tiny muted">Nella tua borsa hai ${num(S.game.coins)} dobloni. Quelli messi in cassa sono della ciurma e non tornano indietro.</p>
-      ${f.log.length ? `<details><summary>Ultimi movimenti</summary><ul class="nv-log">${f.log.map((l) => `<li><span><b>${esc(l.chi)}</b> ${WHAT[l.what] || esc(l.what)}</span><em class="${l.n > 0 ? 'in' : ''}">${l.n > 0 ? '+' : '−'}${num(Math.abs(l.n))}</em></li>`).join('')}</ul></details>` : ''}</div>`;
+      ${f.log.length ? `<details><summary>Ultimi movimenti</summary><ul class="nv-log">${f.log.map((l) => `<li><span>${/^contest/.test(l.what) ? '<b>Contest degli studi</b>' : `<b>${esc(l.chi)}</b> ${WHAT[l.what] || esc(l.what)}`}</span><em class="${l.n > 0 ? 'in' : ''}">${l.n > 0 ? '+' : '−'}${num(Math.abs(l.n))}</em></li>`).join('')}</ul></details>` : ''}</div>`;
   const giveChest = async (n) => { const f = flagship(); n = Math.floor(+n); if (!f || !(n > 0)) return; if (!await pay(n, 'chest_give', { p_n: n }, () => note(f, n, 'versamento'))) return; IM.closeModal(); IM.sfx('coin'); IM.refresh(); say(`Hai messo <b>${num(n)}</b> dobloni nella cassa: la ciurma ringrazia!`, 'coin'); };
   IM.A.nvGive = (el) => { const n = +el.dataset.n; if (n < 1000) return giveChest(n); IM.modal(`<h3>Metti ${num(n)} dobloni in cassa?</h3><p class="muted">Diventano di tutta la ciurma: servono solo per l'Ammiraglia e non tornano indietro.</p><button class="btn primary big block" data-a="nvGiveOk" data-n="${n}">Mettili in cassa</button>`, { cls: 'narrow' }); };
   IM.A.nvGiveOk = (el) => giveChest(el.dataset.n);
@@ -15337,7 +15398,7 @@ window.IM = window.IM || {};
     return rows.map((r) => {
       const d = data.find((x) => x.entryId === r.entryId); let c, st = null;
       if (!ON() && me && r.artistId === me.id) { c = mine(); if (c.ship.use === 'studio') st = flagship(); return fighter(c, st, r); }
-      if (d) { c = build(d.seed ? d : Object.assign({ seed: r.entryId }, d)); st = d.studio && (c.ship.use === 'studio' || !c.made) ? fleet(d.studio) : null; } else { c = other(r.name, ON() ? 3 : 3 + IM.hash(r.name) % 8); if (r.studioId && (ON() || IM.hash(r.name) % 3 === 0)) st = fleet({ id: r.studioId, ship: {}, items: [] }); }
+      if (d) { c = build(d.seed ? d : Object.assign({ seed: r.entryId }, d)); st = d.studio && (r.kind === 'studio' || c.ship.use === 'studio' || !c.made) ? fleet(d.studio) : null; } else { c = other(r.name, ON() ? 3 : 3 + IM.hash(r.name) % 8); if (r.studioId && (ON() || r.kind === 'studio' || IM.hash(r.name) % 3 === 0)) st = fleet({ id: r.studioId, ship: {}, items: [] }); }
       return fighter(c, st, r);
     });
   };
