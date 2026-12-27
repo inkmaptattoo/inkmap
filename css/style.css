@@ -331,7 +331,7 @@ button.card:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink);
 .list { display: grid; gap: 12px; }
 /* segnaposto in fondo alle liste a pezzi (js/views.js): quando entra in vista arrivano altre card */
 .lazy-more { height: 1px; }
-.hscroll { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.hscroll { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 12px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; }
 .hscroll::-webkit-scrollbar { display: none; }
 .hscroll > * { scroll-snap-align: start; }
 .av { display: inline-block; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; border: 3px solid var(--ink); background: #f0dcae; flex: none; }
@@ -416,7 +416,8 @@ span.stamp.big { width: 74px; height: 74px; font-size: 28px; border-width: 4px; 
 .intro-card b { display: block; font-family: var(--f-pirate); font-weight: 400; font-size: 22px; }
 .intro-card span { font-size: 14px; }
 .search-in { display: flex; align-items: center; gap: 8px; padding: 0 14px; margin: 14px 0; border: 3px solid var(--ink); border-radius: 14px; background: var(--field); box-shadow: 0 3px 0 var(--ink); }
-.search-in input { flex: 1; border: 0; background: transparent; padding: 11px 0; font-size: 16px; outline: none; min-width: 0; }
+.search-in input:not([type=checkbox]):not([type=radio]):not([type=file]) { flex: 1; width: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding: 11px 0; font-size: 16px; outline: none; min-width: 0; }
+.search-in:focus-within { box-shadow: 0 3px 0 var(--ink), 0 0 0 5px rgba(255, 122, 26, .35); }
 
 /* ---------- regione ---------- */
 .region-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
@@ -1762,31 +1763,26 @@ body:has(#wk-alert.show:not(.bye)) #toasts { top: 228px; }
 .kind-seg input:focus-visible + span { outline: 3px solid var(--blue); }
 .pc-svg { display: block; }
 
-/* ---------- Vetrina: lavori appena pubblicati (solo clienti e visitatori) ---------- */
-.vt-strip { display: flex; gap: 10px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px 12px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
-.vt-strip::-webkit-scrollbar { display: none; }
-.vt-card { flex: none; width: 138px; scroll-snap-align: start; padding: 0; border: 3px solid var(--ink); border-radius: 16px; background: var(--card); box-shadow: 0 3px 0 var(--ink); overflow: hidden; text-align: left; color: var(--ink); }
-.vt-card:active { transform: scale(.97); }
-.vt-img { position: relative; display: block; aspect-ratio: 1; background: var(--bg); border-bottom: 3px solid var(--ink); }
-.vt-img svg, .vt-img img, .vt-big svg, .vt-big img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.vt-new { position: absolute; top: 6px; left: 6px; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--orange); color: var(--ink); font-style: normal; font-size: 11px; font-weight: 700; }
-.vt-meta { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; min-width: 0; }
-.vt-meta > span { min-width: 0; display: flex; flex-direction: column; }
-.vt-meta b, .vt-meta small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vt-meta b { font-size: 13px; }
-.vt-meta small { font-size: 11px; color: var(--muted); }
-.av.vt-av { width: 26px; height: 26px; border-width: 2px; }
+/* ---------- Vetrina: lavori appena pubblicati, a griglia (3 per fila) ---------- */
+.vt-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; margin: 4px 0 14px; }
+.vt-card { position: relative; min-width: 0; }
+.vt-img { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 3px solid var(--ink); border-radius: 14px; background: var(--bg); box-shadow: 0 3px 0 var(--ink); overflow: hidden; transition: transform .12s; }
+.vt-img:active { transform: scale(.96); }
+.vt-img svg, .vt-img img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.vt-new { position: absolute; top: 5px; left: 5px; padding: 0 7px; border: 2px solid var(--ink); border-radius: 999px; background: var(--orange); color: var(--ink); font-style: normal; font-size: 11px; font-weight: 700; }
+/* la moneta sta a cavallo del bordo della foto; l'area da toccare è più grande del disegno */
+.vt-coin { position: absolute; right: -2px; top: 0; width: 60px; height: 44px; margin-top: calc(100% - 30px); padding: 0; border: 0; background: none; display: flex; justify-content: flex-end; align-items: center; }
+.vt-coin > span { display: inline-flex; align-items: center; gap: 3px; padding: 1px 8px 1px 3px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold); color: var(--ink); font-size: 13px; box-shadow: 0 2px 0 var(--ink); }
+.vt-coin:active > span { transform: translateY(2px); box-shadow: none; }
+.vt-coin .coin-svg { width: 18px; height: 18px; }
+.vt-who { display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 40px; margin-top: 9px; padding: 0 2px; border: 0; background: none; color: var(--ink); text-align: left; }
+.vt-who b, .vt-who small { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vt-who b { font-size: 13px; }
+.vt-who small { font-size: 11.5px; color: var(--muted); }
 .vt-tags { margin-bottom: 4px; }
-.vt-post { border: 3px solid var(--ink); border-radius: 18px; background: var(--card); box-shadow: 0 4px 0 var(--ink); overflow: hidden; margin-bottom: 16px; }
-.vt-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; background: none; border: 0; text-align: left; color: var(--ink); }
-.vt-head > span { display: flex; flex-direction: column; min-width: 0; }
-.vt-head small { color: var(--muted); font-size: 12px; }
-.vt-head .vt-when { margin-left: auto; flex: none; }
-.vt-big { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); background: var(--bg); }
-.vt-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; }
-.vt-cnt { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; font-size: 13px; }
-.vt-cnt .ico, .vt-cnt svg { width: 16px; height: 16px; }
-.vt-shop { margin-left: auto; }
+.gc-when { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.gc-when b { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; }
+.gc-when .ico { width: 18px; height: 18px; color: var(--orange-d); }
 .lb-img[data-a] { cursor: zoom-in; }
 
 /* foto a schermo intero */
@@ -2280,7 +2276,30 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 /* nome del paese sotto gli studi dei paesi non disegnati: solo da vicino */
 .town { display: none; pointer-events: none; }
 .z3 .town { display: inline; }
-.town-lbl { font-family: var(--f-old) !important; font-size: 11.5px; font-weight: 700; font-style: italic; fill: #5a3a1c; text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 4px; stroke-linejoin: round; }
+/* gli altri comuni, solo da vicino (js/comuni.js) */
+#L-names { pointer-events: none; }
+.nm-dot { fill: #8a6a42; }
+.nm-lbl { font-family: var(--f-old) !important; font-size: 12px; font-style: italic; fill: #7a5a38; text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 3px; stroke-linejoin: round; }
+.wz-map { flex-wrap: wrap; }
+.wz-map .mini-svg.near { width: 100%; height: 190px; }
+.mini-nm { font: italic 700 14px var(--f-old), serif; fill: #5a3a1c; text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 5px; stroke-linejoin: round; }
+.mini-nm.me { font-size: 19px; font-style: normal; fill: #b3431a; }
+/* campo «paese»: si scrive e si tocca il nome */
+.ps-fld label { display: flex; flex-direction: column; gap: 5px; }
+.ps-fld label > span { font-weight: 600; font-size: 13.5px; color: var(--brown); }
+.ps-fld label > span small { font-weight: 400; color: var(--muted); }
+.ps-fld input.bad { border-color: var(--red); }
+.ps-list:empty { display: none; }
+.ps-list { display: flex; flex-direction: column; border: 3px solid var(--ink); border-radius: 14px; background: var(--card); overflow: hidden; }
+.ps-it { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 5px 12px; border: 0; border-bottom: 2px solid rgba(43, 26, 16, .12); background: none; color: var(--ink); text-align: left; }
+.ps-it:last-child { border-bottom: 0; }
+.ps-it:active, .ps-it:focus-visible { background: var(--orange-l); }
+.ps-it .ico { width: 20px; height: 20px; color: var(--orange-d); flex: none; }
+.ps-it span { display: flex; flex-direction: column; min-width: 0; }
+.ps-it small { color: var(--muted); font-size: 12.5px; }
+.ps-none { margin: 0; padding: 10px 12px; color: var(--muted); font-size: 14px; }
+.grp-list { display: grid; gap: 12px; }
+.town-lbl { font-family: var(--f-old) !important; font-size: 13.5px; font-weight: 700; font-style: italic; fill: #5a3a1c; text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 4px; stroke-linejoin: round; }
 
 /* =========================================================
    InkyRoad — la strada del tesoro (logo) e ritocchi del telefono
@@ -2300,3 +2319,5 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 @media (max-width: 380px) { .sp-logo { font-size: 60px; } }
 /* ricerca sul telefono: l'elenco usa tutta la larghezza, non solo quella del campo */
 @media (max-width: 700px) { #suggest { right: auto; width: calc(100vw - 80px); } }
+/* Plancia → Studi: sul telefono i tasti vanno sotto, così il nome dello studio si legge */
+@media (max-width: 700px) { .adm-studio { flex-wrap: wrap; } .adm-studio > span:nth-child(2) { flex: 1 1 55%; } .adm-studio .mini-acts { width: 100%; justify-content: flex-end; } }
