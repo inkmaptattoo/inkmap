@@ -313,12 +313,13 @@
   TM.init = async () => {
     const KEY = 'inkmap.tcode'; let code = new URLSearchParams(location.search).get('t');
     if (code) try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])t=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { /* niente */ }
+    const fresh = !!code; // appena inquadrato: solo allora si chiede di entrare, non a ogni ricarica
     try { code = code || sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (e) { /* niente */ }
     if (/^[A-Z0-9]{6}$/i.test(code || '')) {
-      const sp = IM.$('#splash'); if (sp) sp.remove();
+      const sp = IM.$('#splash'); if (sp && (fresh || TM.can())) sp.remove();
       if (TM.can()) setTimeout(() => { TM.q = code.toUpperCase(); TM.cl = TM.gv = null; IM.go('timbra'); if (IM.isMobile()) IM.setSheet('full'); }, 400);
-      else if (IM.role() === 'visitor') { try { sessionStorage.setItem(KEY, code); } catch (e) { /* niente */ } setTimeout(() => IM.requireAccount('Per mettere il timbro entra con il tuo account da tatuatore.'), 500); }
-      else setTimeout(() => IM.toast('Questo è il codice di un cliente: lo usa chi lavora in uno studio per mettergli il timbro.', 'info'), 700);
+      else if (IM.role() === 'visitor') { try { sessionStorage.setItem(KEY, code); } catch (e) { /* niente */ } if (fresh) setTimeout(() => IM.requireAccount('Per mettere il timbro entra con il tuo account da tatuatore.'), 500); }
+      else if (fresh) setTimeout(() => IM.toast('Questo è il codice di un cliente: lo usa chi lavora in uno studio per mettergli il timbro.', 'info'), 700);
     }
     if (!ON()) { const set = IM.setRole; IM.setRole = (...a) => { set(...a); TM.reset(); }; }
     if (isClient()) TM.check();
