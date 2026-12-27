@@ -125,6 +125,7 @@
           <g id="L-tour"></g>
           <g id="L-wake"></g>
           <g id="L-isle"></g>
+          <g id="L-bay"></g>
           <g id="L-extras"></g>
           <g id="L-conv"></g>
           <g id="L-user"></g>
@@ -138,7 +139,7 @@
     stage = host.firstElementChild;
     svg = stage.querySelector('svg');
     world = svg.querySelector('#world');
-    ['tour', 'wake', 'isle', 'extras', 'conv', 'user', 'markers', 'names', 'towns', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
+    ['tour', 'wake', 'isle', 'bay', 'extras', 'conv', 'user', 'markers', 'names', 'towns', 'convtop', 'tourstops', 'fx', 'ship', 'regions'].forEach((n) => { L[n] = svg.querySelector('#L-' + n); });
 
     L.ship.innerHTML = `<g id="ship" data-act="ship" transform="translate(${shipPos.x} ${shipPos.y})"><g class="inv"><g transform="translate(34 12)"><g class="ship-flip">${IM.art.ship()}</g></g></g></g>`;
     ship = L.ship.firstChild;
@@ -776,6 +777,23 @@
       <path d="M33 8c-6-2-12 0-14 4 5-1 9-1 14-4zm0 0c6-3 12-2 15 2-5 0-10-1-15-2zm0 0c-3 4-4 8-3 12 2-4 3-8 3-12z" fill="#7cc576" stroke="#2b1d14" stroke-width="2" stroke-linejoin="round"/>
       <rect x="38" y="31" width="11" height="7" rx="1.5" fill="#b8742f" stroke="#2b1d14" stroke-width="2"/><path d="M38 33.5h11" stroke="#2b1d14" stroke-width="1.5"/><rect x="42.5" y="32.5" width="2.5" height="2.5" fill="#f5c542" stroke="#2b1d14" stroke-width="1"/></g>
       <text class="isle-lbl" y="22">Isola del Tesoro</text></g></g>`;
+  };
+
+  /* ---------- la Baia dei Pirati: isola a ferro di cavallo nell'Adriatico (per chi ha un account), senza animazioni ---------- */
+  M.setBay = (show) => {
+    if (!L.bay) return;
+    if (!show) { if (L.bay.firstChild) L.bay.innerHTML = ''; return; }
+    if (L.bay.firstChild) return;
+    const p = G.project(42.38, 17.12);
+    L.bay.innerHTML = `<g class="pin isle bay" data-act="bay" data-id="x" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})"><g class="inv"><g transform="translate(-46 -52) scale(.96)" stroke="${O}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+      <ellipse cx="48" cy="58" rx="46" ry="10" fill="#8cc6ee"/>
+      <path d="M34 20 V2" fill="none"/><path d="M34 3 C40 0 44 6 52 3 V13 C44 16 40 10 34 13Z" fill="#1c1c22" stroke-width="2"/><circle cx="43" cy="8" r="2.3" fill="#fff7e0" stroke="none"/>
+      <path d="M8 56 C6 40 14 20 30 18 C46 16 50 34 54 54Z" fill="#b0946d"/><circle cx="23" cy="34" r="4" fill="${O}" stroke="none"/><circle cx="36" cy="34" r="4" fill="${O}" stroke="none"/><path d="M29.500 39 l2.500 5 h-5z" fill="${O}" stroke="none"/><path d="M21 49 H40 M26 46 V52 M31 46 V52 M36 46 V52" fill="none" stroke-width="2"/>
+      <path d="M81 50 C80 38 81 30 84 24" fill="none" stroke="#6b3f1d" stroke-width="3.500"/><path d="M84 24 C78 18 72 20 69 25 C75 24 80 25 84 24Z M84 24 C89 17 95 19 97 24 C92 23 88 24 84 24Z M84 24 C80 28 79 33 80 37 C83 33 85 29 84 24Z" fill="#7cc576" stroke-width="2"/>
+      <path d="M5 57 C10 50 24 51 32 55 C42 60 54 59 62 53 C72 46 88 48 92 57 C88 66 68 69 48 69 C28 69 8 66 5 57Z" fill="#f2d48a"/>
+      <path d="M60 54 V42 H74 V54Z" fill="#c98d4e" stroke-width="2.200"/><path d="M57 43 L67 33 L77 43Z" fill="#d23b2b" stroke-width="2.200"/><path d="M65 54 V48 H69 V54" fill="${O}" stroke="none"/>
+      <path d="M46 62 V52 H57 V62Z" fill="#e0b98a" stroke-width="2.200"/><path d="M43.500 53 L51.500 45 L59.500 53Z" fill="#4f7f78" stroke-width="2.200"/><path d="M49.500 62 V57 H53 V62" fill="${O}" stroke="none"/></g>
+      <text class="isle-lbl" y="28">Baia dei Pirati</text></g></g>`;
   };
 
   /* ---------- tattoo convention: tendone sulla città, che lampeggia nei giorni della fiera ---------- */

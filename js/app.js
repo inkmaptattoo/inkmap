@@ -114,7 +114,7 @@
   IM.visibleStudios = () => S.data.studios.filter((s) => s.status === 'approved' && !s.suspended);
   IM.studioTags = (s) => {
     const set = new Set(s.tags);
-    // gli stili sono quelli dei tatuatori: le specialità dei piercer hanno il loro filtro «Piercing»
+    // gli stili sono quelli dei tatuatori: le specialità dei piercer si trovano cercando «piercing»
     IM.artistsOf(s.id).forEach((a) => { if (a.kind !== 'piercer') a.tags.forEach((t) => set.add(t)); });
     return Array.from(set);
   };
@@ -236,7 +236,9 @@
     const treasure = S.game.treasureDay === t ? null : { lat: ts[0], lon: ts[1] };
     return { bottles, treasure, chest: S.game.chestDay !== t };
   };
-  IM.refreshExtras = () => { const d = IM.daily(); IM.map.setExtras(d.bottles, d.treasure); IM.map.setIsle && IM.map.setIsle(!!(IM.isola && IM.isola.canSee())); IM.$('#chest-fab').classList.toggle('show', d.chest); };
+  // le isole che si vedono dipendono da chi guarda
+  const isles = () => { if (IM.map && IM.map.setIsle) { IM.map.setIsle(!!(IM.isola && IM.isola.canSee())); IM.map.setBay(!!(IM.baia && IM.baia.canSee())); } };
+  IM.refreshExtras = () => { const d = IM.daily(); IM.map.setExtras(d.bottles, d.treasure); isles(); IM.$('#chest-fab').classList.toggle('show', d.chest); };
 
   /* ---------- filtri ---------- */
   IM.filtered = () => {
@@ -467,7 +469,7 @@
   /* ---------- barra superiore, filtri, navigazione ---------- */
   IM.renderCoins = () => { const c = IM.$('#coin-counter b'); if (c) c.textContent = S.game.coins; IM.$$('.coin-big span').forEach((s) => { s.textContent = S.game.coins; }); };
   IM.renderChrome = () => {
-    if (IM.map && IM.map.setIsle) IM.map.setIsle(!!(IM.isola && IM.isola.canSee()));
+    isles();
     const role = IM.role(); const me = IM.me();
     const seed = me ? me.seed : 5;
     const online = IM.cloud && IM.cloud.on;
@@ -503,10 +505,13 @@
     IM.$('#nav').innerHTML = item('explore', 'compass', 'Esplora') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
   };
   IM.renderChips = () => {
-    // Fila corta: cosa c'è adesso (walk-in, posti liberi, contest) e, per chi lavora nel settore, offerte, Isola e fornitori.
+    // Fila corta: cosa c'è adesso (walk-in, posti liberi, contest) e, per chi lavora nel settore, offerte, Isola, fornitori e piercing.
+    // Il primo posto è di «Iscriviti ora» per chi è fuori e della Baia dei Pirati per i clienti; chi lavora nel settore ha la Baia in fondo.
     // Gli stili si cercano nella barra e la posizione è nel tasto a destra: qui compaiono solo quando sono attivi, per toglierli.
+    const out = IM.role() === 'visitor', trade = !!(IM.inTrade && IM.inTrade()), bay = IM.baia ? IM.baia.chip() : '';
     const f = S.ui.filters, off = (a, t, l) => `<button class="chip on f-on" data-a="${a}"${t ? ` data-t="${IM.esc(t)}"` : ''} aria-label="Togli il filtro ${IM.esc(l)}">${IM.esc(l)} ${IM.ico('x')}</button>`;
     IM.$('#chips').innerHTML = `<div class="chips-row">
+      ${out ? `<button class="chip join-chip" data-a="joinNow">${IM.ico('anchor')} Iscriviti ora</button>` : trade ? '' : bay}
       ${f.near && S.loc ? off('near', '', 'Vicino a ' + (S.loc.label === 'La tua posizione' ? 'te' : S.loc.label)) : ''}
       ${f.tags.map((t) => off('tag', t, t)).join('')}
       ${IM.wk ? IM.wk.chip() : ''}
@@ -515,7 +520,8 @@
       ${IM.canSeeShops && IM.canSeeShops() ? `<button class="chip spec shops-chip" data-a="shops">${IM.ico('box')} Fornitori</button>` : ''}
       ${IM.cat ? IM.cat.chip() : ''}
       ${IM.ct ? IM.ct.chip() : ''}
-      ${IM.pc ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : ''}
+      ${IM.pc && trade ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : f.piercing ? off('pcFilter', '', 'Piercing') : ''}
+      ${trade ? bay : ''}
     </div>`;
   };
 
@@ -687,6 +693,7 @@
       bottle: (id, ev) => IM.openBottle(id, ev),
       treasure: (id, ev) => IM.findTreasure(ev),
       isle: () => { if (IM.A.isola) IM.A.isola(); },
+      bay: () => { if (IM.A.baia) IM.A.baia(); },
       ship: (id, ev) => { IM.sfx('arr'); IM.toast(IM.pick(Math.random, ['Arrr! Dove si salpa, capitano?', 'Yo-ho-ho! Tocca un puntino arancione e ti ci porto.', 'La ciurma è pronta. Scegli uno studio!']), 'ship'); },
       creature: (id, ev) => { IM.sfx('splash'); IM.toast({ kraken: 'Il Kraken saluta con 8 braccia (e 0 tatuaggi… per ora).', serpent: 'Il serpente di mare cerca un tatuatore #japanese.', whale: 'Lo sapevi? Nel Mar Ligure c\'è il Santuario Pelagos, rifugio di balene e delfini.' }[id], 'sparkle'); },
       tourstop: (i) => IM.V.tour && IM.V.tour.goStop && IM.V.tour.goStop(+i),
