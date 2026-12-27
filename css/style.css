@@ -2173,7 +2173,7 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .is-rules { padding-left: 18px; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .pr-row.is-done { opacity: .65; }
 .isle { cursor: pointer; }
-.isle-lbl { font-family: var(--f-pirate) !important; font-size: 13px; fill: var(--brown); text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 4px; stroke-linejoin: round; }
+.isle-lbl { font-family: var(--f-pirate) !important; font-size: 12px; fill: var(--brown); text-anchor: middle; paint-order: stroke; stroke: #f3dfa9; stroke-width: 4px; stroke-linejoin: round; }
 
 /* ===== Staff dello studio (js/staff.js, demo) ===== */
 .st-card { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -2343,7 +2343,32 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .tm-nm { font-family: var(--f-pirate), serif; font-weight: 400; letter-spacing: 1px; fill: currentColor; text-anchor: middle; }
 .tm-low { font-weight: 700; letter-spacing: .5px; fill: currentColor; text-anchor: middle; }
 .tm-day { font-weight: 700; font-size: 14px; fill: currentColor; text-anchor: middle; }
-.tm-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin: 12px 0; text-align: left; }
+.tm-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin: 0; text-align: left; background: none; border: 0; font: inherit; color: inherit; }
+.tm-pro { margin: 12px 0; padding: 0 0 12px; }
+.tm-pro .row-btns { margin: 0 12px; }
+.tm-or { margin: 8px 0 6px; }
+/* ---------- la fotocamera a tutto schermo ---------- */
+#cam { position: fixed; inset: 0; z-index: 1500; display: flex; flex-direction: column; background: #120c08; color: #fff7e0; }
+.cam-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 26px; background: linear-gradient(#120c08cc, transparent); }
+.cam-top .icon-btn { color: var(--ink); flex: none; }
+.cam-top b { font-family: var(--f-pirate); font-weight: 400; font-size: 26px; }
+.cam-box { position: relative; flex: 1; min-height: 0; overflow: hidden; display: grid; place-items: center; }
+.cam-box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.cam-box.live video { opacity: 1; }
+.cam-box.still video { filter: brightness(.55) saturate(.7); }
+.cam-frame { position: relative; width: min(68vw, 42vh, 360px); aspect-ratio: 1; border-radius: 26px; box-shadow: 0 0 0 200vmax rgba(18, 12, 8, .45); }
+.cam-frame::before { content: ''; position: absolute; inset: -5px; border: 7px solid var(--orange); border-radius: 30px; -webkit-mask: conic-gradient(#000 0 0) 0 0 / 58px 58px, conic-gradient(#000 0 0) 100% 0 / 58px 58px, conic-gradient(#000 0 0) 0 100% / 58px 58px, conic-gradient(#000 0 0) 100% 100% / 58px 58px; mask: conic-gradient(#000 0 0) 0 0 / 58px 58px, conic-gradient(#000 0 0) 100% 0 / 58px 58px, conic-gradient(#000 0 0) 0 100% / 58px 58px, conic-gradient(#000 0 0) 100% 100% / 58px 58px; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+.cam-box.still .cam-frame { visibility: hidden; }
+.cam-mid { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.cam-mid .tm-svg { background: var(--parch); border-radius: 50%; box-shadow: 0 0 0 14px var(--parch); }
+.cam-mid .tm-big.ghost { opacity: .5; }
+.cam-low { position: relative; padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--card); color: var(--ink); border-top: 4px solid var(--ink); border-radius: 22px 22px 0 0; margin-top: -20px; min-height: 104px; display: flex; flex-direction: column; gap: 12px; justify-content: center; }
+.cam-low p { margin: 0; text-align: center; }
+.cam-low .link { align-self: center; }
+.cam-low h3 { margin: 0; font-size: 30px; }
+.cam-who { display: flex; align-items: center; gap: 12px; }
+.cam-who span:last-child { display: flex; flex-direction: column; } .cam-who b { font-size: 19px; } .cam-who small { color: var(--muted); font-size: 14px; }
+@media (min-width: 700px) { .cam-low { align-self: center; width: 460px; border: 4px solid var(--ink); border-bottom: 0; } }
 .tm-card > .tm-svg { width: 74px; height: 74px; flex: none; transform: rotate(-7deg); }
 .tm-card > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .tm-card b { font-size: 16px; line-height: 1.2; }
