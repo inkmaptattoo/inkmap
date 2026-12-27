@@ -1,4 +1,4 @@
-/* InkyRoad 20270123: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270124: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -373,11 +373,11 @@ window.IM = window.IM || {};
 
   D.STYLE_TAGS = ['#blackwork', '#fineline', '#traditional', '#dotwork', '#japanese', '#realistico', '#watercolor',
     '#neotraditional', '#geometrico', '#lettering', '#minimal', '#botanico', '#oldschool', '#nautico', '#ornamentale',
-    '#mandala', '#tribal', '#darkart', '#blackandgrey', '#ritratti', '#microrealismo', '#colore', '#flash', '#cartoon', '#biomeccanico'];
+    '#mandala', '#tribal', '#darkart', '#blackandgrey', '#ritratti', '#microrealismo', '#colore', '#flash', '#cartoon', '#biomeccanico', '#maori', '#newschool', '#anime', '#surrealismo', '#trashpolka'];
 
   D.TAG_RENDER = {
     '#traditional': 'traditional', '#oldschool': 'traditional', '#nautico': 'traditional', '#flash': 'traditional', '#colore': 'traditional',
-    '#neotraditional': 'neotraditional', '#cartoon': 'neotraditional',
+    '#neotraditional': 'neotraditional', '#cartoon': 'neotraditional', '#newschool': 'neotraditional', '#anime': 'neotraditional', '#maori': 'blackwork', '#surrealismo': 'realistico', '#trashpolka': 'blackwork',
     '#blackwork': 'blackwork', '#darkart': 'blackwork', '#tribal': 'blackwork', '#biomeccanico': 'blackwork', '#black_work': 'blackwork',
     '#dotwork': 'dotwork', '#mandala': 'dotwork', '#ornamentale': 'dotwork',
     '#fineline': 'fineline', '#minimal': 'fineline', '#botanico': 'fineline', '#microrealismo': 'fineline', '#fine_line': 'fineline',
@@ -2640,7 +2640,7 @@ window.IM = window.IM || {};
   IM.layout = () => {
     const tb = IM.$('#topbar'), ch = IM.$('#chips'), sh = IM.$('#sheet'), nav = IM.$('#nav'), root = document.documentElement;
     if (!tb || !sh) return;
-    const topH = tb.offsetHeight + ch.offsetHeight + 16;
+    const topH = tb.offsetHeight + ch.offsetHeight + 16 + (IM.$('#ct-strip') ? 38 : 0); // con la barra del contest in alto tutto scende
     if (IM.isMobile()) {
       const navH = nav.offsetHeight;
       const full = innerHeight - topH - navH;
@@ -4210,7 +4210,7 @@ window.IM = window.IM || {};
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
       ${IM.push ? IM.push.row() : ''}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
-      <p class="tiny muted"><b>InkyRoad 1.0</b></p>
+      <p class="tiny muted"><b>InkyRoad 1.1</b></p>
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
@@ -9823,510 +9823,319 @@ window.IM = window.IM || {};
 })();
 /* js/contest.js */
 ;(function () {
-/* InkyRoad · Contest tra tatuatori con battaglie navali.
-   - Lo staff lancia un contest su uno stile (es. #blackwork) dalla Plancia: iscrizioni, poi voto, poi vincitore.
-   - I tatuatori ricevono l'avviso (un bottone lampeggia) e iscrivono fino a 2 foto; lo staff le approva.
-   - Si vota con le battaglie navali: due navi, due tatuaggi anonimi sulle vele. Tocchi la vela più bella,
-     la tua nave spara e l'altra affonda. Le coppie sono a caso: un amico non può puntare su una foto.
-   - Votano gli account con almeno 7 giorni (online lo controlla il database), 60 battaglie al giorno.
-   - A votazioni chiuse: podio, corona sul puntino dello studio vincitore per 7 giorni.
-   Online i voti li tiene il database (tabella duels, funzioni contest_vote / contest_board): vedi supabase/contest.sql. */
+/* InkyRoad · Contest tra tatuatori: battaglie navali dal vivo.
+   - Lo staff lancia un contest dalla Plancia: libero (tutti gli stili) o su uno stile, con il giorno, l'ora e la durata.
+   - In alto compare a tutti la barra «Contest attivo». Si iscrivono solo i tatuatori, con UN tatuaggio.
+   - All'ora fissata partono le battaglie, una ogni 75 secondi, uno contro uno a sorteggio: chi apre l'app vede la stessa
+     battaglia degli altri. Chi guarda tocca la nave che gli piace e le dà dobloni, che vanno al tatuatore.
+   - L'ultima battaglia è tra i due in testa. Vince il contest chi ha raccolto più dobloni: corona sulla mappa per 7 giorni.
+   Online coppie, orologio, dobloni e podio li tiene il database (supabase/arena.sql). Nella demo le stesse regole girano qui,
+   con un pubblico finto. La battaglia è disegnata in battaglia.js. */
 (function () {
   const IM = window.IM, S = IM.S, h = IM.h;
   const CT = IM.ct = {};
   const D = () => S.data;
   const online = () => !!(IM.cloud && IM.cloud.on);
-  const MAX_DAY = 60, MAX_ENTRIES = 2;
+  const LEN = 75000, MAX = 10, MIN = 60000, HOUR = 3600000, DAY = 864e5;
   const pad = (n) => String(n).padStart(2, '0');
   const iso = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  const add = (day, n) => { const d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return iso(d); };
-  const today = () => IM.today();
-  const WEEK = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-  const dayW = (day) => WEEK[new Date(day + 'T12:00:00').getDay()] + ' ' + IM.fmtDay(day);
   const isStaff = () => IM.role() === 'admin';
+  const esc = (x) => IM.esc(x);
+  // l'ora del database: il telefono può essere avanti o indietro
+  let off = 0;
+  const now = CT.now = () => Date.now() + off;
+  const WEEK = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+  const clock = (ts) => { const d = new Date(ts); return d.getHours() + ':' + pad(d.getMinutes()); };
+  const dayOf = (ts) => { const d = new Date(ts), t = iso(d), a = iso(new Date(now())), b = iso(new Date(now() + DAY)); return t === a ? 'oggi' : t === b ? 'domani' : WEEK[d.getDay()] + ' ' + IM.fmtDay(t); };
+  const when = (ts) => dayOf(ts) + ' alle ' + clock(ts);
+  const left = (ms) => { const m = Math.max(0, Math.ceil(ms / 1000)); if (m < 600) return Math.floor(m / 60) + ':' + pad(m % 60); if (m < 7200) return Math.round(m / 60) + ' minuti'; if (m < 172800) return Math.round(m / 3600) + ' ore'; return Math.round(m / 86400) + ' giorni'; };
+  const coins = (n) => n + (n === 1 ? ' doblone' : ' dobloni');
+  const nameOf = (c) => 'Contest ' + (c.tag || 'libero');
 
   /* ---------- dati ---------- */
   const list = () => (D().contests || (D().contests = []));
   const entries = () => (D().entries || (D().entries = []));
   CT.get = (id) => list().find((c) => c.id === id);
+  const slots = (c) => Math.max(1, Math.floor((c.toTs - c.fromTs) / LEN)), endOf = (c) => c.fromTs + slots(c) * LEN;
   CT.phase = (c) => {
-    if (!c || c.status === 'cancelled') return 'off';
-    const t = today();
-    if (t <= c.submitUntil) return 'iscrizioni';
-    // iscrizioni chiuse con meno tatuatori del minimo: niente battaglie finché lo staff non allunga o annulla
-    if ((c.minArtists || 0) > CT.artistsIn(c)) return 'pochi';
-    if (t < c.voteFrom) return 'attesa';
-    if (t <= c.voteUntil) return 'voto';
-    return 'finito';
+    if (!c || c.status === 'cancelled' || !c.fromTs) return 'off';
+    const t = now();
+    if (t <= c.subTs) return 'iscrizioni';
+    if (t < c.fromTs) return 'attesa';
+    if (c.podium) return 'finito';
+    if (Math.max(2, c.minArtists || 2) > CT.artistsIn(c)) return 'pochi';
+    return t < endOf(c) ? 'voto' : 'finito';
   };
-  CT.all = () => list().filter((c) => c.status !== 'cancelled').sort((a, b) => (b.voteFrom || '').localeCompare(a.voteFrom || ''));
+  CT.all = () => list().filter((c) => c.status !== 'cancelled' && c.fromTs).sort((a, b) => b.fromTs - a.fromTs);
   CT.entriesOf = (cid, approvedOnly) => entries().filter((e) => e.contestId === cid && (!approvedOnly || e.status === 'approved') && IM.work(e.workId));
-  // quanti tatuatori diversi hanno almeno una foto approvata
   CT.artistsIn = (c) => new Set(CT.entriesOf(c.id, true).map((e) => e.artistId || e.studioId || e.uid)).size;
-  CT.MIN = 6;
-  // il contest da mostrare adesso: prima uno in votazione, poi uno con le iscrizioni aperte, poi l'ultimo finito da meno di 7 giorni
+  // il contest da mostrare adesso: prima quello dal vivo, poi il prossimo, poi l'ultimo finito da poco
   CT.current = () => {
     const all = CT.all();
-    // un tatuatore vede prima il contest a cui può ancora iscriversi
-    const toEnter = CT.canEnter() ? all.find((c) => CT.phase(c) === 'iscrizioni' && !CT.myEntries(c.id).length) : null;
-    return toEnter || all.find((c) => CT.phase(c) === 'voto')
-      || all.filter((c) => ['iscrizioni', 'attesa'].includes(CT.phase(c))).sort((a, b) => a.voteFrom.localeCompare(b.voteFrom))[0]
-      || all.find((c) => CT.phase(c) === 'finito' && add(c.voteUntil, 7) >= today() && c.podium && c.podium.length)
-      || null;
+    return all.find((c) => CT.phase(c) === 'voto')
+      || all.filter((c) => ['iscrizioni', 'attesa'].includes(CT.phase(c))).sort((a, b) => a.fromTs - b.fromTs)[0]
+      || all.find((c) => CT.phase(c) === 'finito' && now() - endOf(c) < (c.prova ? HOUR : 7 * DAY) && c.podium && c.podium.length) || null;
   };
-  CT.pendingCount = () => entries().filter((e) => e.status === 'pending' && CT.get(e.contestId) && CT.phase(CT.get(e.contestId)) !== 'finito').length;
+  CT.pendingCount = () => entries().filter((e) => e.status === 'pending' && ['iscrizioni', 'attesa', 'pochi'].includes(CT.phase(CT.get(e.contestId)))).length;
 
-  // vincitori recenti: corona per 7 giorni dalla fine
-  const winners = () => CT.all().filter((c) => CT.phase(c) === 'finito' && c.podium && c.podium[0] && add(c.voteUntil, 7) >= today());
-  CT.crownOf = (sid) => { const c = winners().find((x) => x.podium[0].studioId === sid); return c ? c.tag : ''; };
-  CT.crownWork = (wid) => { const c = winners().find((x) => x.podium[0].workId === wid); return c ? c.tag : ''; };
+  // vincitori recenti: corona per 7 giorni dalla fine (non per i contest di prova)
+  const winners = () => CT.all().filter((c) => !c.prova && c.podium && c.podium[0] && CT.phase(c) === 'finito' && now() - endOf(c) < 7 * DAY);
+  CT.crownOf = (sid) => { const c = winners().find((x) => x.podium[0].studioId === sid); return c ? c.tag || 'libero' : ''; };
+  CT.crownWork = (wid) => { const c = winners().find((x) => x.podium[0].workId === wid); return c ? c.tag || 'libero' : ''; };
 
   /* ---------- chi può fare cosa ---------- */
-  const mine = () => {
-    const s = IM.myStudio(), a = IM.myArtist();
-    return { s, a, works: s ? IM.worksOf(s.id) : a ? IM.worksOfArtist(a.id) : [] };
-  };
+  // il titolare iscrive i lavori dello studio e dei tatuatori senza account: chi ha il suo account si iscrive da solo
+  const alone = (w) => { const a = w.artistId ? IM.artist(w.artistId) : null; return !!(a && a.userId && a.userId !== IM.userId()); };
+  const mine = () => { const s = IM.myStudio(), a = IM.myArtist(); return { s, a, works: (s ? IM.worksOf(s.id).filter((w) => !online() || !alone(w)) : a ? IM.worksOfArtist(a.id) : []).filter((w) => w.style !== 'piercing') }; };
   CT.canEnter = () => { const m = mine(); return !!(m.s || m.a); };
-  const isMine = (e) => { const m = mine(); return (m.s && e.studioId === m.s.id) || (m.a && e.artistId === m.a.id) || (e.uid && e.uid === IM.userId()); };
+  const isMine = (e) => { const m = mine(); return !!((m.s && e.studioId === m.s.id) || (m.a && e.artistId === m.a.id) || (e.uid && e.uid === IM.userId())); };
   CT.myEntries = (cid) => entries().filter((e) => e.contestId === cid && isMine(e));
-  // giorni di vita dell'account (online): per votare ne servono 7
-  const ageDays = () => {
-    if (!online() || isStaff()) return 99;
-    const p = IM.cloud.profile; if (!p || !p.created_at) return 0;
-    return (Date.now() - new Date(p.created_at).getTime()) / 86400000;
-  };
-  CT.voteBlock = () => {
-    if (IM.role() === 'visitor') return 'account';
-    const a = ageDays();
-    if (a < 7) { const p = IM.cloud.profile; return 'eta:' + add(iso(new Date(p && p.created_at ? p.created_at : Date.now())), 7); }
-    return '';
-  };
+  // giorni di vita dell'account (online): per dare dobloni ne servono 7, tranne che nei contest di prova
+  const born = () => { const p = online() && IM.cloud.profile; return p && p.created_at ? new Date(p.created_at).getTime() : 0; };
+  const tooNew = (c) => (!online() || c.prova || now() - born() >= 7 * DAY ? '' : when(born() + 7 * DAY));
+  const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : a && a.studioId ? IM.studio(a.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? s.name + ' · ' + s.city : 'Guest artist' }; };
 
-  /* ---------- annuncio ai tatuatori e avvisi ---------- */
-  const notifyCrew = (text) => {
-    const ids = new Set();
-    IM.visibleStudios().forEach((s) => { if (s.ownerId) ids.add(s.ownerId); });
-    D().artists.forEach((a) => { if (a.guest && a.userId && a.status === 'approved') ids.add(a.userId); });
-    ids.forEach((u) => IM.notify(u, text));
+  /* ---------- le battaglie: online le dice il database, nella demo si calcolano qui ---------- */
+  const demoPairs = (c) => {
+    const r = IM.rng('coppie' + c.id + c.fromTs), ids = CT.entriesOf(c.id, true).map((e) => [r(), e.id]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); if (ids.length % 2) ids.push(null);
+    const n = ids.length, out = []; let l = ids; for (let k = 0; k < n - 1; k++) { for (let i = 0; i < n / 2; i++) if (l[i] && l[n - 1 - i]) out.push(r() < 0.5 ? [l[i], l[n - 1 - i]] : [l[n - 1 - i], l[i]]); l = [l[0], l[n - 1]].concat(l.slice(1, n - 1)); } return out;
   };
+  const gifts = () => (D().tifo || (D().tifo = [])); // nella demo: i dobloni dati da chi prova
+  const crowd = (c, k, i, sec) => { const r = IM.rng(c.id + c.fromTs + ':' + k + ':' + i), end = 6 + Math.floor(r() * 26), pw = 0.6 + r() * 0.9; return Math.round(end * Math.pow(Math.max(0, Math.min(1, (sec - 3) / 58)), pw)); };
+  const demoSums = (c, k, pr, sec) => pr.map((e, i) => crowd(c, k, i, sec) + gifts().filter((g) => g.c === c.id && g.f === c.fromTs && g.k === k && g.e === e).reduce((a, g) => a + g.n, 0));
+  const demoRank = (c, upto) => {
+    const all = demoPairs(c), n = slots(c), rows = {}; CT.entriesOf(c.id, true).forEach((e) => { rows[e.id] = { entry: e.id, tot: 0, vinte: 0 }; }); const cur = Math.floor((now() - c.fromTs) / LEN), top = () => Object.values(rows).sort((a, b) => b.tot - a.tot || b.vinte - a.vinte || (a.entry < b.entry ? -1 : 1));
+    let last = null; for (let k = 0; k <= Math.min(cur, n - 1, upto == null ? n : upto) && all.length; k++) { const pr = k === n - 1 && n > 2 && all.length > 1 ? top().slice(0, 2).map((x) => x.entry) : all[k % all.length], v = demoSums(c, k, pr, k < cur ? 75 : (now() - c.fromTs - k * LEN) / 1000); pr.forEach((e, i) => { rows[e].tot += v[i]; if (v[i] > v[1 - i]) rows[e].vinte++; }); last = pr; }
+    return { rows: top(), last };
+  };
+  const demoLive = (c) => {
+    const t = now(), n = slots(c), k = Math.floor((t - c.fromTs) / LEN), base = { now: t, from: c.fromTs, slots: n, to: endOf(c), slot: Math.max(-1, Math.min(n, k)) }; if (k < 0) return Object.assign(base, { fase: 'attesa' }); const all = demoPairs(c); if (!all.length) return Object.assign(base, { fase: 'pochi' }); if (k >= n) return Object.assign(base, { fase: 'finito' });
+    const pr = demoRank(c, k).last, me = gifts().filter((g) => g.c === c.id && g.f === c.fromTs && g.k === k).reduce((a, g) => a + g.n, 0);
+    return Object.assign(base, { fase: 'voto', pair: pr, next: k + 1 < n - 1 ? all[(k + 1) % all.length] : null, finale: k === n - 1 && n > 2, sum: demoSums(c, k, pr, (t - c.fromTs - k * LEN) / 1000), mine: me });
+  };
+  const live = async (c) => { if (!online()) return demoLive(c); const t0 = Date.now(), d = await IM.cloud.ct.live(c.id); if (d && d.now) off = d.now - (t0 + Date.now()) / 2; return d; };
+  CT.rank = async (c) => (online() ? IM.cloud.ct.rank(c.id) : demoRank(c).rows);
+
+  // a battaglie finite il podio lo scrive il database, una volta sola: lo chiede il primo che se ne accorge
+  const closing = {};
+  const proclaim = async (c) => {
+    if (c.podium || closing[c.id]) return; closing[c.id] = 1;
+    try {
+      if (online()) { const p = await IM.cloud.ct.close(c.id); if (!p) { setTimeout(() => { delete closing[c.id]; }, 20000); return; } } else {
+        c.podium = demoRank(c).rows.filter((r) => r.tot).slice(0, 3).map((r) => { const e = entries().find((x) => x.id === r.entry); return { entryId: e.id, workId: e.workId, studioId: e.studioId || null, artistId: e.artistId || null, tot: r.tot, vinte: r.vinte }; }); c.proclaimedAt = now(); IM.save();
+      }
+      IM.applyFilters(); IM.renderChips(); IM.refresh();
+    } catch (e) { delete closing[c.id]; }
+  };
+  const proclaimDue = () => CT.all().filter((c) => CT.phase(c) === 'finito' && !c.podium).forEach(proclaim);
+
+  /* ---------- la barra in alto: «Contest attivo», uguale per tutti ---------- */
+  const stripText = (c) => {
+    const ph = CT.phase(c), nm = esc(c.tag || 'libero') + (c.prova ? ' · prova' : ''), my = CT.canEnter() ? CT.myEntries(c.id).filter((e) => e.status !== 'rejected').length : 0;
+    if (ph === 'voto') return ['live', `Contest ${nm}: battaglia in corso`, 'Guarda'];
+    if (ph === 'iscrizioni') return CT.canEnter() && !my ? ['hot', `Contest ${nm}: scegli il tuo tatuaggio`, 'Iscriviti'] : ['', `Contest ${nm}: battaglie tra ${left(c.fromTs - now())}`, my ? 'Sei in gara' : 'Scopri'];
+    if (ph === 'attesa') return ['hot', `Contest ${nm}: si combatte tra ${left(c.fromTs - now())}`, my ? 'Sei in gara' : 'Preparati'];
+    return null;
+  };
+  let was = '';
+  CT.strip = () => {
+    const c = IM.$('#splash') || IM.tourMode ? null : CT.all().filter((x) => ['voto', 'iscrizioni', 'attesa'].includes(CT.phase(x))).sort((a, b) => (CT.phase(b) === 'voto') - (CT.phase(a) === 'voto') || a.fromTs - b.fromTs)[0], t = c && stripText(c); let el = IM.$('#ct-strip');
+    document.documentElement.classList.toggle('ct-on', !!t); if (!t) { if (el) { el.remove(); IM.layout(); } return; }
+    if (!el) { el = document.createElement('button'); el.id = 'ct-strip'; el.dataset.a = 'ctStrip'; document.body.appendChild(el); was = ''; IM.layout(); }
+    const k = c.id + t.join('|'); if (k === was) return; was = k; el.className = t[0]; el.dataset.id = c.id; el.innerHTML = `<b>${t[0] === 'live' ? '<i class="ct-dot"></i>Dal vivo' : 'Contest attivo'}</b><span>${t[1].replace(/^Contest /, t[0] === 'live' ? 'Contest ' : '').replace(/^./, (x) => x.toUpperCase())}</span><em>${t[2]}</em>`;
+  };
+  IM.A.ctStrip = (el) => { const c = CT.get(el.dataset.id); if (!c) return; if (CT.phase(c) === 'voto') return IM.A.ctBattle({ dataset: { id: c.id } }); IM.A.ctOpen(el); if (IM.isMobile()) IM.setSheet('full'); };
+
   const SEEN = 'inkmap.ctSeen';
-  const seenToday = (k) => { try { const v = JSON.parse(localStorage.getItem(SEEN) || 'null'); return !!(v && v.day === today() && v.k.includes(k)); } catch (e) { return false; } };
-  const markSeen = (k) => { try { let v = JSON.parse(localStorage.getItem(SEEN) || 'null'); if (!v || v.day !== today()) v = { day: today(), k: [] }; v.k.push(k); localStorage.setItem(SEEN, JSON.stringify(v)); } catch (e) { /* niente */ } };
-  CT.check = () => {
-    if (IM.tourMode) return;
-    proclaimDue();
-    const c = CT.current(); if (!c) return;
-    const ph = CT.phase(c), key = c.id + ':' + ph;
-    if (seenToday(key)) return;
-    if (ph === 'iscrizioni' && CT.canEnter() && !CT.myEntries(c.id).length) {
-      markSeen(key);
-      IM.toast(`🏆 <b>Contest ${IM.esc(c.tag)} aperto!</b> Iscrivi le tue foto entro ${dayW(c.submitUntil)}.`, 'trophy');
-    } else if (ph === 'voto') {
-      markSeen(key);
-      IM.toast(`⚔️ <b>Battaglia navale ${IM.esc(c.tag)}:</b> vota il tatuaggio più bello!`, 'trophy');
-    }
+  const once = (k) => { try { const v = JSON.parse(localStorage.getItem(SEEN) || '[]'), l = Array.isArray(v) ? v : []; if (l.includes(k)) return false; localStorage.setItem(SEEN, JSON.stringify(l.concat(k).slice(-40))); return true; } catch (e) { return false; } };
+  const phases = {};
+  const beat = () => { // una volta al secondo: la barra, i conti alla rovescia e i cambi di fase
+    CT.strip(); document.querySelectorAll('[data-ctt]').forEach((e) => { const t = left(+e.dataset.ctt - now()); if (e.textContent !== t) e.textContent = t; });
+    let ch = false; CT.all().slice(0, 6).forEach((c) => { const p = CT.phase(c); if (phases[c.id] && phases[c.id] !== p) { ch = true; if (p === 'voto' && once(c.id + ':voto')) { IM.sfx('gong'); IM.toast(`⚔️ <b>${esc(nameOf(c))}</b>: è iniziata la prima battaglia!`, 'trophy'); } } phases[c.id] = p; });
+    if (ch) { proclaimDue(); IM.renderChips(); IM.renderNav(); if (IM.top().v === 'contest') IM.refresh(); }
   };
+  CT.check = () => { if (IM.tourMode) return; proclaimDue(); const c = CT.current(); if (c && CT.phase(c) === 'iscrizioni' && CT.canEnter() && !CT.myEntries(c.id).length && once(c.id + ':iscr')) IM.toast(`🏆 <b>${esc(nameOf(c))}</b>: iscrivi un tuo tatuaggio entro ${when(c.subTs)}.`, 'trophy'); };
 
   /* ---------- chip, riquadro in Esplora, corona sulla scheda ---------- */
-  CT.chip = () => {
-    const c = CT.current(); if (!c) return '';
-    const ph = CT.phase(c);
-    if (ph === 'voto') return `<button class="chip spec ct-chip hot" data-a="ctOpen" data-id="${c.id}">${IM.ico('trophy')} Vota ${IM.esc(c.tag)}</button>`;
-    if (ph === 'iscrizioni' && CT.canEnter()) return `<button class="chip spec ct-chip ${CT.myEntries(c.id).length ? '' : 'hot'}" data-a="ctOpen" data-id="${c.id}">${IM.ico('trophy')} Contest ${IM.esc(c.tag)}</button>`;
-    if (ph === 'finito') return `<button class="chip spec ct-chip" data-a="ctOpen" data-id="${c.id}">👑 Vincitore ${IM.esc(c.tag)}</button>`;
-    return '';
-  };
+  CT.chip = () => { const c = CT.current(); return c && CT.phase(c) === 'finito' ? `<button class="chip spec ct-chip" data-a="ctOpen" data-id="${c.id}">👑 Vincitore ${esc(c.tag || 'del contest')}</button>` : ''; };
   CT.banner = () => {
     const c = CT.current(); if (!c) return '';
-    const ph = CT.phase(c), n = CT.entriesOf(c.id, true).length;
-    let t = '', s = '', b = '', hot = false;
-    if (ph === 'voto') { hot = true; t = `Battaglia navale ${IM.esc(c.tag)}`; s = `${n} tatuaggi anonimi in gara. Tocca la vela più bella e affonda l'altra nave! Si vota fino a ${dayW(c.voteUntil)}.`; b = '⚔️ Vota ora'; }
-    else if (ph === 'iscrizioni' && CT.canEnter()) { const my = CT.myEntries(c.id).length; hot = !my; t = `Contest ${IM.esc(c.tag)}: iscrizioni aperte`; s = my ? `Hai ${my} ${my === 1 ? 'foto' : 'foto'} in gara. Si vota da ${dayW(c.voteFrom)}.` : `Iscrivi fino a ${MAX_ENTRIES} foto ${IM.esc(c.tag)} entro ${dayW(c.submitUntil)}. Il vincitore ha la corona sulla mappa per una settimana.`; b = my ? 'Le mie foto in gara' : '🏆 Partecipa'; }
-    else if (ph === 'iscrizioni' || ph === 'attesa') { t = `Contest ${IM.esc(c.tag)} in arrivo`; s = `I tatuatori stanno preparando le foto. Le battaglie navali iniziano ${dayW(c.voteFrom)}: torna a votare!`; b = 'Scopri di più'; }
-    else if (ph === 'finito') { const p = c.podium[0], a = IM.artist(p.artistId), st = IM.studio(p.studioId); t = `👑 Ha vinto il contest ${IM.esc(c.tag)}`; s = `${IM.esc(a ? a.name : 'Un tatuatore')}${st ? ' di ' + IM.esc(st.name) : ''}. Guarda il podio!`; b = 'Vedi il podio'; }
+    const ph = CT.phase(c), n = CT.entriesOf(c.id, true).length, nm = esc(nameOf(c)); let t = '', s = '', b = '', hot = false, a = 'ctOpen';
+    if (ph === 'voto') { hot = true; a = 'ctBattle'; t = `${nm}: si combatte adesso`; s = `${n} tatuatori in gara, uno contro uno. Tocca la nave con il tatuaggio che ti piace e dalle dobloni: chi ne ha di più vince.`; b = '⚔️ Guarda la battaglia'; }
+    else if (ph === 'iscrizioni' && CT.canEnter()) { const my = CT.myEntries(c.id).length; hot = !my; t = `${nm}: iscrizioni aperte`; s = my ? `Sei in gara. Si combatte ${when(c.fromTs)}.` : `Scegli il tatuaggio con cui combattere entro ${when(c.subTs)}. Uno solo: scegli bene.`; b = my ? 'Il mio tatuaggio in gara' : '🏆 Partecipa'; }
+    else if (ph === 'iscrizioni' || ph === 'attesa') { t = `${nm} in arrivo`; s = `Le battaglie navali tra tatuatori iniziano ${when(c.fromTs)}.`; b = 'Scopri di più'; }
+    else if (ph === 'finito') { const x = whoOf(c.podium[0]); t = `👑 Ha vinto il ${nm.replace('Contest', 'contest')}`; s = `${esc(x.name)}${x.s && x.a ? ' di ' + esc(x.s.name) : ''}, con ${coins(c.podium[0].tot)}. Guarda il podio!`; b = 'Vedi il podio'; }
     if (!t) return '';
-    return `<div class="ct-banner ${hot ? 'hot' : ''}"><span class="ct-trophy">${ph === 'finito' ? '👑' : '🏆'}</span><div><b>${t}</b><small>${s}</small><button class="btn ${hot ? 'primary' : ''} sm" data-a="ctOpen" data-id="${c.id}">${b}</button></div></div>`;
+    return `<div class="ct-banner ${hot ? 'hot' : ''}"><span class="ct-trophy">${ph === 'finito' ? '👑' : '🏆'}</span><div><b>${t}</b><small>${s}</small><button class="btn ${hot ? 'primary' : ''} sm" data-a="${a}" data-id="${c.id}">${b}</button></div></div>`;
   };
-  CT.studioBadge = (sid) => { const t = CT.crownOf(sid); return t ? `<div class="note ct-note">👑 <span>Vincitore del contest <b>${IM.esc(t)}</b>!</span></div>` : ''; };
-
+  CT.studioBadge = (sid) => { const t = CT.crownOf(sid); return t ? `<div class="note ct-note">👑 <span>Vincitore del contest <b>${esc(t)}</b>!</span></div>` : ''; };
   IM.A.ctOpen = (el) => { IM.closeModal(); IM.go('contest', { id: el.dataset.id }); };
 
-  /* ---------- classifica ---------- */
-  const score = (r) => (r.w + 1) / (r.n + 2); // vittorie su battaglie, con un piccolo correttivo per chi ne ha fatte poche
-  const boardLocal = (cid) => {
-    const rows = {};
-    CT.entriesOf(cid, true).forEach((e) => { rows[e.id] = { e, w: 0, n: 0 }; });
-    (D().duels || []).filter((d) => d.contestId === cid).forEach((d) => {
-      [d.a, d.b].forEach((x) => { if (rows[x]) rows[x].n++; });
-      if (rows[d.winner]) rows[d.winner].w++;
-    });
-    return Object.values(rows);
-  };
-  const boardCache = {};
-  CT.board = async (cid) => {
-    let rows;
-    if (online()) {
-      const res = await IM.cloud.ctBoard(cid);
-      if (!res) return null;
-      const byId = {}; CT.entriesOf(cid, true).forEach((e) => { byId[e.id] = e; });
-      rows = res.filter((r) => byId[r.entry_id]).map((r) => ({ e: byId[r.entry_id], w: r.n_wins, n: r.n_duels }));
-    } else rows = boardLocal(cid);
-    rows.sort((a, b) => score(b) - score(a) || b.n - a.n);
-    boardCache[cid] = rows;
-    return rows;
-  };
-  // a votazioni chiuse lo staff (o la demo) proclama il podio: resta salvato nel contest e lo vedono tutti
-  let proclaiming = false;
-  const proclaim = async (c) => {
-    if (proclaiming || c.podium) return;
-    proclaiming = true;
-    try {
-      const rows = await CT.board(c.id);
-      if (!rows) return;
-      c.podium = rows.slice(0, 3).filter((r) => r.n > 0).map((r) => ({ entryId: r.e.id, workId: r.e.workId, studioId: r.e.studioId || null, artistId: r.e.artistId || null, w: r.w, n: r.n, pct: Math.round(r.w / Math.max(1, r.n) * 100) }));
-      c.proclaimedAt = Date.now();
-      c.podium.forEach((p, i) => {
-        const st = p.studioId ? IM.studio(p.studioId) : null, ar = p.artistId ? IM.artist(p.artistId) : null;
-        const to = (st && st.ownerId) || (ar && ar.userId);
-        if (to) IM.notify(to, i === 0 ? `👑 Hai vinto il contest ${c.tag}! Corona sulla mappa per una settimana.` : `🏆 Sei ${i + 1}° nel contest ${c.tag}. Bravo!`);
-      });
-      IM.save();
-      IM.applyFilters(); IM.renderChips(); IM.refresh();
-    } finally { proclaiming = false; }
-  };
-  const proclaimDue = () => {
-    if (online() && !isStaff()) return;
-    CT.all().filter((c) => CT.phase(c) === 'finito' && !c.podium).forEach((c) => { proclaim(c); });
-  };
-
   /* ---------- pagina del contest ---------- */
-  const PH = { iscrizioni: ['Iscrizioni aperte', 'orange'], attesa: ['Si vota presto', 'blue'], voto: ['Si vota!', 'red'], finito: ['Concluso', 'grey'], pochi: ['Pochi iscritti', 'grey'], off: ['Annullato', 'grey'] };
+  const PH = { iscrizioni: ['Iscrizioni aperte', 'orange'], attesa: ['Si parte tra poco', 'blue'], voto: ['Dal vivo', 'red'], finito: ['Concluso', 'grey'], pochi: ['Pochi iscritti', 'grey'], off: ['Annullato', 'grey'] };
   const tile = (w, extra = '', attrs = '') => `<span class="ct-tile" ${attrs} style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${extra}</span>`;
-  const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? s.name + ' · ' + s.city : 'Guest artist' }; };
+  const boards = {};
+  const boardHTML = (rows, c) => {
+    if (!rows) return '<p class="muted">Conto i dobloni…</p>'; const l = rows.map((r) => ({ r, e: entries().find((x) => x.id === r.entry) })).filter((x) => x.e); if (!l.some((x) => x.r.tot)) return '<p class="muted">Ancora nessun doblone: il primo può essere il tuo.</p>';
+    return `<div class="ct-board">${l.slice(0, 20).map(({ r, e }, i) => { const w = IM.work(e.workId), x = whoOf(e); return `<div class="ct-row"><b class="ct-pos">${i + 1}</b>${w ? tile(w, '', `data-a="work" data-id="${w.id}" role="button"`) : ''}<span><b>${esc(x.name)}${isMine(e) ? ' (tu)' : ''}</b><small>${r.vinte} ${r.vinte === 1 ? 'battaglia vinta' : 'battaglie vinte'}</small></span><em>${r.tot} ${IM.art.coin()}</em></div>`; }).join('')}</div>${c.prova ? '<p class="tiny muted">Contest di prova: questi dobloni sono finti.</p>' : ''}`;
+  };
+  const loadBoard = async (c) => { const rows = await CT.rank(c); if (rows) boards[c.id] = rows; const el = document.getElementById('ct-board'); if (el && el.dataset.id === c.id) el.innerHTML = boardHTML(boards[c.id] || [], c); };
 
   IM.V.contest = {
     render({ id }) {
-      const c = CT.get(id);
-      if (!c) return { title: 'Contest', icon: 'trophy', html: h.empty('Questo contest non c\'è più.', 'trophy') };
-      const ph = CT.phase(c), [pl, pk] = PH[ph];
-      const inGame = CT.entriesOf(c.id, true);
-      let html = `<div class="ct-head"><span class="ct-trophy big">${ph === 'finito' ? '👑' : '🏆'}</span><div><h2 class="pirate">Contest ${IM.esc(c.tag)}</h2>${h.pill(pl, pk)} ${h.pill(inGame.length + ' in gara')}</div></div>
-        <div class="ct-dates"><span><small>Iscrizioni</small><b>fino a ${dayW(c.submitUntil)}</b></span><span><small>Battaglie</small><b>${c.voteFrom === c.voteUntil ? dayW(c.voteFrom) : dayW(c.voteFrom) + ' – ' + dayW(c.voteUntil)}</b></span><span><small>Vincitore</small><b>${dayW(add(c.voteUntil, 1))}</b></span></div>`;
-
-      if (ph === 'voto') {
-        const block = CT.voteBlock();
-        html += `<div class="ct-sea-cta"><b>⚔️ Battaglia navale</b><small>Due navi, due tatuaggi anonimi. Tocca la nave con quello che ti piace di più: spara e l'altra affonda!</small>`;
-        if (block === 'account') html += `<button class="btn primary big block" data-a="auth">Crea un account per votare</button>`;
-        else if (block.startsWith('eta:')) html += `<p class="ct-wait">Il tuo account è nuovo: potrai votare da <b>${dayW(block.slice(4))}</b>. Così i voti restano onesti.</p>`;
-        else if (inGame.filter((e) => !isMine(e)).length < 2) html += `<p class="ct-wait">Servono almeno due foto in gara (non tue) per iniziare.</p>`;
-        else html += `<button class="btn primary big block ct-go" data-a="ctBattle" data-id="${c.id}">⚔️ Inizia la battaglia</button>`;
-        html += `</div>`;
-      }
+      const c = CT.get(id); if (!c || !c.fromTs) return { title: 'Contest', icon: 'trophy', html: h.empty('Questo contest non c\'è più.', 'trophy') };
+      const ph = CT.phase(c), [pl, pk] = PH[ph], game = CT.entriesOf(c.id, true), min = Math.max(2, c.minArtists || 2), na = CT.artistsIn(c);
+      let html = `<div class="ct-head"><span class="ct-trophy big">${ph === 'finito' ? '👑' : '🏆'}</span><div><h2 class="pirate">${esc(nameOf(c))}</h2>${h.pill(pl, pk)} ${h.pill(game.length + ' in gara')}${c.prova ? ' ' + h.pill('Di prova', 'blue') : ''}</div></div>
+        <div class="ct-dates"><span><small>Iscrizioni</small><b>fino a ${when(c.subTs)}</b></span><span><small>Battaglie</small><b>${dayOf(c.fromTs)}, ${clock(c.fromTs)}–${clock(endOf(c))}</b></span><span><small>Quante</small><b>${slots(c)} da un minuto</b></span></div>`;
+      if (ph === 'voto') html += `<div class="ct-sea-cta"><b>⚔️ Si combatte adesso</b><small>Due tatuatori, due tatuaggi, un minuto. Tocca la nave che ti piace: ogni tocco è un doblone${c.prova ? ' finto' : ' che va al suo tatuatore'}.</small><button class="btn primary big block ct-go" data-a="ctBattle" data-id="${c.id}">⚔️ Guarda la battaglia</button></div>`;
+      if (ph === 'iscrizioni' || ph === 'attesa') html += `<div class="ct-sea-cta"><b>La prima battaglia tra <span data-ctt="${c.fromTs}">${left(c.fromTs - now())}</span></b><small>${ph === 'attesa' ? 'Le coppie si sorteggiano alla partenza. Tieni pronti i dobloni!' : c.tag ? `Tatuaggi in stile ${esc(c.tag)}, uno per tatuatore.` : 'Tutti gli stili insieme, un tatuaggio per tatuatore.'}</small></div>`;
       if (ph === 'finito') {
-        const pod = c.podium || [];
-        if (pod.length > 1) html += `<div class="ct-sea-cta"><b>La battaglia finale</b><small>${IM.esc(whoOf(pod[0]).name)} contro ${IM.esc(whoOf(pod[1]).name)}: le loro navi, i loro pirati e i tatuaggi in gara sulle vele.</small><button class="btn primary big block ct-go" data-a="ctFinal" data-id="${c.id}">${IM.ico('play')} Guarda la finale</button></div>`;
-        html += h.sec(IM.ico('trophy') + ' Il podio');
-        html += pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${IM.esc(x.name)}</b><small>${IM.esc(x.place)}</small><small class="ct-pct">${p.pct}% delle battaglie vinte</small></button>`; }).join('')}</div>`
-          : (isStaff() || !online() ? h.empty('Sto calcolando il podio…', 'trophy') : h.empty('Il podio arriva a breve: lo staff lo sta proclamando.', 'trophy'));
+        const pod = c.podium || []; if (pod.length > 1) html += `<div class="ct-sea-cta"><b>I primi due</b><small>${esc(whoOf(pod[0]).name)} contro ${esc(whoOf(pod[1]).name)}: le loro navi, i loro pirati, i loro tatuaggi.</small><button class="btn primary big block ct-go" data-a="ctFinal" data-id="${c.id}">${IM.ico('play')} Rivedi la sfida</button></div>`;
+        html += h.sec(IM.ico('trophy') + ' Il podio') + (pod.length ? `<div class="ct-podium">${pod.map((p, i) => { const w = IM.work(p.workId), x = whoOf(p); return `<button class="ct-pod p${i + 1}" data-a="${w ? 'work' : 'studio'}" data-id="${w ? w.id : p.studioId}"><i class="ct-medal">${['🥇', '🥈', '🥉'][i]}</i>${w ? tile(w) : ''}<b>${esc(x.name)}</b><small>${esc(x.place)}</small><small class="ct-pct">${coins(p.tot)}</small></button>`; }).join('')}</div>` : h.empty(c.podium ? 'Nessuno ha dato dobloni: niente vincitore questa volta.' : 'Si contano i dobloni…', 'trophy'));
       }
-      if (c.minArtists) {
-        const na = CT.artistsIn(c);
-        if (ph === 'pochi') html += `<div class="note orange">${IM.ico('info')} <span><b>Servono almeno ${c.minArtists} tatuatori</b>: per ora ne sono in gara ${na}. Le battaglie partono quando si arriva al minimo.</span></div>` + (isStaff() ? `<div class="row-btns"><button class="btn primary" data-a="ctExtend" data-id="${c.id}">${IM.ico('calendar')} Allunga le iscrizioni di 4 giorni</button></div>` : '');
-        else if (ph === 'iscrizioni') html += `<p class="muted small">Si parte con almeno <b>${c.minArtists} tatuatori</b> in gara (ora ${na}).</p>`;
+      if (ph === 'pochi') html += `<div class="note orange">${IM.ico('info')} <span><b>Servono almeno ${min} tatuatori</b>: in gara ce ne sono ${na}. Lo staff può spostare la partenza.</span></div>`;
+      else if (ph === 'iscrizioni') html += `<p class="muted small">Si parte con almeno <b>${min} tatuatori</b> (adesso ${na}).</p>`;
+
+      if (CT.canEnter() && ph !== 'finito' && ph !== 'voto') {
+        const m = mine(), my = CT.myEntries(c.id), open = ph === 'iscrizioni', ws = c.tag ? m.works.slice().sort((a, b) => (b.tag === c.tag) - (a.tag === c.tag)) : m.works, ST = { pending: ['In attesa', 'orange'], approved: ['In gara', 'green'], rejected: ['Rifiutato', 'red'] };
+        html += h.sec('Il tuo tatuaggio in gara') + `<p class="muted">${open ? `Tocca il tatuaggio con cui vuoi combattere. <b>${m.s && new Set(m.works.map((w) => w.artistId || '')).size > 1 ? 'Uno solo per ogni tatuatore dello studio' : 'Uno solo'}</b>: se ne tocchi un altro lo cambi, se ritocchi quello in gara lo ritiri.${c.prova ? '' : ' Lo staff lo controlla prima della partenza.'}` : 'Le iscrizioni sono chiuse.'}</p>`;
+        if (!m.works.length) html += h.empty('Non hai ancora tatuaggi pubblicati.', 'camera', `<button class="btn primary" data-a="mtabGo" data-t="pub">${IM.ico('upload')} Pubblica una foto</button>`);
+        else html += `<div class="ct-grid">${(open ? ws.slice(0, 40) : m.works.filter((w) => my.some((e) => e.workId === w.id))).map((w) => { const e = my.find((x) => x.workId === w.id); return `<button class="ct-pick ${e ? 'on ' + e.status : ''}" ${open ? `data-a="ctToggle" data-cid="${c.id}" data-w="${w.id}"` : 'disabled'}>${tile(w, e ? `<i class="ct-st">${h.pill(ST[e.status][0], ST[e.status][1])}</i>` : w.tag ? `<i class="ct-tag">${esc(w.tag)}</i>` : '')}</button>`; }).join('')}</div>`;
       }
-      if ((ph === 'iscrizioni' || ph === 'attesa') && !CT.canEnter()) html += `<div class="note blue">${IM.ico('calendar')} <span>Le battaglie navali iniziano <b>${dayW(c.voteFrom)}</b>: torna a votare il tatuaggio più bello!</span></div>`;
+      if (ph === 'voto' || ph === 'finito') html += h.sec('Classifica', `<small class="muted">${ph === 'voto' ? 'in questo momento' : 'finale'}</small>`) + `<div id="ct-board" data-id="${c.id}">${boardHTML(boards[c.id], c)}</div>`;
 
-      if (CT.canEnter() && ph !== 'finito') {
-        const m = mine(), my = CT.myEntries(c.id);
-        const open = ph === 'iscrizioni';
-        html += h.sec('Le tue foto in gara', `<small class="muted">${my.filter((e) => e.status !== 'rejected').length}/${MAX_ENTRIES}</small>`);
-        if (open) html += `<p class="muted">Tocca una foto per iscriverla (o ritirarla). Lo staff la controlla prima delle battaglie. Durante il voto le foto sono anonime.</p>`;
-        else html += `<p class="muted">Le iscrizioni sono chiuse.</p>`;
-        if (!m.works.length) html += h.empty('Non hai ancora foto pubblicate.', 'camera', isStaff() ? '' : `<button class="btn primary" data-a="mtabGo" data-t="pub">${IM.ico('upload')} Pubblica una foto</button>`);
-        else {
-          const ST = { pending: ['In attesa', 'orange'], approved: ['In gara', 'green'], rejected: ['Rifiutata', 'red'] };
-          const shown = open ? m.works.slice(0, 30) : m.works.filter((w) => my.some((e) => e.workId === w.id));
-          html += `<div class="ct-grid">${shown.map((w) => { const e = my.find((x) => x.workId === w.id); return `<button class="ct-pick ${e ? 'on ' + e.status : ''}" ${open ? `data-a="ctToggle" data-cid="${c.id}" data-w="${w.id}"` : 'disabled'}>${tile(w, e ? `<i class="ct-st">${h.pill(ST[e.status][0], ST[e.status][1])}</i>` : (w.tag ? `<i class="ct-tag">${IM.esc(w.tag)}</i>` : ''))}</button>`; }).join('')}</div>`;
-        }
-      }
-
-      html += h.sec('Come funziona');
-      html += `<ul class="ct-rules"><li>🕵️ Durante il voto le foto sono <b>anonime</b>: i nomi si scoprono alla fine.</li><li>⚔️ Le sfide sono a coppie <b>a caso</b>: non si può puntare su una foto.</li><li>⏳ Votano gli account con almeno <b>7 giorni</b>, fino a ${MAX_DAY} battaglie al giorno.</li><li>🪙 Ogni battaglia ti fa guadagnare un doblone.</li><li>👑 Il vincitore ha la <b>corona sulla mappa</b> per una settimana.</li><li>⛵ A voti chiusi c'è la <b>battaglia finale</b> con le navi vere dei tatuatori. La grandezza della nave non conta.</li></ul>`;
-
+      html += h.sec('Come funziona') + `<ul class="ct-rules"><li>🎨 Si iscrivono solo i tatuatori, con <b>un tatuaggio solo</b>.</li><li>🎲 Si combatte <b>uno contro uno a sorteggio</b>, una battaglia al minuto. L'ultima è tra i due in testa.</li><li>🪙 Chi guarda tocca la nave che gli piace: ogni tocco è un <b>doblone che va al tatuatore</b>. Al massimo ${MAX} a battaglia e 100 al giorno.</li><li>👑 Alla fine vince chi ha raccolto <b>più dobloni in tutto</b>: corona sulla mappa per una settimana.</li><li>⛵ La nave non conta: la vela col tatuaggio è grande uguale per tutti.</li><li>🕵️ Per dare dobloni l'account deve avere almeno 7 giorni, e nessuno può darli a sé stesso.</li></ul>`;
       if (isStaff()) html += staffBlock(c, ph);
       return { title: 'Contest', icon: 'trophy', html };
     },
     after({ id }) {
-      const c = CT.get(id);
-      if (c && CT.phase(c) === 'finito' && !c.podium && (isStaff() || !online())) proclaim(c);
-      if (c && isStaff() && CT.phase(c) !== 'iscrizioni') loadBoard(c.id);
+      const c = CT.get(id), ph = CT.phase(c); if (ph === 'finito' && !c.podium) proclaim(c);
+      if (ph === 'voto' || ph === 'finito') { loadBoard(c); clearInterval(CT._b); CT._b = setInterval(() => { if (IM.top().v !== 'contest' || IM.top().p.id !== id || CT.phase(c) !== 'voto') return clearInterval(CT._b); if (!document.hidden && !IM.bt.close) loadBoard(c); }, 6000); }
     }
   };
-  IM.A.ctFinal = (el) => { const c = CT.get(el.dataset.id); if (!c || !c.podium || c.podium.length < 2) return; IM.sfx('pop'); IM.cap.final(c.id, 'Finale ' + c.tag, c.podium.map((p) => { const x = whoOf(p); return { name: x.name.split(' ')[0].slice(0, 12), sub: x.s ? x.s.name : 'Guest artist', work: IM.work(p.workId), pct: p.pct, entryId: p.entryId, artistId: p.artistId, studioId: p.studioId }; })); };
+  const row2 = (p) => { const x = whoOf(p); return { name: x.name.split(' ')[0].slice(0, 14), sub: x.a && x.s ? x.s.name : x.s ? x.s.city : 'Guest artist', work: IM.work(p.workId), entryId: p.entryId || p.id, artistId: p.artistId, studioId: p.studioId, tot: p.tot }; };
+  IM.A.ctFinal = (el) => { const c = CT.get(el.dataset.id); if (!c || !c.podium || c.podium.length < 2) return; IM.sfx('pop'); IM.cap.final(nameOf(c), c.podium.map(row2)); };
   IM.A.mtabGo = (el) => { S.ui.mtab = el.dataset.t; IM.root('me'); };
 
-  // parte riservata allo staff: foto da approvare, classifica in tempo reale, annulla
+  // parte riservata allo staff: tatuaggi da approvare, partenza anticipata, rinvio, annullamento
   const staffBlock = (c, ph) => {
-    const all = CT.entriesOf(c.id, false);
-    const pend = all.filter((e) => e.status === 'pending');
-    let html = `<div class="ct-staff">${h.sec('🛠 Gestione (solo staff)', `<small class="muted">${all.length} iscritte</small>`)}`;
-    html += pend.length ? `<div class="list">${pend.map((e) => { const w = IM.work(e.workId), x = whoOf(e); return `<div class="card row-card plain ct-pend">${w ? tile(w, '', `data-a="work" data-id="${w.id}" role="button"`) : ''}<span><b>${IM.esc(x.name)}</b><small>${IM.esc(x.place)}</small></span><span class="ct-acts"><button class="btn sm primary" data-a="ctApprove" data-id="${e.id}">${IM.ico('check')}</button><button class="btn sm" data-a="ctReject" data-id="${e.id}" aria-label="Rifiuta">✕</button></span></div>`; }).join('')}</div>` : `<p class="muted">Nessuna foto da approvare.</p>`;
-    const ok = all.filter((e) => e.status === 'approved');
-    if (ok.length) html += `<p class="muted">In gara: ${ok.length} foto. Puoi toglierne una toccando ✕.</p><div class="ct-grid sm">${ok.map((e) => { const w = IM.work(e.workId); return w ? `<span class="ct-pick on approved">${tile(w)}<button class="ct-rm" data-a="ctReject" data-id="${e.id}" aria-label="Togli dalla gara">✕</button></span>` : ''; }).join('')}</div>`;
-    if (ph !== 'iscrizioni') html += `${h.sec('Classifica', `<small class="muted">${ph === 'finito' ? 'finale' : 'parziale: la vedi solo tu'}</small>`)}<div id="ct-board">${boardHTML(boardCache[c.id])}</div>`;
-    if (ph === 'finito') html += `<button class="btn block" data-a="ctReproclaim" data-id="${c.id}">${IM.ico('replay')} Ricalcola il podio</button>`;
-    html += `<button class="btn block ghost danger" data-a="ctCancelAsk" data-id="${c.id}">${IM.ico('trash')} Annulla il contest</button></div>`;
-    return html;
-  };
-  const boardHTML = (rows) => {
-    if (!rows) return `<p class="muted">Carico la classifica…</p>`;
-    if (!rows.length) return `<p class="muted">Ancora nessuna battaglia.</p>`;
-    return `<div class="ct-board">${rows.slice(0, 15).map((r, i) => { const w = IM.work(r.e.workId), x = whoOf(r.e); return `<div class="ct-row"><b class="ct-pos">${i + 1}</b>${w ? tile(w) : ''}<span><b>${IM.esc(x.name)}</b><small>${r.w} vinte su ${r.n} battaglie</small></span><em>${r.n ? Math.round(r.w / r.n * 100) : 0}%</em></div>`; }).join('')}</div>`;
-  };
-  const loadBoard = async (cid) => {
-    const rows = await CT.board(cid);
-    const el = document.getElementById('ct-board');
-    if (el) el.innerHTML = boardHTML(rows || []);
+    const all = CT.entriesOf(c.id, false), pend = all.filter((e) => e.status === 'pending'), ok = all.filter((e) => e.status === 'approved');
+    let html = `<div class="ct-staff">${h.sec('🛠 Gestione (solo staff)', `<small class="muted">${all.length} iscritti</small>`)}`;
+    html += pend.length ? `<div class="list">${pend.map((e) => { const w = IM.work(e.workId), x = whoOf(e); return `<div class="card row-card plain ct-pend">${w ? tile(w, '', `data-a="work" data-id="${w.id}" role="button"`) : ''}<span><b>${esc(x.name)}</b><small>${esc(x.place)}</small></span><span class="ct-acts"><button class="btn sm primary" data-a="ctApprove" data-id="${e.id}" aria-label="Approva">${IM.ico('check')}</button><button class="btn sm" data-a="ctReject" data-id="${e.id}" aria-label="Rifiuta">✕</button></span></div>`; }).join('')}</div>` : '<p class="muted">Nessun tatuaggio da approvare.</p>';
+    if (ok.length) html += `<p class="muted">In gara: ${ok.length}. Puoi toglierne uno toccando ✕.</p><div class="ct-grid sm">${ok.map((e) => { const w = IM.work(e.workId); return w ? `<span class="ct-pick on approved">${tile(w)}<button class="ct-rm" data-a="ctReject" data-id="${e.id}" aria-label="Togli dalla gara">✕</button></span>` : ''; }).join('')}</div>`;
+    if (['iscrizioni', 'attesa'].includes(ph) && ok.length >= 2) html += `<button class="btn block primary" data-a="ctGo" data-id="${c.id}">⚔️ Chiudi le iscrizioni e parti tra un minuto</button>`;
+    if (['iscrizioni', 'attesa', 'pochi'].includes(ph)) html += `<button class="btn block" data-a="ctExtend" data-id="${c.id}">${IM.ico('calendar')} Sposta la partenza di ${c.prova ? '10 minuti' : 'un giorno'}</button>`;
+    return html + `<button class="btn block ghost danger" data-a="ctCancelAsk" data-id="${c.id}">${IM.ico('trash')} Annulla il contest</button></div>`;
   };
 
   /* ---------- azioni ---------- */
-  IM.A.ctToggle = (el) => {
-    const c = CT.get(el.dataset.cid), w = IM.work(el.dataset.w);
-    if (!c || !w || CT.phase(c) !== 'iscrizioni') return;
-    const arr = entries(), i = arr.findIndex((e) => e.contestId === c.id && e.workId === w.id);
-    if (i >= 0) { arr.splice(i, 1); IM.sfx('click'); IM.toast('Foto ritirata dal contest.', 'trophy'); }
+  let busy = false;
+  IM.A.ctToggle = async (el) => {
+    const c = CT.get(el.dataset.cid), w = IM.work(el.dataset.w); if (!c || !w || busy || CT.phase(c) !== 'iscrizioni') return;
+    const arr = entries(), i = arr.findIndex((e) => e.contestId === c.id && e.workId === w.id && e.status !== 'rejected');
+    if (i >= 0) { arr.splice(i, 1); IM.sfx('click'); IM.toast('Tatuaggio ritirato dal contest.', 'trophy'); IM.save(); }
     else {
-      const same = arr.filter((e) => e.contestId === c.id && e.status !== 'rejected' && (e.artistId || null) === (w.artistId || null) && (e.studioId || null) === (w.studioId || null)).length;
-      if (same >= MAX_ENTRIES) { IM.toast(`Ogni tatuatore può iscrivere al massimo ${MAX_ENTRIES} foto.`, 'info'); return; }
-      arr.push({ id: IM.uid('en'), contestId: c.id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: IM.userId(), status: 'pending', t: Date.now() });
-      if (!online()) IM.notify('u-admin', `🏆 Nuova foto iscritta al contest ${c.tag}: da approvare.`);
-      IM.sfx('pop'); IM.toast(`Foto iscritta al contest <b>${IM.esc(c.tag)}</b>! Lo staff la controlla a breve.`, 'trophy');
+      const old = CT.myEntries(c.id).some((e) => (e.artistId || null) === (w.artistId || null));
+      if (online()) { busy = true; const r = await IM.cloud.ct.enter(c.id, w.id); busy = false; if (!r.ok) { IM.sfx('error'); IM.toast(esc(r.msg), 'info'); return; } }
+      else { for (let k = arr.length - 1; k >= 0; k--) if (arr[k].contestId === c.id && (arr[k].artistId || null) === (w.artistId || null) && (arr[k].studioId || null) === (w.studioId || null)) arr.splice(k, 1); arr.push({ id: IM.uid('en'), contestId: c.id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: IM.userId(), status: c.prova ? 'approved' : 'pending', t: Date.now() }); if (!c.prova) IM.notify('u-admin', `🏆 Nuovo tatuaggio nel ${nameOf(c)}: da approvare.`); IM.save(); }
+      IM.sfx('pop'); IM.toast(old ? 'Cambiato: adesso combatti con <b>questo</b>.' : `Sei nel <b>${esc(nameOf(c))}</b>! Si combatte ${when(c.fromTs)}.`, 'trophy');
     }
-    IM.save(); IM.refresh(); IM.renderChips();
+    IM.refresh(); CT.strip();
   };
   const setStatus = (id, st) => {
-    const e = entries().find((x) => x.id === id); if (!e) return;
-    e.status = st;
-    const c = CT.get(e.contestId), w = IM.work(e.workId);
-    const s = e.studioId ? IM.studio(e.studioId) : null, a = e.artistId ? IM.artist(e.artistId) : null;
-    const to = (s && s.ownerId) || (a && a.userId) || e.uid;
-    if (to && c) IM.notify(to, st === 'approved' ? `✅ La tua foto è in gara nel contest ${c.tag}!` : `La tua foto non è stata ammessa al contest ${c.tag}.`);
-    IM.save(); IM.refresh();
-    IM.toast(st === 'approved' ? 'Foto ammessa in gara.' : 'Foto tolta dalla gara.', st === 'approved' ? 'check' : 'info');
-    void w;
+    const e = entries().find((x) => x.id === id); if (!e) return; e.status = st;
+    const c = CT.get(e.contestId), s = e.studioId ? IM.studio(e.studioId) : null, a = e.artistId ? IM.artist(e.artistId) : null, to = e.uid || (a && a.userId) || (s && s.ownerId);
+    if (to && c) IM.notify(to, st === 'approved' ? `✅ Il tuo tatuaggio è nel ${nameOf(c)}! Si combatte ${when(c.fromTs)}.` : `Il tuo tatuaggio non è stato ammesso al ${nameOf(c)}.`);
+    IM.save(); IM.refresh(); IM.toast(st === 'approved' ? 'Tatuaggio ammesso in gara.' : 'Tatuaggio tolto dalla gara.', st === 'approved' ? 'check' : 'info');
   };
   IM.A.ctApprove = (el) => setStatus(el.dataset.id, 'approved');
   IM.A.ctReject = (el) => setStatus(el.dataset.id, 'rejected');
-  IM.A.ctExtend = (el) => {
-    const c = CT.get(el.dataset.id); if (!c) return;
-    const span = Math.max(0, Math.round((new Date(c.voteUntil + 'T12:00:00') - new Date(c.voteFrom + 'T12:00:00')) / 864e5));
-    c.submitUntil = add(today(), 4); c.voteFrom = add(c.submitUntil, 1); c.voteUntil = add(c.voteFrom, span);
-    notifyCrew(`🏆 Contest ${c.tag}: iscrizioni prolungate fino a ${dayW(c.submitUntil)}! Servono almeno ${c.minArtists} tatuatori: iscrivi le tue foto.`);
-    IM.save(); IM.renderChips(); IM.sfx('pop'); IM.refresh();
-    IM.toast(`Iscrizioni allungate fino a <b>${dayW(c.submitUntil)}</b>. Ho avvisato i tatuatori.`, 'trophy');
-  };
-  IM.A.ctReproclaim = (el) => { const c = CT.get(el.dataset.id); if (!c) return; c.podium = null; proclaim(c); };
-  IM.A.ctCancelAsk = (el) => IM.modal(`<h3>Annullare il contest?</h3><p class="muted">Sparisce dall'app per tutti, con le foto iscritte. Non si può annullare.</p><div class="row-btns"><button class="btn" data-a="closeModal">Tienilo</button><button class="btn primary danger" data-a="ctCancel" data-id="${el.dataset.id}">${IM.ico('trash')} Annulla il contest</button></div>`, { cls: 'narrow' });
-  IM.A.ctCancel = (el) => {
-    const c = CT.get(el.dataset.id); if (!c) return;
-    c.status = 'cancelled';
-    const arr = entries(); for (let i = arr.length - 1; i >= 0; i--) if (arr[i].contestId === c.id) arr.splice(i, 1);
-    IM.closeModal(); IM.save(); IM.renderChips(); IM.root('me');
-    IM.toast('Contest annullato.', 'info');
-  };
+  // i giorni in chiaro servono ai controlli del database sulle iscrizioni
+  const days = (c) => Object.assign(c, { submitUntil: iso(new Date(c.subTs)), voteFrom: iso(new Date(c.fromTs)), voteUntil: iso(new Date(endOf(c))) });
+  const after = (c) => { IM.save(); IM.renderChips(); CT.strip(); IM.sfx('pop'); IM.refresh(); return c; };
+  IM.A.ctGo = (el) => { const c = CT.get(el.dataset.id); if (!c || CT.artistsIn(c) < 2) return; const dur = c.toTs - c.fromTs; c.subTs = Math.floor(now()); c.fromTs = c.subTs + MIN; c.toTs = c.fromTs + dur; c.minArtists = Math.min(c.minArtists || 2, CT.artistsIn(c)); after(days(c)); IM.toast('Si parte tra <b>un minuto</b>: tutti in coperta!', 'trophy'); };
+  IM.A.ctExtend = (el) => { const c = CT.get(el.dataset.id); if (!c) return; const by = c.prova ? 10 * MIN : DAY, dur = c.toTs - c.fromTs, gap = c.fromTs - c.subTs; c.fromTs = Math.max(c.fromTs, Math.floor(now())) + by; c.toTs = c.fromTs + dur; c.subTs = c.fromTs - gap; after(days(c)); if (!c.prova) notifyCrew(`🏆 ${nameOf(c)} spostato: si combatte ${when(c.fromTs)}. Iscriviti entro ${when(c.subTs)}.`); IM.toast(`Nuova partenza: <b>${when(c.fromTs)}</b>.`, 'trophy'); };
+  IM.A.ctCancelAsk = (el) => IM.modal(`<h3>Annullare il contest?</h3><p class="muted">Sparisce dall'app per tutti, con i tatuaggi iscritti. I dobloni già dati restano ai tatuatori. Non si può tornare indietro.</p><div class="row-btns"><button class="btn" data-a="closeModal">Tienilo</button><button class="btn primary danger" data-a="ctCancel" data-id="${el.dataset.id}">${IM.ico('trash')} Annulla il contest</button></div>`, { cls: 'narrow' });
+  IM.A.ctCancel = (el) => { const c = CT.get(el.dataset.id); if (!c) return; c.status = 'cancelled'; const arr = entries(); for (let i = arr.length - 1; i >= 0; i--) if (arr[i].contestId === c.id) arr.splice(i, 1); IM.closeModal(); IM.save(); IM.renderChips(); CT.strip(); IM.root('me'); IM.toast('Contest annullato.', 'info'); };
 
   /* ---------- Plancia: lanciare un contest ---------- */
-  const nextDow = (dow, from) => { let d = from; for (let i = 0; i < 8; i++) { if (new Date(d + 'T12:00:00').getDay() === dow && d > today()) return d; d = add(d, 1); } return add(from, 1); };
+  const notifyCrew = (text) => { const ids = new Set(); IM.visibleStudios().forEach((s) => { if (s.ownerId) ids.add(s.ownerId); }); D().artists.forEach((a) => { if (a.userId && a.status === 'approved') ids.add(a.userId); }); ids.forEach((u) => IM.notify(u, text)); };
+  const DUR = [[10, '10 minuti'], [30, 'mezz\'ora'], [60, '1 ora'], [120, '2 ore'], [180, '3 ore']], SHUT = [[10, '10 minuti prima'], [60, '1 ora prima'], [1440, 'il giorno prima']];
+  const styles = (sel) => `<option value="">Libero: tutti gli stili</option>${IM.dataDefs.STYLE_TAGS.slice().sort().map((t) => `<option ${t === sel ? 'selected' : ''}>${t}</option>`).join('')}`;
   CT.adminTab = () => {
-    const sat = nextDow(6, today()), fri = add(sat, -1), sun = add(sat, 1);
-    const tags = IM.dataDefs.STYLE_TAGS;
-    let html = `<form data-form="ctNew" class="form card pad"><b>🏆 Lancia un contest</b>
-      <p class="muted">Tutti i tatuatori ricevono l'avviso e un bottone lampeggia nell'app. Le foto restano anonime durante le battaglie.</p>
-      <label class="fld"><span>Stile</span><select name="tag">${tags.map((t) => `<option>${t}</option>`).join('')}</select></label>
-      <label class="fld"><span>Iscrizioni fino al</span><input type="date" name="sub" value="${fri}" min="${today()}" required></label>
-      <div class="two"><label class="fld"><span>Battaglie dal</span><input type="date" name="from" value="${sat}" required></label><label class="fld"><span>al</span><input type="date" name="to" value="${sun}" required></label></div>
-      <label class="fld"><span>Minimo di tatuatori in gara</span><input type="number" name="min" value="${CT.MIN}" min="2" max="60" required></label>
+    const d = new Date(now()); if (d.getHours() >= 18) d.setDate(d.getDate() + 1); d.setHours(21, 0, 0, 0);
+    let html = `<form data-form="ctTry" class="form card pad ct-try"><b>⚔️ Provalo subito</b><p class="muted">Contest di prova: 5 minuti per iscriversi, poi 10 minuti di battaglie. Tatuaggi ammessi da soli, <b>dobloni finti</b>, e può toccare le navi anche chi si è iscritto oggi. Bastano 2 tatuatori.</p><label class="fld"><span>Tema</span><select name="tag">${styles()}</select></label><button class="btn primary big" type="submit">Lancia una prova</button></form>
+      <form data-form="ctNew" class="form card pad"><b>🏆 Lancia un contest vero</b><p class="muted">In alto compare a tutti «Contest attivo», e i tatuatori ricevono l'avviso.</p>
+      <label class="fld"><span>Tema</span><select name="tag">${styles()}</select></label>
+      <label class="fld"><span>Prima battaglia</span><input type="datetime-local" name="from" value="${iso(d)}T21:00" required></label>
+      <div class="two"><label class="fld"><span>Quanto dura</span><select name="dur">${DUR.map(([m, n]) => `<option value="${m}" ${m === 60 ? 'selected' : ''}>${n}, ${Math.floor(m * 60 / 75)} battaglie</option>`).join('')}</select></label><label class="fld"><span>Iscrizioni chiuse</span><select name="shut">${SHUT.map(([m, n]) => `<option value="${m}">${n}</option>`).join('')}</select></label></div>
+      <label class="fld"><span>Minimo di tatuatori</span><input type="number" name="min" value="4" min="2" max="60" required></label>
       <button class="btn primary big" type="submit">${IM.ico('trophy')} Lancia il contest</button></form>`;
-    const all = CT.all();
-    html += h.sec('Contest', `<small class="muted">${all.length}</small>`);
-    html += all.length ? `<div class="list">${all.map((c) => { const [pl, pk] = PH[CT.phase(c)]; const pend = CT.entriesOf(c.id).filter((e) => e.status === 'pending').length; return `<button class="card row-card" data-a="ctOpen" data-id="${c.id}"><span class="ct-trophy">${CT.phase(c) === 'finito' ? '👑' : '🏆'}</span><span><b>${IM.esc(c.tag)}</b><small>battaglie ${IM.fmtRange(c.voteFrom, c.voteUntil)} · ${CT.entriesOf(c.id, true).length} in gara${pend ? ` · <b>${pend} da approvare</b>` : ''}</small></span>${h.pill(pl, pk)}</button>`; }).join('')}</div>` : h.empty('Nessun contest ancora: lanciane uno!', 'trophy');
-    return html;
+    const all = CT.all(); html += h.sec('Contest', `<small class="muted">${all.length}</small>`);
+    return html + (all.length ? `<div class="list">${all.map((c) => { const [pl, pk] = PH[CT.phase(c)], pend = CT.entriesOf(c.id).filter((e) => e.status === 'pending').length; return `<button class="card row-card" data-a="ctOpen" data-id="${c.id}"><span class="ct-trophy">${CT.phase(c) === 'finito' ? '👑' : '🏆'}</span><span><b>${esc(c.tag || 'Libero')}${c.prova ? ' (prova)' : ''}</b><small>${when(c.fromTs)} · ${CT.entriesOf(c.id, true).length} in gara${pend ? ` · <b>${pend} da approvare</b>` : ''}</small></span>${h.pill(pl, pk)}</button>`; }).join('')}</div>` : h.empty('Nessun contest ancora: lanciane uno!', 'trophy'));
   };
+  const launch = (c) => {
+    const e = endOf(c), clash = CT.all().find((x) => ['iscrizioni', 'attesa', 'voto'].includes(CT.phase(x)) && x.fromTs < e && endOf(x) > c.fromTs); if (clash) { IM.toast(`In quell'orario c'è già il <b>${esc(nameOf(clash))}</b>.`, 'info'); return false; }
+    list().push(days(Object.assign({ id: IM.uid('ct'), status: 'active', createdAt: Math.floor(now()) }, c))); const k = list()[list().length - 1];
+    notifyCrew(c.prova ? `⚔️ Contest di prova ${c.tag || 'libero'}: iscrivi un tatuaggio entro le ${clock(c.subTs)}, poi si combatte. Dobloni finti.` : `🏆 ${nameOf(k)}! Iscrivi un tuo tatuaggio, uno solo, entro ${when(c.subTs)}: si combatte ${when(c.fromTs)}.`);
+    IM.save(); IM.renderChips(); CT.strip(); IM.sfx('pop'); IM.toast(`<b>${esc(nameOf(k))}</b> lanciato! Ho avvisato i tatuatori.`, 'trophy'); IM.go('contest', { id: k.id }); return true;
+  };
+  IM.F.ctTry = (f) => { const t = Math.floor(now()); launch({ tag: f.tag.value, prova: true, subTs: t + 5 * MIN, fromTs: t + 5.5 * MIN, toTs: t + 15.5 * MIN, minArtists: 2 }); };
   IM.F.ctNew = (f) => {
-    const tag = f.tag.value, sub = f.sub.value, from = f.from.value, to = f.to.value, min = Math.max(2, Math.min(60, parseInt(f.min.value, 10) || CT.MIN));
-    if (!sub || !from || !to) return IM.toast('Scegli le date.', 'info');
-    if (sub < today()) return IM.toast('Le iscrizioni non possono chiudersi nel passato.', 'info');
-    if (from <= sub) return IM.toast('Le battaglie iniziano dopo la chiusura delle iscrizioni.', 'info');
-    if (to < from) return IM.toast('L\'ultimo giorno di battaglie viene dopo il primo.', 'info');
-    if (CT.all().some((c) => c.tag === tag && CT.phase(c) !== 'finito')) return IM.toast(`C'è già un contest ${tag} in corso.`, 'info');
-    const c = { id: IM.uid('ct'), tag, submitUntil: sub, voteFrom: from, voteUntil: to, status: 'active', createdAt: Date.now(), podium: null, minArtists: min };
-    list().push(c);
-    notifyCrew(`🏆 Contest ${tag} aperto! Iscrivi fino a ${MAX_ENTRIES} foto entro ${dayW(sub)}: le battaglie navali iniziano ${dayW(from)} (si parte con almeno ${min} tatuatori).`);
-    IM.save(); IM.renderChips(); IM.sfx('pop');
-    IM.toast(`Contest <b>${IM.esc(tag)}</b> lanciato! Ho avvisato tutti i tatuatori.`, 'trophy');
-    IM.go('contest', { id: c.id });
+    const from = new Date(f.from.value).getTime(), sub = from - f.shut.value * MIN; if (!from) return IM.toast('Scegli il giorno e l\'ora.', 'info');
+    if (sub < now() + 5 * MIN) return IM.toast('Lascia almeno cinque minuti per iscriversi: sposta l\'ora più avanti.', 'info');
+    launch({ tag: f.tag.value, subTs: sub, fromTs: from, toTs: from + f.dur.value * MIN, minArtists: Math.max(2, Math.min(60, parseInt(f.min.value, 10) || 4)) });
   };
 
-  /* ---------- la battaglia navale ---------- */
-  let B = null; // stato della battaglia aperta
-  const myPairs = (cid) => {
-    if (!online()) {
-      const me = IM.userId();
-      const mineD = (D().duels || []).filter((d) => d.contestId === cid && d.uid === me);
-      return { set: new Set(mineD.map((d) => d.a + '|' + d.b)), today: mineD.filter((d) => d.day === today()).length };
-    }
-    return null;
-  };
-  // due foto con lo stesso disegno (succede solo con i disegni della demo) non si sfidano
-  const look = (e) => { const w = IM.work(e.workId); return w ? (w.img || w.style + '|' + w.motif) : e.id; };
-  const pickPair = () => {
-    const pool = B.pool;
-    let best = null;
-    for (let k = 0; k < 60 && !best; k++) {
-      const i = Math.floor(Math.random() * pool.length); let j = Math.floor(Math.random() * (pool.length - 1)); if (j >= i) j++;
-      const a = pool[i], b = pool[j], key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-      if (!B.voted.has(key) && look(a) !== look(b)) best = [a, b];
-    }
-    if (!best) {
-      for (let i = 0; i < pool.length && !best; i++) for (let j = i + 1; j < pool.length && !best; j++) {
-        const a = pool[i], b = pool[j], key = a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id;
-        if (!B.voted.has(key) && look(a) !== look(b)) best = Math.random() < 0.5 ? [a, b] : [b, a];
-      }
-    }
-    return best;
-  };
+  /* ---------- la battaglia dal vivo ---------- */
   IM.A.ctBattle = async (el) => {
-    const c = CT.get(el.dataset.id); if (!c || CT.phase(c) !== 'voto') return;
-    if (IM.role() === 'visitor') { IM.requireAccount('Per votare nelle battaglie serve un account.'); return; }
-    const pool = CT.entriesOf(c.id, true).filter((e) => !isMine(e));
-    if (pool.length < 2) { IM.toast('Servono almeno due foto in gara per iniziare.', 'info'); return; }
-    B = { c, pool, voted: new Set(), today: 0, busy: false, n: 0, timer: null };
-    const loc = myPairs(c.id);
-    if (loc) { B.voted = loc.set; B.today = loc.today; }
-    else {
-      const rows = await IM.cloud.ctPairs(c.id);
-      (rows || []).forEach((r) => { B.voted.add(r.pa + '|' + r.pb); if (r.pday === today()) B.today++; });
-    }
-    openBattle();
-  };
-  let V = null; // la scena disegnata (js/battaglia.js)
-  const openBattle = () => {
-    closeBattle();
-    const w = document.createElement('div');
-    w.id = 'battle'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Battaglia navale');
-    w.innerHTML = `<div class="bt-top"><div><b class="pirate">Battaglia ${IM.esc(B.c.tag)}</b><small class="bt-count"></small></div><button class="icon-btn bt-x" aria-label="Chiudi">${IM.ico('x')}</button></div>
-      <p class="bt-ask">Quale tatuaggio ti piace di più? <b>Tocca la sua nave!</b></p>
-      <div class="bt-sea"><button class="bt-hit h1" data-side="1" aria-label="Vota il primo tatuaggio"></button><button class="bt-hit h0" data-side="0" aria-label="Vota il secondo tatuaggio"></button></div>
-      <p class="bt-foot">Foto anonime e navi tutte uguali: i nomi si scoprono a fine contest.</p>`;
-    document.body.appendChild(w);
-    document.documentElement.classList.add('battle-open');
-    w.querySelector('.bt-x').addEventListener('click', closeBattle);
-    w.querySelector('.bt-sea').addEventListener('click', (e) => {
-      const b = e.target.closest('.bt-hit'); if (!b || !V) return;
-      if (!V.busy() && !B.busy) vote(+b.dataset.side); else V.skip(); // un tocco durante l'animazione la fa correre
+    const c = CT.get(el.dataset.id); if (!c || CT.phase(c) !== 'voto' || busy) return; busy = true; IM.closeModal(); IM.sfx('pop');
+    let L = await live(c); busy = false; if (!L) return IM.toast('Connessione assente: riprova tra un attimo.', 'info'); if (L.fase !== 'voto') { if (L.fase === 'finito') proclaimDue(); IM.refresh(); return IM.toast(L.fase === 'pochi' ? 'Non ci sono abbastanza tatuatori in gara.' : L.fase === 'attesa' ? 'Ancora un attimo: si parte tra pochissimo.' : 'Le battaglie sono finite: guarda il podio.', 'info'); }
+    const sums = {}, given = {}, wait = {}, crew = {}; let err = '', errT = 0, sending = null, timer = 0, open = true, pairOf = {};
+    const learn = (d) => { if (!d) return; L = d; if (d.fase === 'voto') { sums[d.slot] = d.sum; given[d.slot] = Math.max(given[d.slot] || 0, d.mine || 0); pairOf[d.slot] = d.pair; if (d.next) pairOf[d.slot + 1] = d.next; } }; learn(L);
+    const pend = (k) => wait[k] || (wait[k] = [0, 0]), entry = (id) => entries().find((e) => e.id === id), used = (k) => (given[k] || 0) + pend(k)[0] + pend(k)[1];
+    // i tocchi si raccolgono per mezzo secondo e partono insieme
+    const send = async (k) => {
+      if (sending) { await sending; } const w = pend(k), go = [0, 1].filter((i) => w[i] > 0); if (!go.length) return;
+      sending = (async () => { for (const i of go) { const n = w[i], id = pairOf[k][i]; if (!online()) { gifts().push({ c: c.id, f: c.fromTs, k, e: id, n }); w[i] -= n; learn(demoLive(c)); if (!c.prova) { S.game.coins -= n; IM.renderCoins(); } IM.save(); continue; } const r = await IM.cloud.ct.tap(c.id, k, id, n); w[i] -= n; if (r.ok) { learn(r.d); if (r.d.coins != null) IM.gained(0, null, { coins: r.d.coins, xp: r.d.xp }); } else { err = r.msg; errT = Date.now(); } } })(); await sending; sending = null;
+    };
+    const poll = setInterval(async () => { if (!open || document.hidden || sending) return; const d = await live(c); if (open && !sending) learn(d); }, 2000);
+    const fighters = async (pr) => { const need = pr.filter((id) => !crew[id]); if (need.length) (await IM.cap.crew(need.map((id) => row2(Object.assign({ id }, entry(id)))))).forEach((f) => { crew[f.entryId] = f; }); return pr.map((id) => crew[id]); };
+    const label = (id) => esc(row2(Object.assign({ id }, entry(id))).name), left10 = (k) => Math.max(0, MAX - used(k));
+    IM.bt.arena({
+      title: nameOf(c), first: () => Math.floor((now() - L.from) / LEN), time: (k) => (now() - L.from - k * LEN) / 1000, count: (k) => (k === L.slots - 1 && L.slots > 2 ? 'Finale' : `Battaglia ${k + 1} di ${L.slots}`) + (c.prova ? ', dobloni finti' : ''),
+      fight: async (k, early) => {
+        if (k >= L.slots) return null; for (let i = 0; i < 8 && !pairOf[k] && open; i++) { if (early && i) return null; learn(await live(c)); if (L.fase === 'finito' || L.fase === 'pochi') return null; if (!pairOf[k]) await new Promise((r) => setTimeout(r, 350)); }
+        if (!pairOf[k]) return early ? null : 'again'; const [a, b] = await fighters(pairOf[k]); return { a: Object.assign({}, a, { own: isMine(entry(pairOf[k][0]) || {}) }), b: Object.assign({}, b, { own: isMine(entry(pairOf[k][1]) || {}) }), seed: c.id + ':' + k, finale: k === L.slots - 1 };
+      },
+      sums: (k) => { const v = sums[k] || [0, 0], w = pend(k); return [v[0] + w[0], v[1] + w[1]]; },
+      tap: (k, i) => {
+        const e = entry((pairOf[k] || [])[i]); if (!e) return 'Un attimo…'; if (IM.role() === 'visitor') return 'Per dare dobloni serve un account gratuito: chiudi e tocca <b>Iscriviti ora</b>.';
+        if (isMine(e)) return 'Questa è la tua nave: i dobloni te li danno gli altri!'; const n = tooNew(c); if (n) return `Il tuo account è nuovo: potrai dare dobloni da <b>${n}</b>.`;
+        if (used(k) >= MAX) return `Hai già dato ${MAX} dobloni in questa battaglia.`; const w = pend(k); if (!c.prova && S.game.coins - w[0] - w[1] < 1) return 'Hai finito i dobloni: ne trovi nel forziere del giorno.'; w[i]++; clearTimeout(timer); timer = setTimeout(() => send(k), 500); return true;
+      },
+      foot: (k) => { if (Date.now() - errT < 3500) return esc(err); const p = pairOf[k] || [], own = p.some((id) => isMine(entry(id) || {})); if (own) return 'Stai combattendo! Chiama a raccolta chi ti segue.'; if (IM.role() === 'visitor') return 'Tocca la nave che ti piace. Per dare dobloni serve un account gratuito.'; return `Ogni tocco è un doblone${c.prova ? ' finto' : ' al tatuatore'}. Te ne restano <b>${left10(k)}</b> per questa battaglia.`; },
+      last: async (k) => { clearTimeout(timer); await send(k); while (open && (now() - L.from - k * LEN) / 1000 < 65.2) await new Promise((r) => setTimeout(r, 150)); for (let i = 0; i < 3; i++) { const d = await live(c); if (d) { learn(d); break; } } return sums[k] || [0, 0]; },
+      card: (k, w, v) => { const nx = pairOf[k + 1], p = pairOf[k], more = k + 1 < L.slots; return `<span class="bs-crown">${w < 0 ? '🤝' : '👑'}</span><small>${w < 0 ? 'Finisce' : 'Vince la battaglia'}</small><b class="pirate">${w < 0 ? 'Pareggio' : label(p[w])}</b><p>${v[0]} a ${v[1]} ${v[0] + v[1] === 1 ? 'doblone' : 'dobloni'}</p><p class="ar-next">${!more ? 'Era l\'ultima: adesso il podio.' : nx ? `Tra poco <b>${label(nx[0])}</b> contro <b>${label(nx[1])}</b>` : k + 1 === L.slots - 1 && L.slots > 2 ? 'Tra poco la <b>finale</b> tra i primi due!' : 'La prossima sta arrivando…'}</p>`; },
+      over: () => `<span class="bs-crown">🏆</span><small>${esc(nameOf(c))}</small><b class="pirate">Contest finito!</b><p>I dobloni sono contati: guarda chi ha vinto.</p><div class="row-btns"><button class="btn primary" data-x="podio">Vai al podio</button><button class="btn" data-x="close">Chiudi</button></div>`,
+      action: (x, close) => { close(); if (x === 'podio') { IM.go('contest', { id: c.id }); if (IM.isMobile()) IM.setSheet('full'); } },
+      end: () => { open = false; clearInterval(poll); clearTimeout(timer); send(L.slot); proclaimDue(); if (IM.top().v === 'contest') IM.refresh(); if (IM.coins && IM.coins.on && IM.coins.on() && !c.prova) IM.coins.sync(); }
     });
-    const mine2 = B;
-    IM.bt.vote(w.querySelector('.bt-sea')).then((v) => { if (B !== mine2 || !w.isConnected) { v.stop(); return; } V = v; nextDuel(); });
   };
-  const closeBattle = () => {
-    const w = document.getElementById('battle'); if (V) { V.stop(); V = null; } if (w) w.remove();
-    document.documentElement.classList.remove('battle-open');
-    if (B && B.n) { IM.refresh(); }
-  };
-  const countText = () => `Battaglia ${B.n + 1} · oggi ${B.today}/${MAX_DAY}`;
-  const nextDuel = () => {
-    const w = document.getElementById('battle'); if (!w || !V) return;
-    B.busy = false;
-    if (B.today >= MAX_DAY) return endBattle(`Oggi hai fatto ${MAX_DAY} battaglie: torna domani! ⚓`);
-    const pair = pickPair();
-    if (!pair) return endBattle('Hai votato tutte le sfide di questo contest. Grazie, capitano! ⚓');
-    B.pair = pair;
-    w.querySelector('.bt-count').textContent = countText();
-    V.next(pair.map((e) => IM.work(e.workId)));
-  };
-  const endBattle = (msg) => {
-    const w = document.getElementById('battle'); if (!w) return;
-    if (V) { V.stop(); V = null; }
-    w.querySelector('.bt-sea').innerHTML = `<div class="bt-end"><b class="pirate">${msg}</b><small>Hai fatto ${B.n} ${B.n === 1 ? 'battaglia' : 'battaglie'} in questa sessione.</small><button class="btn primary" data-close="1">Torna al contest</button></div>`;
-    w.querySelector('.bt-ask').textContent = '';
-    w.querySelector('[data-close]').addEventListener('click', closeBattle);
-  };
-  const vote = async (side) => {
-    const w = document.getElementById('battle'); if (!w || !B.pair || !V) return;
-    B.busy = true; const mine3 = B;
-    const win = B.pair[side], lose = B.pair[1 - side];
-    const key = win.id < lose.id ? win.id + '|' + lose.id : lose.id + '|' + win.id;
-    B.voted.add(key);
-    // il voto parte subito; l'animazione intanto racconta la battaglia
-    let res;
-    if (online()) res = IM.cloud.ctVote(B.c.id, win.id, lose.id);
-    else {
-      const arr = D().duels || (D().duels = []);
-      arr.push({ contestId: B.c.id, a: key.split('|')[0], b: key.split('|')[1], winner: win.id, uid: IM.userId(), day: today(), t: Date.now() });
-      IM.save();
-      res = Promise.resolve({ ok: true, n: B.today + 1 });
-    }
-    const show = V.fire(side);
-    const r = await res; if (B !== mine3) return;
-    if (!r.ok) {
-      IM.toast(IM.esc(r.msg || 'Voto non salvato.'), 'info');
-      if (/giorni|chiuse|non esiste|60 battaglie/i.test(r.msg || '')) { closeBattle(); IM.refresh(); return; }
-      await show; if (B === mine3 && V) { B.n++; nextDuel(); }
-      return;
-    }
-    B.today = r.n;
-    const pt = await show; if (B !== mine3 || !V) return;
-    // online il doblone lo mette il database insieme al voto: qui arriva solo il saldo nuovo
-    const at = w.querySelector('.bt-sea').getBoundingClientRect(), p = { x: at.left + pt.x, y: at.top + pt.y }; if (IM.coins && IM.coins.on()) IM.coins.sync(1, p); else IM.earn(1, p);
-    B.n++; const cnt = w.querySelector('.bt-count'); if (cnt) cnt.textContent = countText(); nextDuel();
-  };
-
-  CT.closeBattle = () => closeBattle();
+  CT.closeBattle = () => { if (IM.bt && IM.bt.close) IM.bt.close(); };
 
   /* ---------- dati della demo ---------- */
   CT.seed = (d) => {
-    // i contest di prova seguono la data di oggi: li ricreo quando quelli vecchi sono scaduti da più di 7 giorni
-    if (d.contests && (d.contests.some((c) => !c.demo) || d.contests.some((c) => c.voteUntil >= add(today(), -7)))) return;
-    const t = today();
-    d.contests = []; d.entries = []; d.duels = [];
-    const used = new Set();
-    const pickWorks = (tag, n) => {
-      const per = {}, out = [];
-      const ws = d.works.filter((w) => !w.sketch && !used.has(w.id) && w.studioId && w.studioId !== 's01');
-      const pref = ws.filter((w) => w.tag === tag).concat(ws.filter((w) => w.tag !== tag));
-      for (const w of pref) { const k = w.artistId || w.studioId; if ((per[k] || 0) >= 1) continue; per[k] = 1; used.add(w.id); out.push(w); if (out.length >= n) break; }
-      return out;
-    };
-    const mk = (id, tag, sub, from, to, n, pend) => {
-      const c = { id, tag, submitUntil: sub, voteFrom: from, voteUntil: to, status: 'active', createdAt: Date.now(), podium: null, demo: true };
-      d.contests.push(c);
-      pickWorks(tag, n).forEach((w, i) => d.entries.push({ id: id + '-e' + i, contestId: id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: null, status: i < n - pend ? 'approved' : 'pending', t: Date.now() - i * 3600000 }));
-      return c;
-    };
-    // battaglie finte (con un po' di gusto: alcune foto piacciono di più)
-    const fakeDuels = (c, k) => {
-      const es = d.entries.filter((e) => e.contestId === c.id && e.status === 'approved');
-      const like = {}; es.forEach((e) => { like[e.id] = 0.5 + Math.random(); });
-      const seen = new Set();
-      for (let i = 0; i < k; i++) {
-        const a = es[Math.floor(Math.random() * es.length)], b = es[Math.floor(Math.random() * es.length)];
-        if (!a || !b || a === b) continue;
-        const u = 'u-voto' + (i % 40), key = (a.id < b.id ? a.id + '|' + b.id : b.id + '|' + a.id);
-        if (seen.has(u + key)) continue; seen.add(u + key);
-        const win = Math.random() < like[a.id] / (like[a.id] + like[b.id]) ? a : b;
-        d.duels.push({ contestId: c.id, a: key.split('|')[0], b: key.split('|')[1], winner: win.id, uid: u, day: c.voteFrom, t: Date.now() });
-      }
-    };
-    fakeDuels(mk('ct-demo-fine', '#fineline', add(t, -5), add(t, -4), add(t, -2), 8, 0), 260);
-    fakeDuels(mk('ct-demo-black', '#blackwork', add(t, -1), t, add(t, 1), 10, 0), 120);
-    mk('ct-demo-jap', '#japanese', add(t, 4), add(t, 5), add(t, 6), 4, 1);
+    const t = Date.now(), G = Math.floor(t / LEN) * LEN; delete d.duels;
+    // i contest di prova seguono l'orologio: a ogni apertura uno è dal vivo da pochi minuti
+    const mk = (id, tag, sub, from, min, n, pend, x) => { let c = (d.contests || (d.contests = [])).find((y) => y.id === id); if (!c || !c.fromTs) { d.contests = d.contests.filter((y) => y.id !== id); d.entries = (d.entries || []).filter((e) => e.contestId !== id); c = { id, tag, status: 'active', demo: true, minArtists: 2 }; d.contests.push(c); pickWorks(tag, n).forEach((w, i) => d.entries.push({ id: id + '-e' + i, contestId: id, workId: w.id, studioId: w.studioId || null, artistId: w.artistId || null, uid: null, status: i < n - pend ? 'approved' : 'pending', t: t - i * HOUR })); } if (c.status === 'cancelled') return; if (!x || !c.fromTs || endOf(c) < t || c.subTs < t && x === 2) { Object.assign(c, { subTs: sub, fromTs: from, toTs: from + min * MIN, podium: null }); days(c); } };
+    const used = new Set((d.entries || []).map((e) => e.workId)), pickWorks = (tag, n) => { const per = {}, out = [], ws = d.works.filter((w) => !w.sketch && !used.has(w.id) && w.studioId && w.studioId !== 's01' && w.style !== 'piercing'); for (const w of ws.filter((y) => y.tag === tag).concat(ws.filter((y) => y.tag !== tag))) { const k = w.artistId || w.studioId, l = w.img || w.style + '|' + w.motif; if (per[k] || per[l]) continue; per[k] = per[l] = 1; used.add(w.id); out.push(w); if (out.length >= n) break; } return out; };
+    mk('ct-demo-fine', '#fineline', t - 2 * DAY - HOUR, t - 2 * DAY, 30, 8, 0); mk('ct-demo-black', '#blackwork', G - 4 * LEN - 10 * MIN, G - 4 * LEN, 120, 9, 0, 1); mk('ct-demo-jap', '#japanese', t + 3 * DAY, t + 3 * DAY + 10 * MIN, 60, 4, 1, 2);
+    if (d.tifo) d.tifo = d.tifo.filter((g) => d.contests.some((c) => c.id === g.c && c.fromTs === g.f));
   };
 
-  CT.init = () => {
-    proclaimDue();
-    setTimeout(CT.check, 3500);
-    setInterval(() => { proclaimDue(); }, 5 * 60000);
-  };
+  const chips0 = IM.renderChips; IM.renderChips = () => { chips0(); CT.strip(); };
+  CT.init = () => { proclaimDue(); setTimeout(CT.check, 3500); setInterval(beat, 1000); setInterval(proclaimDue, 60000); };
 })();
 
 })();
@@ -10835,7 +10644,7 @@ window.IM = window.IM || {};
   const NAME = { inizio: 'Quelli che avevi già', forziere: 'Forziere del giorno', bottiglia: 'Messaggio in bottiglia', tesoro: 'La X del tesoro', studio: 'Studio scoperto', salvato: 'Studio nel Bottino', artista: 'Tatuatore scoperto', segui: 'Tatuatore seguito',
     rotta: 'Tour seguito', stile: 'Stile provato', regione: 'Regione visitata', mipiace: 'Tatuaggio nel Bottino', bacheca: 'Idea salvata', fiera: 'Convention segnata', gusti: 'I tuoi stili', sbarco: 'Benvenuto a bordo', prenotazione: 'Prima prenotazione',
     chat: 'Primo messaggio', richiesta: 'Prima richiesta', ticket: 'Prima segnalazione', cura: 'Cura del tatuaggio', 'cura-fine': 'Cura finita', invitato: 'Invito di un amico', amici: 'Un amico a bordo', impresa: 'Impresa', voto: 'Battaglia votata',
-    bottega: 'Comprato nella Baia', nave: 'Nave più grande', vernice: 'Vernice per la nave', nome: 'Nome della nave', stemma: 'Stemma sulla vela', ricamo: 'Ricamo', timbro: 'Timbro di uno studio', dono: 'Donati a un lavoro', 'dono-ricevuto': 'Ricevuti per un lavoro' };
+    bottega: 'Comprato nella Baia', nave: 'Nave più grande', vernice: 'Vernice per la nave', nome: 'Nome della nave', stemma: 'Stemma sulla vela', ricamo: 'Ricamo', timbro: 'Timbro di uno studio', dono: 'Donati a un lavoro', 'dono-ricevuto': 'Ricevuti per un lavoro', contest: 'Dati in un contest', 'contest-ricevuto': 'Ricevuti in un contest', cassa: 'Messi nella cassa dello studio' };
   let hist = null;
   const load = async () => { const { data, error } = await IM.cloud.sb.rpc('coin_history'); if (error) throw error; hist = data || []; };
   const about = (x) => { const o = x.kind === 'studio' || x.kind === 'salvato' ? IM.studio(x.ref) : x.kind === 'artista' || x.kind === 'segui' || x.kind === 'rotta' ? IM.artist(x.ref) : x.kind === 'regione' ? IM.geo.regionById(x.ref) : x.kind === 'impresa' ? (IM.ACH.find((a) => a.id === x.ref) || {}) : x.kind === 'bottega' && IM.cap && IM.cap.mine() ? IM.cap.mine().own.find((i) => i.id === x.ref) : x.kind === 'nave' ? IM.navi.SHIPS[+x.ref] : null; return o ? o.name || o.n || '' : ''; };
@@ -12612,7 +12421,7 @@ window.IM = window.IM || {};
   };
   C.afterStart = () => {
     bootUI(null);
-    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.0';
+    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.1';
     let after = null; try { after = sessionStorage.getItem('inkmap.after'); sessionStorage.removeItem('inkmap.after'); } catch (e) { /* niente */ }
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
@@ -12947,13 +12756,20 @@ window.IM = window.IM || {};
     await IM.coins.sync();
     return { ok: true, total: data };
   };
-  // contest: i voti delle battaglie e la classifica li tiene il database (vedi supabase/contest.sql)
-  const ctMsg = (error) => (/votare|voti|contest|sfida|foto|battaglie|account|classifica/i.test(error.message || '') ? error.message : errText(error));
-  C.ctVote = async (cid, win, lose) => {
-    const { data, error } = await sb.rpc('contest_vote', { p_contest: cid, p_win: win, p_lose: lose });
-    return error ? { ok: false, msg: ctMsg(error) } : { ok: true, n: data };
+  // contest dal vivo: battaglie, dobloni e podio li tiene il database (vedi supabase/arena.sql)
+  const ctMsg = (error) => (error.code === 'P0001' ? error.message : errText(error));
+  C.ct = {
+    live: async (cid) => { const { data, error } = await sb.rpc('contest_live', { p_contest: cid }); if (error) { console.warn('InkyRoad: contest', error.message); return null; } return data; },
+    rank: async (cid) => { const { data, error } = await sb.rpc('contest_rank', { p_contest: cid }); return error ? null : data; },
+    tap: async (cid, slot, entry, n) => { const { data, error } = await sb.rpc('contest_tap', { p_contest: cid, p_slot: slot, p_entry: entry, p_n: n }); return error ? { ok: false, msg: ctMsg(error) } : { ok: true, d: data }; },
+    close: async (cid) => { const { data, error } = await sb.rpc('contest_close', { p_contest: cid }); if (error || !data) return null; const c = (D().contests || []).find((x) => x.id === cid); if (c) { c.podium = scrub(data); settle('contests', cid); } return data; },
+    // iscrive un tatuaggio al posto di quello di prima: il database toglie il vecchio e scrive il nuovo
+    enter: async (cid, wid) => {
+      const { data, error } = await sb.rpc('contest_enter', { p_contest: cid, p_work: wid }); if (error) return { ok: false, msg: ctMsg(error) };
+      const w = IM.work(wid) || {}, arr = D().entries; for (let i = arr.length - 1; i >= 0; i--) { const e = arr[i]; if (e.contestId === cid && (e.artistId || null) === (w.artistId || null) && (w.artistId || (e.studioId || null) === (w.studioId || null))) { snapOf('entries').delete(e.id); arr.splice(i, 1); } }
+      await reloadDoc('entries', data); return { ok: true, id: data };
+    }
   };
-  C.ctPairs = async (cid) => { if (!me) return []; const { data, error } = await sb.rpc('contest_my_pairs', { p_contest: cid }); return error ? [] : data; };
   /* ---------- QR degli studi e «porta un amico» ---------- */
   C.qrHit = (sid) => { sb.rpc('qr_hit', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkyRoad: scansione QR non contata', error.message); }); };
   C.qrRanks = async () => {
@@ -13055,7 +12871,7 @@ window.IM = window.IM || {};
   // catalogo: «Ordina» conta un contatto per il negozio
   C.shopOrder = (sid) => { if (!me) return; settle('shops', sid); sb.rpc('shop_order', { p_sid: sid }).then(({ error }) => { if (error) console.warn('InkyRoad: ordine non contato', error.message); }); };
 
-  C.ctBoard = async (cid) => { const { data, error } = await sb.rpc('contest_board', { p_contest: cid }); if (error) { console.warn('InkyRoad: classifica', error.message); return null; } return scrub(data); };
+
   C.convJoin = async (id, join) => {
     settle('conventions', id);
     const { data, error } = await sb.rpc('conv_join', { p_id: id, p_join: join });
@@ -13602,12 +13418,12 @@ window.IM = window.IM || {};
       go: () => { root('explore'); sheet('peek'); }, at: () => $('#chips [data-a="walkins"]'), click: true },
     { t: 'Segui i guest artist', s: 'Apri il tour di un guest artist e vedi le sue tappe, unite da una rotta tratteggiata.',
       go: () => { role('client'); root('guests'); sheet('half'); }, at: () => $('#panel [data-a="tour"]'), click: true },
-    { t: 'Il contest della settimana', s: 'Ogni contest ha uno stile. I tatuatori iscrivono le foto, e tu scegli il tatuaggio più bello.',
-      go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#panel .ct-banner .btn'), click: true },
-    { t: 'Battaglia navale!', s: 'Due navi, due tatuaggi anonimi. Tocca la nave con quello che ti piace: spara e l\'altra affonda!',
+    { t: 'Contest dal vivo', s: 'I tatuatori si sfidano uno contro uno, ognuno con un tatuaggio solo. Quando c\'è un contest te lo dice la barra in alto.',
+      go: () => { role('client'); clearFilters(); root('explore'); sheet('full'); }, at: () => $('#panel .ct-banner .btn') },
+    { t: 'Battaglia navale!', s: 'Un minuto di cannonate. Tocca la nave con il tatuaggio che ti piace: ogni tocco è un doblone al suo tatuatore.',
       go: () => { role('client'); IM.go('contest', { id: 'ct-demo-black' }); sheet('full'); }, at: () => $('#panel [data-a="ctBattle"]'), click: true,
-      after: async (tk) => { await wait(1500, tk); const s = $('#battle .bt-hit.h0'); if (s) { cur = s; follow(); await wait(900, tk); tap(); cur = null; s.click(); } } },
-    { t: 'Il vincitore', s: 'A fine contest c\'è il podio. Il vincitore ha la corona sulla mappa per una settimana.',
+      after: async (tk) => { await wait(4200, tk); const s = $('#bt-show .ar-hit.a'); if (s) { cur = s; follow(); await wait(900, tk); for (let i = 0; i < 3; i++) { tap(); s.click(); await wait(500, tk); } cur = null; } } },
+    { t: 'Il vincitore', s: 'Vince chi ha raccolto più dobloni: podio e corona sulla mappa per una settimana.',
       go: () => { role('client'); IM.go('contest', { id: 'ct-demo-fine' }); sheet('full'); }, at: () => $('#panel .ct-podium') },
     { t: 'Crea il tuo account', s: 'Con un account gratuito prenoti, chatti, voti e raccogli dobloni. Buon viaggio, marinaio! ⚓',
       go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="auth"]') }
@@ -13634,7 +13450,7 @@ window.IM = window.IM || {};
       go: () => { role('studio'); mtab('art'); sheet('full'); }, at: () => $('#panel form[data-form="addArtist"]') },
     { t: 'La tua scheda', s: 'Scrivi la descrizione, gli hashtag dei tuoi stili e gli orari di apertura.',
       go: () => { role('studio'); mtab('card'); sheet('full'); }, at: () => $('#panel input[name="tags"]') },
-    { t: 'Il contest', s: 'Quando si apre un contest il bottone lampeggia. Tocca una foto per iscriverla: fino a due per tatuatore.',
+    { t: 'Il contest', s: 'Quando si apre un contest te lo dice la barra in alto. Tocca il tatuaggio con cui vuoi combattere: uno solo.',
       go: () => { role('studio'); IM.go('contest', { id: 'ct-demo-jap' }); sheet('full'); }, at: () => $('#panel [data-a="ctToggle"]'), click: true },
     { t: 'Battaglie e corona', s: 'I clienti votano con le battaglie navali, a foto anonime. Chi vince ha la corona sulla mappa.',
       go: () => { role('studio'); IM.go('contest', { id: 'ct-demo-fine' }); sheet('full'); }, at: () => $('#panel .ct-podium') },
@@ -13664,7 +13480,7 @@ window.IM = window.IM || {};
       go: () => { role('studio'); mtab('qr'); sheet('full'); }, at: () => $('#panel .qr-showbtn') },
     { t: 'Un posto per ognuno', s: 'Ci sono i clienti, i tatuatori e i loro studi, i piercer, lo staff, i guest, le scuole, i negozi di materiale e chi organizza le convention.',
       go: () => { role('visitor'); root('me'); sheet('full'); }, at: () => $('#panel [data-a="auth"]') },
-    { t: 'I dobloni', s: 'Nell\'app si raccolgono dobloni d\'oro: si regalano ai tatuatori come «mi piace» e servono per votare nei contest.',
+    { t: 'I dobloni', s: 'Nell\'app si raccolgono dobloni d\'oro: si regalano ai tatuatori come «mi piace» e nelle battaglie dei contest.',
       go: () => { role('client'); root('log'); sheet('half'); }, at: () => $('#coin-counter') },
     { t: 'Ora la tua parte', s: 'Adesso ti mostro come funziona InkyRoad per te. ⚓',
       go: () => { role('visitor'); root('explore'); sheet('peek'); IM.map.home(); } }
@@ -14815,8 +14631,9 @@ window.IM = window.IM || {};
 ;(function () {
 /* InkyRoad — le battaglie navali, disegnate come un cartone animato su una tela.
    Due usi, stesso motore:
-   - BT.vote(...)  le votazioni: due navi uguali, due tatuaggi anonimi. Si tocca la preferita, spara e l'altra affonda.
-   - BT.show(...)  la finale di un contest già deciso: navi vere, capitani a bordo, mosse speciali e il tatuaggio che prende vita.
+   - BT.arena(...) la battaglia dal vivo dei contest: un minuto di fuoco, chi guarda tocca una nave e le dà dobloni.
+   - BT.show(...)  la stessa battaglia da sola: prova contro un capitano di fantasia, oppure replica di una finale.
+   Il tatuaggio sta su una vela quadrata grande uguale su tutte le navi: la nave più grossa non lo mostra meglio.
    Le navi sono immagini preparate una volta (NV.pic): a ogni fotogramma si spostano e basta. Fumo, schegge, onde e parole
    si disegnano qui. Chi ha chiesto meno movimento vede la stessa storia senza scosse né lampi. */
 'use strict';
@@ -14836,9 +14653,9 @@ window.IM = window.IM || {};
     const cv = document.createElement('canvas'); cv.className = 'bt-cv'; host.prepend(cv);
     const c = cv.getContext('2d'), soft = calm();
     const s = { cv, c, W: 0, H: 0, t: 0, speed: 1, ships: [], parts: [], fly: [], words: [], over: [], shake: 0, flash: 0, dark: 0, lines: 0, rays: 0, zoom: 1, fx: 0.5, fy: 0.5, live: true, soft, ink: [], tent: [], big: null, sky: sky || 'sera' };
-    // quanti punti disegnare: al massimo un milione e mezzo, e meno se il telefono fatica
+    // quanti punti disegnare: al massimo un milione e un quarto, e meno se il telefono fatica
     let ease = 1, slow = 0;
-    const size = () => { const r = host.getBoundingClientRect(), d = Math.max(0.7, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1.5e6 / Math.max(1, r.width * r.height))) * ease); s.W = r.width; s.H = r.height; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); s.d = d; s.port = r.height > r.width * 0.95; if (s.place) s.place(); };
+    const size = () => { const r = host.getBoundingClientRect(), d = Math.max(0.7, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1.25e6 / Math.max(1, r.width * r.height))) * ease); s.W = r.width; s.H = r.height; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); s.d = d; s.port = r.height > r.width * 0.95; if (s.place) s.place(); };
     s.size = size; size(); window.addEventListener('resize', size);
     // tempo della scena: le attese e i movimenti seguono il rallentatore
     const jobs = [];
@@ -14850,7 +14667,7 @@ window.IM = window.IM || {};
       if (gap > 30 && gap < 250) { if (++slow > 45 && ease > 0.55) { ease *= 0.8; slow = 0; size(); } } else if (slow > 0) slow -= 0.5; const dt = real * s.speed; s.t += dt; s.dt = dt;
       for (let i = jobs.length - 1; i >= 0; i--) { const j = jobs[i]; if (j.at != null) { if (s.t >= j.at) { jobs.splice(i, 1); j.ok(); } } else { const k = Math.min(1, (s.t - j.t0) / j.d), e = j.ez(k); Object.keys(j.to).forEach((p) => { j.o[p] = j.from[p] + (j.to[p] - j.from[p]) * e; }); if (k >= 1) { jobs.splice(i, 1); j.ok(); } } }
       s.shake = Math.max(0, s.shake - real * 34); s.flash = Math.max(0, s.flash - real * 4.2);
-      paint(s); requestAnimationFrame(loop);
+      try { paint(s); } catch (e) { if (!s.bad) { s.bad = 1; console.warn('InkyRoad: battaglia', e); } } requestAnimationFrame(loop); // un fotogramma storto non ferma la scena
     };
     s.start = () => requestAnimationFrame((n) => { last = n; loop(n); });
     s.stop = () => { s.live = false; window.removeEventListener('resize', size); cv.remove(); };
@@ -14873,26 +14690,37 @@ window.IM = window.IM || {};
   const cloud = (c, x, y, w, f) => { const b = [[0, 0, 0.2], [0.22, -0.13, 0.25], [0.48, -0.06, 0.22], [0.68, 0.02, 0.17], [0.36, 0.02, 0.2]]; c.fillStyle = O; b.forEach((k) => { c.beginPath(); c.arc(x + k[0] * w, y + k[1] * w, k[2] * w * 0.62 + 3, 0, TAU); c.fill(); }); c.fillRect(x - 0.06 * w, y + 0.02 * w, w * 0.8, 0.11 * w + 3); c.fillStyle = f; b.forEach((k) => { c.beginPath(); c.arc(x + k[0] * w, y + k[1] * w, k[2] * w * 0.62, 0, TAU); c.fill(); }); c.fillRect(x - 0.05 * w, y + 0.02 * w, w * 0.78, 0.11 * w); c.fillRect(x + 0.05 * w, y - 0.08 * w, w * 0.56, 0.14 * w); };
 
   /* ---------- una nave in scena ---------- */
-  const newShip = (o) => Object.assign({ x: 0, y: 0, s: 1, flip: false, rot: 0, dy: 0, ox: 0, sx: 1, sy: 1, sink: 0, fall: 0, holes: [], glow: 0, phase: R(0, 6), hot: 0, show: 1, artOn: 1 }, o);
+  const newShip = (o) => Object.assign({ x: 0, y: 0, s: 1, flip: false, rot: 0, dy: 0, ox: 0, sx: 1, sy: 1, sink: 0, fall: 0, holes: [], marks: [], glow: 0, phase: R(0, 6), hot: 0, show: 1, artOn: 1 }, o);
   const toWorld = (a, x, y) => ({ x: a.x + a.ox + (a.flip ? -1 : 1) * x * a.s, y: a.y + a.dy + y * a.s });
   const drawShip = (s, a) => {
     const c = s.c, b = a.p.box, bob = Math.sin(s.t * 1.5 + a.phase); if (!a.show) return;
     c.save(); c.translate(a.x + a.ox, a.y + a.dy + bob * 3 + a.sink * b[3] * a.s * 1.06); c.rotate((a.flip ? -1 : 1) * a.rot + bob * 0.014); c.scale((a.flip ? -1 : 1) * a.s * a.sx, a.s * a.sy);
-    if (a.glow > 0) { c.save(); c.globalAlpha = a.glow * 0.7; const sp = a.p.spot, g = c.createRadialGradient(sp.x, sp.y, sp.r * 0.4, sp.x, sp.y, sp.r * 3.4); g.addColorStop(0, '#fff6c8'); g.addColorStop(1, 'rgba(255,211,77,0)'); c.fillStyle = g; c.fillRect(sp.x - sp.r * 3.4, sp.y - sp.r * 3.4, sp.r * 6.8, sp.r * 6.8); c.restore(); }
+    if (a.glow > 0) { c.save(); c.globalAlpha = a.glow * 0.7; const sp = a.sp || a.p.spot, g = c.createRadialGradient(sp.x, sp.y, sp.r * 0.4, sp.x, sp.y, sp.r * 3.4); g.addColorStop(0, '#fff6c8'); g.addColorStop(1, 'rgba(255,211,77,0)'); c.fillStyle = g; c.fillRect(sp.x - sp.r * 3.4, sp.y - sp.r * 3.4, sp.r * 6.8, sp.r * 6.8); c.restore(); }
     const im = a.img, iw = im ? im.width : 0, ih = im ? im.height : 0, cut = (a.p.deck - 4 - b[1]) / b[3];
     if (im && a.fall > 0) { // l'alberatura si spezza e cade, lo scafo resta
       c.save(); c.translate(b[0] + b[2] * 0.5, a.p.deck); c.rotate(-a.fall * 1.25); c.translate(-(b[0] + b[2] * 0.5), -a.p.deck); c.drawImage(im, 0, 0, iw, ih * cut, b[0], b[1], b[2], b[3] * cut); art(s, a); c.restore(); c.drawImage(im, 0, ih * cut, iw, ih * (1 - cut), b[0], b[1] + b[3] * cut, b[2], b[3] * (1 - cut));
     } else if (im) { c.drawImage(im, b[0], b[1], b[2], b[3]); art(s, a); }
     a.holes.forEach((h) => { c.fillStyle = O; star(c, h.x, h.y, h.r, h.r * 0.62, 9, h.a); c.fill(); c.fillStyle = '#120b08'; star(c, h.x, h.y, h.r * 0.68, h.r * 0.42, 9, h.a); c.fill(); });
-    if (a.hot > 0) { c.globalAlpha = a.hot * 0.5; c.globalCompositeOperation = 'source-atop'; }
+    a.marks.forEach((m) => { c.save(); c.translate(m.x, m.y); c.scale((a.flip ? -1 : 1) * m.z, m.z); const l = new Path2D((PI.LOGO[m.l] || PI.LOGO.teschio)[1]); c.lineWidth = 3; c.lineJoin = 'round'; c.strokeStyle = '#fff4dc'; c.stroke(l); c.fillStyle = '#1b1523'; c.fill(l, 'evenodd'); c.restore(); });
     c.restore();
   };
   const art = (s, a) => {
-    const c = s.c, k = a.p.spot; if (!k || !a.artOn) return;
-    c.save(); c.translate(k.x, k.y); if (a.flip) c.scale(-1, 1); disc(c, a.art, k.r, a.bg); c.restore();
+    const c = s.c, k = a.sp || a.p.spot; if (!k || !a.artOn) return;
+    // la vela si dipinge una volta sola e poi si piega col vento: ridisegnarla a ogni fotogramma pesa sui telefoni
+    const z = Math.min(520, Math.max(40, k.r * a.s * s.d)); if (!a.vela || Math.abs(a.velaZ - z) > 2) { const q = document.createElement('canvas'); q.width = Math.ceil(z * 2.6); q.height = Math.ceil(z * 2.8); const x = q.getContext('2d'); x.translate(z * 1.3, z * 1.56); cloth(x, a.art, z, a.bg, 0, true); a.vela = q; a.velaZ = z; }
+    const w = s.t * 2.1 + a.phase, u = k.r / a.velaZ; c.save(); c.translate(k.x, k.y - k.r); if (a.flip) c.scale(-1, 1); c.transform(1, Math.sin(w) * 0.012, Math.sin(w * 0.8) * 0.035, 1 + Math.sin(w * 1.3) * 0.012, 0, 0); c.drawImage(a.vela, -a.vela.width * u / 2, -0.56 * k.r, a.vela.width * u, a.vela.height * u); c.restore();
   };
-  // il tatuaggio nel suo tondo, con la cornice
-  const disc = (c, im, r, bg) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = bg || '#fff4dc'; c.fill(); if (im) { c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); const w = im.width || 100, h = im.height || 100, z = im.photo ? Math.max(2 * r / w, 2 * r / h) : 2 * r * 0.9 / Math.max(w, h); c.drawImage(im, -w * z / 2, -h * z / 2, w * z, h * z); c.restore(); } c.beginPath(); c.arc(0, 0, r, 0, TAU); c.lineWidth = Math.max(2.5, r * 0.07); c.strokeStyle = O; c.stroke(); };
+  // la vela del contest: un quadrato di tela gonfiato dal vento, con il tatuaggio stampato da bordo a bordo
+  const sail = (c, r, t) => { const u = Math.sin(t * 2.2) * r * 0.035; c.beginPath(); c.moveTo(-r, -r); c.lineTo(r, -r); c.quadraticCurveTo(r * 1.1 + u, 0, r * 1.02, r * 0.97); c.quadraticCurveTo(0, r * 1.1 + u, -r * 1.02, r * 0.97); c.quadraticCurveTo(-r * 1.1 + u, 0, -r, -r); c.closePath(); };
+  const cloth = (c, im, r, bg, t, yard) => {
+    const lw = Math.max(2.5, r * 0.05); c.lineJoin = 'round'; c.lineCap = 'round';
+    if (yard) { c.strokeStyle = O; c.lineWidth = lw * 0.8; c.beginPath(); c.moveTo(-r * 1.15, -r * 1.1); c.lineTo(0, -r * 1.5); c.lineTo(r * 1.15, -r * 1.1); c.stroke(); }
+    sail(c, r * 1.07, t); c.fillStyle = '#fff8e8'; c.fill(); c.lineWidth = lw; c.strokeStyle = O; c.stroke();
+    c.save(); sail(c, r * 0.985, t); c.clip(); c.fillStyle = bg || '#fff4dc'; c.fillRect(-r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
+    if (im) { const w = im.width || 100, h = im.height || 100, z = im.photo ? Math.max(2.16 * r / w, 2.16 * r / h) : 1.92 * r / Math.max(w, h); c.drawImage(im, -w * z / 2, -h * z / 2, w * z, h * z); }
+    c.fillStyle = 'rgba(43,26,16,.07)'; c.fillRect(-r * 1.2, r * 0.7, r * 2.4, r * 0.6); c.restore();
+    if (yard) { c.lineWidth = lw * 3.4; c.strokeStyle = O; c.beginPath(); c.moveTo(-r * 1.2, -r * 1.08); c.lineTo(r * 1.2, -r * 1.08); c.stroke(); c.lineWidth = lw * 1.7; c.strokeStyle = '#a8693a'; c.stroke(); }
+  };
   const star = (c, x, y, r1, r2, n, a = 0) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const r = i % 2 ? r2 : r1, q = a + i * Math.PI / n; c.lineTo(x + Math.cos(q) * r, y + Math.sin(q) * r); } c.closePath(); };
 
   /* ---------- fumo, schegge, schizzi, monete ---------- */
@@ -14929,6 +14757,8 @@ window.IM = window.IM || {};
   const SVGS = {
     squalo: `<path d="M8 54C18 30 52 16 92 34C88 46 74 54 58 58L70 70C50 72 24 66 8 54Z" fill="#7f95a5" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M40 28L48 6L60 26ZM8 54L-2 40L4 64ZM36 62L28 80L48 66Z" fill="#7f95a5" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M90 36L62 46L78 56Z" fill="#8e2430" stroke="${O}" stroke-width="2.500"/><path d="M88 37l-5 6l-4-3l-4 7l-4-4M77 55l-4-5l-4 2" fill="#fff" stroke="#fff" stroke-width="2"/><circle cx="66" cy="34" r="3.500" fill="${O}"/>`,
     ancora: `<g transform="translate(50 50) scale(3.500)"><path d="${PI.LOGO.ancora[1]}" fill="#8b98a3" fill-rule="evenodd" stroke="${O}" stroke-width="1.100" stroke-linejoin="round"/></g>`,
+    balena: `<path d="M12 60C-2 54 -6 40 -1 30C8 32 13 38 15 45C21 37 29 34 37 38C35 50 26 60 14 64Z" fill="#4a76a8" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M8 58C22 26 70 18 92 42C102 54 94 70 78 75C50 84 14 80 8 58Z" fill="#4a76a8" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M14 66C36 76 70 74 94 58C94 68 86 73 78 75C54 82 24 80 14 66Z" fill="#e9f3f5" stroke="${O}" stroke-width="2.500" stroke-linejoin="round"/><path d="M30 71v6M42 73v6M54 73v6M66 71v6" stroke="${O}" stroke-width="2"/><circle cx="80" cy="47" r="5" fill="#fff" stroke="${O}" stroke-width="2.500"/><circle cx="82" cy="48" r="2.300" fill="${O}"/><path d="M58 28C56 14 48 10 42 16M58 28C60 14 68 10 74 16M58 28V10" fill="none" stroke="${O}" stroke-width="7" stroke-linecap="round"/><path d="M58 28C56 14 48 10 42 16M58 28C60 14 68 10 74 16M58 28V10" fill="none" stroke="#bfe9f2" stroke-width="3.500" stroke-linecap="round"/>`,
+    gallina: `<path d="M44 78v14l-6 3M56 78v14l6 3" fill="none" stroke="${O}" stroke-width="4" stroke-linecap="round"/><path d="M26 60L6 42L12 56L0 58L12 66L4 74L28 72Z" fill="#f3ead8" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M24 62C22 44 40 40 54 46C58 32 60 22 72 20C86 20 88 34 82 44C82 66 66 80 48 80C34 80 26 74 24 62Z" fill="#fff" stroke="${O}" stroke-width="3.500" stroke-linejoin="round"/><path d="M64 22l-1-11l7 5l4-8l4 8l6-3l-2 11Z" fill="#d23b2b" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M85 28l14 5l-14 6Z" fill="#ff9a4a" stroke="${O}" stroke-width="3" stroke-linejoin="round"/><path d="M80 40c5 2 5 9 0 10c-4-2-4-8 0-10z" fill="#d23b2b" stroke="${O}" stroke-width="2.500"/><circle cx="76" cy="29" r="4" fill="#fff" stroke="${O}" stroke-width="2.500"/><circle cx="77" cy="29" r="1.800" fill="${O}"/><path d="M34 58c8-8 20-6 27 2c-6 9-20 9-27-2z" fill="#f3ead8" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>`,
     barile: `<path d="M24 18H76C88 36 88 64 76 82H24C12 64 12 36 24 18Z" fill="#b8742f" stroke="${O}" stroke-width="4"/><path d="M16 34H84M16 66H84" stroke="${O}" stroke-width="6"/><path d="M16 34H84M16 66H84" stroke="#8b98a3" stroke-width="2.500"/><text x="50" y="58" font-family="sans-serif" font-weight="900" font-size="20" text-anchor="middle" fill="#fff4dc" stroke="${O}" stroke-width="4" paint-order="stroke">XXX</text>`,
     polpo: `<path d="M50 50C20 60 10 40 8 66M50 50C34 80 22 74 20 92M50 50C50 84 44 84 48 96M50 50C70 80 78 74 80 92M50 50C80 60 90 40 92 66" fill="none" stroke="${O}" stroke-width="15" stroke-linecap="round"/><path d="M50 50C20 60 10 40 8 66M50 50C34 80 22 74 20 92M50 50C50 84 44 84 48 96M50 50C70 80 78 74 80 92M50 50C80 60 90 40 92 66" fill="none" stroke="#e0665a" stroke-width="9" stroke-linecap="round"/><path d="M22 52C16 4 84 4 78 52Q50 72 22 52Z" fill="#e0665a" stroke="${O}" stroke-width="4"/><circle cx="38" cy="38" r="8" fill="#fff" stroke="${O}" stroke-width="3"/><circle cx="62" cy="38" r="8" fill="#fff" stroke="${O}" stroke-width="3"/><circle cx="40" cy="39" r="4" fill="${O}"/><circle cx="64" cy="39" r="4" fill="${O}"/>`,
     macchinetta: `<g transform="rotate(-52 50 50)"><path d="M42 58H58L53 84L50 96L47 84Z" fill="#dfe7ec" stroke="${O}" stroke-width="3.500"/><path d="M34 22H70V32H62V60H34Z" fill="#c93a2e" stroke="${O}" stroke-width="3.500"/><circle cx="46" cy="42" r="8" fill="#e8a13a" stroke="${O}" stroke-width="3"/><circle cx="62" cy="42" r="8" fill="#e8a13a" stroke="${O}" stroke-width="3"/><path d="M30 12H74V22H30Z" fill="#f7c93f" stroke="${O}" stroke-width="3.500"/></g>`
@@ -14951,35 +14781,37 @@ window.IM = window.IM || {};
     const c = s.c, W = s.W, H = s.H, q = s.soft ? 0 : s.shake;
     c.setTransform(s.d, 0, 0, s.d, 0, 0); c.clearRect(0, 0, W, H); c.save();
     c.translate(R(-q, q), R(-q, q)); if (s.zoom !== 1) { c.translate(s.fx * W, s.fy * H); c.scale(s.zoom, s.zoom); c.translate(-s.fx * W, -s.fy * H); }
-    backdrop(s); sea(s, s.hz, 0, 3);
+    backdrop(s); sea(s, s.hz, 0, 3); (s.under || []).forEach((f) => f(c, s));
     const far = s.ships.slice().sort((a, b) => a.y - b.y);
     if (s.dark > 0) { c.fillStyle = `rgba(16,10,28,${s.dark})`; c.fillRect(-60, -60, W + 120, H + 120); }
-    far.forEach((a, i) => { if (s.kr && s.kr.on === a) krakenHead(s); drawShip(s, a); if (s.tent.on === a) tentacles(s); if (s.big && s.big.on === a) giantWave(s); if (s.port ? true : i === far.length - 1) sea(s, a.y - 2, Math.min(2, i + 1), 4 + i * 2); if (s.dark > 0) { c.fillStyle = `rgba(16,10,28,${s.dark * 0.5})`; c.fillRect(-60, a.y - 6, W + 120, H); } });
+    far.forEach((a, i) => { drawShip(s, a); if (s.kr && s.kr.on === a) krakenHead(s); if (s.tent.on === a) tentacles(s); if (s.big && s.big.on === a) giantWave(s); if (s.mid && s.mid.on === a) s.mid.f(c, s); if (s.port ? true : i === far.length - 1) sea(s, a.y - 2, Math.min(2, i + 1), 4 + i * 2); if (s.dark > 0) { c.fillStyle = `rgba(16,10,28,${s.dark * 0.5})`; c.fillRect(-60, a.y - 6, W + 120, H); } });
     s.over.forEach((f) => f(c, s)); parts(s); flying(s);
     if (s.hero) heroArt(s); words(s); c.restore();
     if (s.lines > 0 && !s.soft) { c.save(); c.translate(W * s.fx, H * s.fy); c.fillStyle = `rgba(255,255,255,${0.5 * s.lines})`; const m = Math.max(W, H); for (let i = 0; i < 26; i++) { const a = i * TAU / 26 + (i % 3) * 0.05 + Math.floor(s.t * 14) * 0.7, r0 = m * R(0.32, 0.44); c.beginPath(); c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0); c.lineTo(Math.cos(a - 0.022) * m, Math.sin(a - 0.022) * m); c.lineTo(Math.cos(a + 0.022) * m, Math.sin(a + 0.022) * m); c.fill(); } c.restore(); }
     inks(s); if (s.flash > 0 && !s.soft) { c.fillStyle = `rgba(255,252,240,${Math.min(0.9, s.flash)})`; c.fillRect(0, 0, W, H); }
   }
   // il tatuaggio staccato dalla vela, enorme, con i raggi dietro
-  const heroArt = (s) => { const h = s.hero, c = s.c; c.save(); c.translate(h.x, h.y); if (h.ray > 0) { c.save(); c.rotate(s.t * 0.7); for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.fillStyle = i % 2 ? `rgba(255,211,77,${0.75 * h.ray})` : `rgba(255,122,26,${0.55 * h.ray})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(-h.r * 0.42, -h.r * 2.6); c.lineTo(h.r * 0.42, -h.r * 2.6); c.fill(); } c.restore(); } c.rotate(h.a || 0); c.scale(h.sx || 1, h.sy || 1); disc(c, h.im, h.r, h.bg); c.beginPath(); c.arc(0, 0, h.r * 1.05, 0, TAU); c.lineWidth = h.r * 0.08; c.strokeStyle = '#ffd34d'; c.stroke(); c.beginPath(); c.arc(0, 0, h.r * 1.1, 0, TAU); c.lineWidth = 3; c.strokeStyle = O; c.stroke(); c.restore(); };
+  const heroArt = (s) => { const h = s.hero, c = s.c; c.save(); c.translate(h.x, h.y); if (h.ray > 0) { c.save(); c.rotate(s.t * 0.7); for (let i = 0; i < 14; i++) { c.rotate(TAU / 14); c.fillStyle = i % 2 ? `rgba(255,211,77,${0.75 * h.ray})` : `rgba(255,122,26,${0.55 * h.ray})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(-h.r * 0.42, -h.r * 2.6); c.lineTo(h.r * 0.42, -h.r * 2.6); c.fill(); } c.restore(); } c.rotate(h.a || 0); c.scale(h.sx || 1, h.sy || 1); sail(c, h.r * 1.17, s.t); c.fillStyle = '#ffd34d'; c.fill(); c.lineWidth = 4; c.strokeStyle = O; c.stroke(); cloth(c, h.im, h.r, h.bg, s.t); c.restore(); };
 
   /* ================= MOSSE ================= */
   const WORDS = ['BOOM!', 'SBAM!', 'CRASH!', 'BANG!', 'KABOOM!', 'PATAPUM!'];
   const muzzle = (a, k = 0.1) => toWorld(a, a.p.box[0] + a.p.box[2] * (0.72 + k), a.p.deck * 0.5);
   const target = (a, spread = 0.16) => toWorld(a, a.p.box[0] + a.p.box[2] * R(0.5 - spread, 0.5 + spread), a.p.deck * R(0.4, 1.7));
-  const hit = (s, a, p, f = 1, w) => { const lx = (p.x - a.x - a.ox) / a.s * (a.flip ? -1 : 1), ly = (p.y - a.y - a.dy) / a.s; if (ly > a.p.box[1] * 0.85 && a.holes.length < 9) a.holes.push({ x: lx, y: Math.min(ly, -8), r: R(7, 11) * f * (a.p.box[2] / 330), a: R(0, 3) }); s.shake = Math.max(s.shake, 13 * f); puff(s, p.x, p.y, 9 * f, { r: 26 * f, v: 130, c: ['#ffd34d', '#ff9a4a', '#ff7a1a', '#fff4dc'], d: 0.55 }); puff(s, p.x, p.y, 7 * f, { r: 30 * f, v: 80, up: 60 }); chips(s, p.x, p.y, 12 * f); if (w !== '') word(s, w || pick(WORDS), p.x + R(-30, 30), p.y - 56, { z: 0.8 * Math.min(1.3, f) }); IM.sfx(f > 1.2 ? 'boom' : 'crack'); s.go(a, { rot: 0.11 * f }, 0.09).then(() => s.go(a, { rot: 0 }, 0.7, 'el')); };
+  // un buco nello scafo: mai sul tatuaggio, e mai più di sette
+  const dent = (a, p, f) => { const lx = (p.x - a.x - a.ox) / a.s * (a.flip ? -1 : 1), ly = Math.min(-8, (p.y - a.y - a.dy) / a.s), k = a.sp; if (a.holes.length > 6 || ly < a.p.box[1] * 0.85 || (k && Math.abs(lx - k.x) < k.r * 1.25 && ly < k.y + k.r * 1.25)) return; a.holes.push({ x: lx, y: ly, r: R(7, 11) * Math.min(1.3, f) * (a.p.box[2] / 330), a: R(0, 3) }); };
+  const hit = (s, a, p, f = 1, w, whole) => { if (!whole) dent(a, p, f); s.shake = Math.max(s.shake, 13 * f); puff(s, p.x, p.y, 9 * f, { r: 26 * f, v: 130, c: ['#ffd34d', '#ff9a4a', '#ff7a1a', '#fff4dc'], d: 0.55 }); puff(s, p.x, p.y, 7 * f, { r: 30 * f, v: 80, up: 60 }); chips(s, p.x, p.y, 12 * f); if (w !== '') word(s, w || pick(WORDS), p.x + R(-30, 30), p.y - 56, { z: 0.8 * Math.min(1.3, f) }); IM.sfx(f > 1.2 ? 'boom' : 'crack'); s.go(a, { rot: 0.11 * f }, 0.09).then(() => s.go(a, { rot: 0 }, 0.7, 'el')); };
   const windup = async (s, a) => { await s.go(a, { ox: (a.flip ? 1 : -1) * 16, sx: 0.95, sy: 1.05 }, 0.24, 'io'); s.go(a, { ox: 0, sx: 1.03, sy: 0.98 }, 0.1).then(() => s.go(a, { sx: 1, sy: 1 }, 0.5, 'el')); };
   const recoil = (s, a, p) => { puff(s, p.x, p.y, 8, { r: 24, v: 70, dx: (a.flip ? -1 : 1) * 110 }); s.go(a, { ox: (a.flip ? 1 : -1) * 10 }, 0.06).then(() => s.go(a, { ox: 0 }, 0.4)); IM.sfx('cannon'); s.shake = Math.max(s.shake, 4); };
   const MOVE = {
     bordata: async (s, a, b) => { await windup(s, a); const l = []; for (let i = 0; i < 5; i++) { const m = toWorld(a, a.p.box[0] + a.p.box[2] * (0.24 + i * 0.13), a.p.deck * 0.42), t = target(b); recoil(s, a, m); l.push(shoot(s, 'palla', m, t, { d: 0.55, r: 10 }).then(() => hit(s, b, t, 0.85, i % 2 ? '' : null))); await s.wait(0.13); } await Promise.all(l); await s.wait(0.45); },
     inchiostro: async (s, a, b) => { await windup(s, a); const m = muzzle(a), t = target(b, 0.06); recoil(s, a, m); await shoot(s, 'inchiostro', m, t, { d: 0.85, r: 24, h: s.H * 0.24 }); hit(s, b, t, 1.3, 'SPLAT!'); inkOn(s, t.x, t.y, 9); IM.sfx('splash'); await s.wait(1.25); },
     zoo: async (s, a, b) => { await windup(s, a); const l = []; for (const k of ['squalo', 'polpo', 'ancora']) { const m = muzzle(a, R(-0.1, 0.1)), t = target(b); recoil(s, a, m); l.push(shoot(s, k, m, t, { d: 0.75, r: 26, spin: k === 'squalo' ? 0 : 9 }).then(() => hit(s, b, t, 1, { squalo: 'GNAM!', polpo: 'CIAF!', ancora: 'DONG!' }[k]))); await s.wait(0.28); } await Promise.all(l); await s.wait(0.5); },
-    kraken: async (s, a, b) => { IM.sfx('monster'); const w = b.p.box[2] * b.s, cx = toWorld(b, 0, 0).x; s.go(s, { dark: 0.3 }, 0.4); s.kr = { on: b, x: cx, y: b.y - w * 0.32, w: w * 0.62, p: 0 }; s.tent = [-0.44, -0.2, 0.2, 0.44].map((k, i) => ({ x: cx + k * w, y: b.y + 10, h: w * (i % 3 ? 0.62 : 0.48), w: w * 0.09, p: 0, ph: i * 1.7, lean: -k * 1.3, side: k < 0 ? 1 : -1 })); s.tent.on = b; drops(s, cx, b.y, 34, 1.2); s.go(s.kr, { p: 1 }, 0.55, 'back'); s.tent.forEach((t, i) => s.wait(i * 0.07).then(() => s.go(t, { p: 1 }, 0.5, 'back'))); word(s, 'KRAKEN!', cx, b.y - w * 0.66, { c: '#ff7a1a', z: 1.05 }); await s.wait(0.85); for (let i = 0; i < 3; i++) { s.go(b, { rot: i % 2 ? -0.13 : 0.13, dy: 14 }, 0.13); s.shake = 9; IM.sfx('crack'); const t = target(b); chips(s, t.x, t.y, 9); drops(s, cx + R(-60, 60), b.y, 12); await s.wait(0.24); } hit(s, b, target(b), 1.2, 'CRUNCH!'); s.go(b, { rot: 0, dy: 0 }, 0.6, 'el'); s.tent.forEach((t) => s.go(t, { p: 0 }, 0.45, 'in')); s.go(s, { dark: 0 }, 0.5); await s.go(s.kr, { p: 0 }, 0.45, 'in'); drops(s, cx, b.y, 22); s.kr = null; s.tent = []; await s.wait(0.25); },
-    onda: async (s, a, b) => { IM.sfx('whoosh'); const w = b.p.box[2] * b.s, dir = b.flip ? 1 : -1, cx = toWorld(b, 0, 0).x; s.big = { on: b, x: cx - dir * w * 1.7, y: b.y + 6, h: w * 0.56, dir }; const go = s.go(s.big, { x: cx + dir * w * 1.9 }, 1.5, 'lin'); await s.wait(0.52); word(s, 'SPLASH!', cx, b.y - w * 0.55, { c: '#8fe6d0', z: 1.05 }); IM.sfx('splash'); s.go(b, { dy: -w * 0.16, rot: 0.24 }, 0.26); drops(s, cx, b.y - 20, 40, 1.3); s.shake = 14; await s.wait(0.3); s.go(b, { dy: 0, rot: 0 }, 0.7, 'el'); hit(s, b, target(b), 1, ''); drops(s, cx, b.y, 26); await go; s.big = null; await s.wait(0.2); }
+    kraken: async (s, a, b) => { IM.sfx('monster'); const w = b.p.box[2] * b.s, cx = toWorld(b, 0, 0).x; s.go(s, { dark: 0.3 }, 0.4); s.kr = { on: b, x: cx, y: b.y - w * 0.05, w: w * 0.5, p: 0 }; s.tent = [-0.5, -0.33, 0.33, 0.5].map((k, i) => ({ x: cx + k * w * 0.94, y: b.y + 10, h: Math.min(w * (i % 3 ? 0.98 : 0.74), b.y - 70), w: w * 0.115, p: 0, ph: i * 1.7, lean: -k * 1.3, side: k < 0 ? 1 : -1 })); s.tent.on = b; drops(s, cx, b.y, 34, 1.2); s.go(s.kr, { p: 1 }, 0.55, 'back'); s.tent.forEach((t, i) => s.wait(i * 0.07).then(() => s.go(t, { p: 1 }, 0.5, 'back'))); word(s, 'KRAKEN!', cx, b.y - w * 0.56, { c: '#ff7a1a', z: 1.15, d: 1.1 }); await s.wait(0.85); for (let i = 0; i < 3; i++) { s.go(b, { rot: i % 2 ? -0.13 : 0.13, dy: 12 + i * 10 }, 0.13); s.shake = 9; IM.sfx('crack'); const t = target(b); chips(s, t.x, t.y, 9); drops(s, cx + R(-60, 60), b.y, 12); await s.wait(0.24); } hit(s, b, target(b), 1.2, 'CRUNCH!'); s.go(b, { rot: 0, dy: 0 }, 0.6, 'el'); s.tent.forEach((t) => s.go(t, { p: 0 }, 0.45, 'in')); s.go(s, { dark: 0 }, 0.5); await s.go(s.kr, { p: 0 }, 0.45, 'in'); drops(s, cx, b.y, 22); s.kr = null; s.tent = []; await s.wait(0.25); },
+    onda: async (s, a, b) => { IM.sfx('whoosh'); const w = b.p.box[2] * b.s, dir = b.flip ? 1 : -1, cx = toWorld(b, 0, 0).x; s.big = { on: b, x: cx - dir * w * 1.7, y: b.y + 6, h: w * 0.72, dir }; const go = s.go(s.big, { x: cx + dir * w * 1.9 }, 1.5, 'lin'); await s.wait(0.52); word(s, 'SPLASH!', cx, b.y - w * 0.55, { c: '#8fe6d0', z: 1.05 }); IM.sfx('splash'); s.go(b, { dy: -w * 0.16, rot: 0.24 }, 0.26); drops(s, cx, b.y - 20, 40, 1.3); s.shake = 14; await s.wait(0.3); s.go(b, { dy: 0, rot: 0 }, 0.7, 'el'); hit(s, b, target(b), 1, ''); drops(s, cx, b.y, 26); await go; s.big = null; await s.wait(0.2); }
   };
   // l'ultima mossa: il disegno si stacca dalla vela e colpisce
   const alive = async (s, a, b) => {
-    const k = toWorld(a, a.p.spot.x, a.p.spot.y), e = toWorld(b, 0, b.p.deck * 1.2), r0 = a.p.spot.r * a.s, m = Math.min(s.W, s.H) * 0.27; IM.sfx('charge'); s.go(s, { dark: 0.62 }, 0.4); await s.go(a, { glow: 1 }, 0.55); a.artOn = 0; s.flash = 0.5;
+    const sp = a.sp || a.p.spot, k = toWorld(a, sp.x, sp.y), e = toWorld(b, 0, b.p.deck * 1.2), r0 = sp.r * a.s, m = Math.min(s.W, s.H) * 0.27; IM.sfx('charge'); s.go(s, { dark: 0.62 }, 0.4); await s.go(a, { glow: 1 }, 0.55); a.artOn = 0; s.flash = 0.5;
     s.hero = { im: a.art, bg: a.bg, x: k.x, y: k.y, r: r0, a: 0, ray: 0, sx: 1, sy: 1 }; s.go(s.hero, { ray: 1 }, 0.5); s.go(s.hero, { x: s.W / 2, y: s.H * 0.44, r: m }, 0.75, 'back'); await s.wait(0.35); word(s, 'IL TATUAGGIO', s.W / 2, s.H * 0.44 - m * 1.1 - 92, { d: 1.5, z: 0.74, c: '#ff7a1a' }); word(s, 'PRENDE VITA!', s.W / 2, s.H * 0.44 + m * 1.1 + 62, { d: 1.5, z: 0.8, c: '#ffd34d' }); IM.sfx('level'); await s.wait(1.25);
     s.lines = 1; s.fx = e.x / s.W; s.fy = e.y / s.H; const dx = Math.sign(e.x - s.W / 2 || 1); await s.go(s.hero, { x: s.W / 2 - dx * 40, y: s.H * 0.44 + (e.y < s.H * 0.44 ? 46 : -46), sx: 0.86, sy: 1.12 }, 0.26, 'io'); s.go(s.hero, { ray: 0, sx: 1.15, sy: 0.9 }, 0.2); IM.sfx('whoosh'); await s.go(s.hero, { x: e.x, y: e.y, a: dx * 6.28, r: m * 0.62 }, 0.32, 'in');
     s.flash = 0.95; s.speed = s.soft ? 1 : 0.28; s.hero = null; s.lines = 0; hit(s, b, e, 2, 'KABOOM!'); puff(s, e.x, e.y, 26, { r: 62, v: 280, d: 1.2, c: ['#ffd34d', '#ff9a4a', '#ff7a1a', '#fff4dc', '#fff'] }); chips(s, e.x, e.y, 34, 1.4); IM.sfx('boom'); s.shake = 26; s.go(s, { zoom: 1.16 }, 0.12); await s.wait(0.24); s.speed = 1; s.go(s, { zoom: 1, dark: 0 }, 0.7, 'io'); s.go(a, { glow: 0 }, 0.4); a.artOn = 1; await s.wait(0.35);
@@ -14997,62 +14829,150 @@ window.IM = window.IM || {};
   const ready = async (o, px, mirror) => { const p = NV.pic(o.ship, { artSpot: true, mirror, cap: o.cap ? { raw: o.cap } : null, t: o.t }, Math.round(px)), [img, a, face] = await Promise.all([load(p.u), artOf(o.work), o.face ? load(o.face) : null]); return newShip({ p, img: shot(img, px, px * p.box[3] / p.box[2]), art: a.art, bg: a.bg, face: face ? shot(face, 260, 260) : null, o }); };
   const fit = (s, a, x, y, w, h, flip) => { const b = a.p.box, k = Math.min(w / b[2], h / b[3]); a.s = k; a.flip = flip; a.x = x - (flip ? -1 : 1) * (b[0] + b[2] / 2) * k; a.y = y; };
 
-  /* ================= 1. LE VOTAZIONI ================= */
-  // o: { host, pick(i) → promessa, sky }. Torna { next(coppia), stop() }
-  BT.vote = async (host, o) => {
-    await Promise.all([font(), things()]); const s = scene(host, pick(['alba', 'sera', 'alba', 'tempesta'])); let busy = true, cur = null; s.hz = s.H * 0.3;
-    s.place = () => { s.hz = s.H * (s.port ? 0.3 : 0.52); if (!cur) return; if (s.port) { fit(s, cur[1], s.W * 0.5, s.H * 0.48, s.W * 0.94, s.H * 0.445, true); fit(s, cur[0], s.W * 0.5, s.H * 0.95, s.W * 0.94, s.H * 0.445, false); } else { fit(s, cur[0], s.W * 0.26, s.H * 0.86, s.W * 0.48, s.H * 0.8, false); fit(s, cur[1], s.W * 0.74, s.H * 0.86, s.W * 0.48, s.H * 0.8, true); } };
-    // due navi diverse nei colori ma uguali nella forma: dalla nave non si capisce di chi è il tatuaggio
-    const skin = () => { const r = Math.random, c = () => PI.COL[Math.floor(r() * 22)][1], a = c(), v = pick(['tinta', 'larghe', 'righe', 'verticali']); return { t: NV.DUELLO, hull: pick(['#8b5a2b', '#74452a', '#a8693a', '#80283a', '#2d6e4c', '#26345e', '#4c505c']), stripe: pick(['#f2b632', '#f2e2b8', '#c93a2e', '#2fa7a0']), trim: '#6b3f1d', sail: { c: ['#fff4dc', pick(['#f2e2b8', '#f0c9b8', '#cfe3ea', '#d9e6c4'])], p: v }, flag: { c: ['#26232b'], l: pick(['ossa', 'teschio', 'ancora', 'polpo', 'stella']), lc: '#fbf7ee' }, polena: { k: pick(Object.keys(NV.POL)), c: ['#f4c33c', a] } }; };
-    const at = (x, y) => (s.port ? (y > s.H * 0.5 ? 0 : 1) : x < s.W / 2 ? 0 : 1);
-    s.start();
-    const api = {
-      s, stop: s.stop, at, busy: () => busy,
-      next: async (works) => {
-        busy = true; const px = Math.min(1500, s.W * (s.port ? 0.94 : 0.48) * s.d), l = await Promise.all(works.map((w) => ready({ ship: skin(), work: w }, px))); if (!s.live) return; cur = l; s.over = []; s.kr = null; s.tent = []; s.big = null; s.ships = l; s.place();
-        const d = s.W * 1.1; l[0].ox = -d; l[1].ox = d; IM.sfx('whoosh'); await Promise.all([s.go(l[0], { ox: 0 }, 0.62, 'back'), s.go(l[1], { ox: 0 }, 0.62, 'back')]); busy = false;
-      },
-      // la nave scelta spara: ogni volta una cosa diversa
-      fire: async (i) => {
-        busy = true; const a = cur[i], b = cur[1 - i], k = pick(['palla', 'palla', 'inchiostro', 'squalo', 'ancora', 'barile', 'polpo', 'macchinetta']); s.go(a, { sy: 1.05, sx: 0.96 }, 0.1).then(() => s.go(a, { sx: 1, sy: 1 }, 0.4, 'el')); const m = muzzle(a, -0.06), t = toWorld(b, R(-30, 30), b.p.deck * R(0.4, 1.4)); recoil(s, a, m);
-        await shoot(s, k, m, t, { d: 0.5, r: k === 'palla' ? 17 : 27, spin: ['palla', 'inchiostro', 'squalo'].includes(k) ? 0 : 11 }); hit(s, b, t, 1.35, { inchiostro: 'SPLAT!', squalo: 'GNAM!', ancora: 'DONG!', barile: 'KABOOM!', polpo: 'CIAF!', macchinetta: 'BZZZT!' }[k]); if (k === 'inchiostro') inkOn(s, t.x, t.y, 5); IM.sfx('boom'); await s.wait(0.24); s.go(a, { dy: -22 }, 0.18).then(() => s.go(a, { dy: 0 }, 0.5, 'el')); await goDown(s, b, true);
-        return toWorld(a, 0, a.p.box[1] * 0.6);
-      },
-      skip: () => { s.speed = 4; setTimeout(() => { s.speed = 1; }, 500); }
+  /* ================= ALTRE MOSSE: tante, molte senza danni ================= */
+  const mid = (a) => toWorld(a, a.p.box[0] + a.p.box[2] / 2, 0).x, wide = (a) => a.p.box[2] * a.s, high = (a) => a.y + (a.p.box[1] + a.p.box[3] * 0.12) * a.s, way = (a, b) => Math.sign(mid(b) - mid(a)) || (a.flip ? -1 : 1);
+  const layer = (s, f) => { s.over.push(f); return () => { const i = s.over.indexOf(f); if (i >= 0) s.over.splice(i, 1); }; };
+  const plume = (s, x, y, n) => { for (let i = 0; i < n; i++) s.parts.push({ k: 'chip', x, y, vx: R(-150, 150), vy: R(-190, -20), g: 90, a: R(0, 6), va: R(-5, 5), w: R(9, 16), h: R(4, 6), t: 0, d: R(1, 1.8), c: pick(['#fff', '#f3ead8', '#ffe9b0']) }); };
+  const plop = (s, x, y, w) => { drops(s, x, y, 16, 1.1); puff(s, x, y - 8, 4, { r: 20, v: 60, c: ['#e9fbf8', '#9fd9df'] }); IM.sfx('splash'); if (w) word(s, w, x, y - 66, { z: 0.72, c: '#8fe6d0' }); };
+  Object.assign(MOVE, {
+    // cannonate in acqua: tanto rumore per nulla
+    salva: async (s, a, b) => { await windup(s, a); const l = [], w = wide(b), x0 = mid(b), say = ['PLUF!', '', 'PLOP!', 'MANCATO!']; for (let i = 0; i < 4; i++) { const m = muzzle(a, R(-0.12, 0.02)), t = { x: x0 + (i % 2 ? 1 : -1) * w * R(0.28, 0.46), y: b.y + R(2, 12) }; recoil(s, a, m); l.push(shoot(s, 'palla', m, t, { d: 0.7, r: 11, h: s.H * 0.2 }).then(() => plop(s, t.x, t.y, say[i]))); await s.wait(0.24); } await Promise.all(l); s.go(b, { dy: -14 }, 0.12).then(() => s.go(b, { dy: 0 }, 0.6, 'el')); await s.wait(0.5); },
+    // la palla rimbalza sulla vela e torna al mittente
+    rimbalzo: async (s, a, b) => { await windup(s, a); const m = muzzle(a), v = toWorld(b, b.sp.x, b.sp.y), t = target(a); recoil(s, a, m); await shoot(s, 'palla', m, v, { d: 0.55, r: 15 }); s.go(b, { sx: 0.88, sy: 1.08 }, 0.08).then(() => s.go(b, { sx: 1, sy: 1 }, 0.7, 'el')); word(s, 'BOING!', v.x, v.y - 60, { c: '#8fe6d0' }); IM.sfx('pop'); await shoot(s, 'palla', v, t, { d: 0.6, r: 15, h: s.H * 0.22 }); hit(s, a, t, 0.8, 'OPS!', true); await s.wait(0.5); },
+    fulmine: async (s, a, b) => {
+      IM.sfx('charge'); await s.go(s, { dark: 0.58 }, 0.45);
+      for (let i = 0; i < 3; i++) {
+        const z = i === 2, x = z ? mid(b) : R(0.12, 0.88) * s.W, y = z ? high(b) + 20 : s.hz + 6, x0 = x + R(-70, 70), p = [[x0, -20]]; for (let n = 1; n < 8; n++) p.push([x0 + (x - x0) * n / 7 + (n < 7 ? R(-24, 24) : 0), -20 + (y + 20) * n / 7]);
+        const off = layer(s, (c) => { c.lineJoin = 'round'; c.lineCap = 'round'; [[17, O], [10, '#ffd34d'], [4, '#fff']].forEach(([w, f]) => { c.beginPath(); p.forEach((q) => c.lineTo(q[0], q[1])); c.lineWidth = w; c.strokeStyle = f; c.stroke(); }); });
+        s.flash = z ? 0.7 : 0.35; IM.sfx(z ? 'boom' : 'crack'); if (z) { hit(s, b, { x, y }, 1.1, 'ZAP!', true); puff(s, x, y, 12, { r: 26, v: 70, up: 80, c: ['#4a4550', '#6b6570', '#35323b'] }); } await s.wait(0.17); off(); await s.wait(z ? 0.45 : 0.32);
+      } await s.go(s, { dark: 0 }, 0.4);
+    },
+    balena: async (s, a, b) => {
+      const W = wide(b), z = W * 0.66, d = way(a, b), q = { k: 0 }, x0 = mid(b); drops(s, x0 - d * W * 0.6, b.y, 26, 1.1); IM.sfx('monster');
+      s.mid = { on: b, f: (c) => { c.save(); c.translate(x0 + (q.k - 0.5) * W * 1.35 * d, b.y + z * 0.5 - Math.sin(q.k * Math.PI) * W * 0.7); c.scale(d, 1); c.rotate((q.k - 0.5) * 1.9); if (bag.balena) c.drawImage(bag.balena, -z / 2, -z / 2, z, z); c.restore(); } };
+      word(s, 'BALENAAA!', x0, high(b) + 40, { c: '#8fe6d0', z: 0.95 }); const go = s.go(q, { k: 1 }, 1.45, 'lin'); await s.wait(0.72); hit(s, b, target(b), 1, 'SCIAFF!', true); drops(s, x0, b.y, 34, 1.2); await go; s.mid = null; s.shake = 12; drops(s, x0 + d * W * 0.6, b.y, 40, 1.2); IM.sfx('splash'); s.go(b, { dy: -16 }, 0.12).then(() => s.go(b, { dy: 0 }, 0.7, 'el')); await s.wait(0.5);
+    },
+    gabbiani: async (s, a, b) => {
+      const q = { k: 0 }, y = Math.max(74, high(b)), W = s.W, off = layer(s, (c) => { for (let i = 0; i < 5; i++) { const x = -90 + q.k * (W + 260) - i * 34, g = y + (i % 2 ? 24 : 0) + Math.sin(s.t * 5 + i) * 6, f = Math.sin(s.t * 13 + i * 2) * 12; c.save(); c.translate(x, g); c.lineJoin = 'round'; c.lineWidth = 3; c.strokeStyle = O; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-6, 0); c.quadraticCurveTo(-16, -14 - f, -34, -4 - f); c.quadraticCurveTo(-18, -4, -6, 6); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.moveTo(6, 0); c.quadraticCurveTo(16, -14 - f, 34, -4 - f); c.quadraticCurveTo(18, -4, 6, 6); c.closePath(); c.fill(); c.stroke(); c.beginPath(); c.ellipse(0, 3, 12, 8, 0, 0, TAU); c.fill(); c.stroke(); c.fillStyle = '#ff9a4a'; c.beginPath(); c.moveTo(11, 0); c.lineTo(22, 4); c.lineTo(11, 7); c.closePath(); c.fill(); c.stroke(); c.fillStyle = O; c.beginPath(); c.arc(6, 0, 1.8, 0, TAU); c.fill(); c.restore(); } });
+      IM.sfx('whoosh'); const go = s.go(q, { k: 1 }, 2.3, 'lin'), x0 = mid(b); await s.wait(0.62); const l = []; for (let i = 0; i < 5; i++) { const x = Math.max(24, Math.min(W - 24, x0 + (i - 2) * wide(b) * 0.13)), t = { x, y: b.y + b.p.deck * b.s * R(0.7, 1.5) }; l.push(shoot(s, 'guano', { x, y }, t, { d: 0.42, h: 0, r: 7 }).then(() => { puff(s, t.x, t.y, 5, { r: 15, v: 60, c: ['#fff', '#f5f5ea'] }); IM.sfx('pop'); if (i === 1) word(s, 'SPLAT!', t.x, t.y - 50, { z: 0.7, c: '#fff4dc' }); if (i === 4) word(s, 'CHE SCHIFO!', x0, t.y - 90, { z: 0.72, c: '#d9e6c4' }); })); await s.wait(0.17); } await Promise.all(l); s.go(b, { rot: 0.05 }, 0.08).then(() => s.go(b, { rot: 0 }, 0.6, 'el')); await go; off();
+    },
+    tromba: async (s, a, b) => {
+      const W = wide(b), q = { p: 0, x: mid(b) - W * 0.5 }, h = Math.max(150, b.y - 60); IM.sfx('whoosh');
+      s.mid = { on: b, f: (c) => { for (let i = 0; i < 20; i++) { const u = i / 19, r = (10 + u * u * W * 0.26) * q.p, y = b.y - u * h * q.p; c.save(); c.translate(q.x + Math.sin(s.t * 5 + u * 5) * 22 * u, y); c.globalAlpha = 0.86; c.beginPath(); c.ellipse(0, 0, r + 3, r * 0.32 + 6, 0, 0, TAU); c.fillStyle = O; c.fill(); c.beginPath(); c.ellipse(0, 0, r, r * 0.32 + 3, 0, 0, TAU); c.fillStyle = (i + Math.floor(s.t * 16)) % 3 ? '#8fc7d6' : '#e9fbf8'; c.fill(); c.restore(); } } };
+      s.go(s, { dark: 0.25 }, 0.3); await s.go(q, { p: 1 }, 0.45, 'back'); word(s, 'VOOOSH!', mid(b), high(b) + 40, { c: '#8fe6d0' }); s.go(q, { x: q.x + W * 1.0 }, 1.5, 'io'); s.go(b, { dy: -26 }, 0.4); for (let i = 0; i < 2; i++) { drops(s, q.x, b.y, 14, 1.1); await s.go(b, { sx: -1 }, 0.3, 'io'); IM.sfx('whoosh'); await s.go(b, { sx: 1 }, 0.3, 'io'); } s.go(b, { dy: 0 }, 0.7, 'el'); s.shake = 9; drops(s, mid(b), b.y, 26); s.go(s, { dark: 0 }, 0.4); await s.go(q, { p: 0 }, 0.35, 'in'); s.mid = null; await s.wait(0.2);
+    },
+    squali: async (s, a, b) => {
+      const W = wide(b), x0 = mid(b), q = { p: 0 }, off = layer(s, (c) => { for (let i = 0; i < 3; i++) { const u = s.t * 2.6 + i * 2.1, x = x0 + Math.cos(u) * W * 0.4, y = b.y + 12 + Math.sin(u) * 9, k = Math.sin(u) > 0 ? -1 : 1, z = 30 * q.p; c.save(); c.translate(x, y); c.scale(k, 1); c.lineJoin = 'round'; c.beginPath(); c.moveTo(-z * 0.6, 4); c.quadraticCurveTo(-z * 0.2, -z * 0.8, z * 0.5, -z); c.quadraticCurveTo(z * 0.26, -z * 0.4, z * 0.6, 4); c.closePath(); c.fillStyle = '#6d8291'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = O; c.stroke(); c.beginPath(); c.ellipse(0, 5, z, 4, 0, 0, TAU); c.fillStyle = 'rgba(233,251,248,.9)'; c.fill(); c.restore(); } });
+      IM.sfx('monster'); s.go(q, { p: 1 }, 0.4, 'back'); word(s, 'SQUALI!', x0, b.y - 84, { c: '#d9e6ef', z: 0.8 }); await s.wait(1.15); s.go(q, { p: 0 }, 0.3); for (const k of [1, -1]) { const f = { x: x0 - k * W * 0.52, y: b.y + 6 }, t = toWorld(b, b.p.box[0] + b.p.box[2] * (0.5 + k * 0.12), b.p.deck * 0.6); drops(s, f.x, f.y, 14); await shoot(s, 'squalo', f, t, { d: 0.5, r: Math.max(26, W * 0.1), h: W * 0.26 }); hit(s, b, t, 0.95, k > 0 ? 'GNAM!' : 'CRUNCH!'); } off(); await s.wait(0.45);
+    },
+    // la macchinetta gigante scende dal cielo e tatua lo scafo
+    macchina: async (s, a, b) => {
+      const z = Math.max(150, wide(b) * 0.46), hx = b.p.box[0] + b.p.box[2] * R(0.36, 0.6), hy = b.p.deck * 0.46, p = toWorld(b, hx, hy), q = { y: -z }, end = p.y - z * 0.28; let on = 0; const off = layer(s, (c) => { if (!bag.macchinetta) return; const j = on ? 3 : 0; c.drawImage(bag.macchinetta, p.x - z * 0.86 + R(-j, j), q.y - z / 2 + R(-j, j), z, z); });
+      IM.sfx('charge'); s.go(s, { dark: 0.22 }, 0.3); await s.go(q, { y: end }, 0.5, 'back'); on = 1; word(s, 'BZZZZZT!', p.x - 10, p.y - z * 0.74, { d: 1.1, c: '#ffd34d', z: 0.9 }); for (let i = 0; i < 8; i++) { s.go(b, { rot: i % 2 ? -0.025 : 0.025 }, 0.06); s.shake = 3; if (i % 2) IM.sfx('click'); s.parts.push({ k: 'drop', x: p.x, y: p.y, vx: R(-120, 120), vy: R(-200, -60), r: R(3, 6), t: 0, d: 0.8, c: '#1b1523' }); await s.wait(0.12); } b.marks.push({ x: hx, y: hy, l: pick(['cuore', 'ancora', 'teschio', 'stella']), z: b.p.box[2] / 230 }); on = 0; IM.sfx('stamp'); word(s, 'TATUATA!', p.x, p.y - 70, { c: '#ff7a1a', z: 0.85 }); s.go(b, { rot: 0 }, 0.5, 'el'); s.go(s, { dark: 0 }, 0.4); await s.go(q, { y: -z }, 0.45, 'in'); off(); await s.wait(0.15);
+    },
+    speronata: async (s, a, b) => { const d = way(a, b), v = Math.sign(b.y - a.y), up = s.port; await s.go(a, up ? { dy: -v * 16, sy: 0.95 } : { ox: -d * 26, sx: 0.95 }, 0.35, 'io'); IM.sfx('arr'); word(s, 'ALL\'ARREMBAGGIO!', mid(a), high(a) + 50, { z: 0.6, c: '#ff7a1a' }); IM.sfx('whoosh'); await s.go(a, up ? { dy: (b.y - a.y) * 0.36, sy: 1 } : { ox: (mid(b) - mid(a)) * 0.38, sx: 1.03 }, 0.34, 'in'); hit(s, b, target(b), 1.25, 'DONG!'); drops(s, (mid(a) + mid(b)) / 2, Math.max(a.y, b.y) - 10, 24); s.go(b, up ? { dy: v * 26 } : { ox: d * 34 }, 0.1).then(() => s.go(b, { ox: 0, dy: 0 }, 0.8, 'el')); await s.go(a, { ox: 0, dy: 0, sx: 1, sy: 1 }, 0.95, 'back'); },
+    galline: async (s, a, b) => { await windup(s, a); const l = []; for (let i = 0; i < 4; i++) { const m = muzzle(a, R(-0.1, 0.06)), t = target(b); recoil(s, a, m); plume(s, m.x, m.y, 5); l.push(shoot(s, 'gallina', m, t, { d: 0.85, r: 25, spin: 6, h: s.H * 0.2 }).then(() => { plume(s, t.x, t.y, 12); hit(s, b, t, 0.5, ['COCCODÈ!', '', 'COCÒ!', ''][i], true); })); await s.wait(0.27); } await Promise.all(l); await s.wait(0.5); },
+    fantasma: async (s, a, b) => {
+      const g = a.ghost || (a.ghost = (() => { const k = document.createElement('canvas'), z = Math.min(1, 520 / a.img.width); k.width = Math.round(a.img.width * z); k.height = Math.round(a.img.height * z); const x = k.getContext('2d'); x.drawImage(a.img, 0, 0, k.width, k.height); x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(150,255,220,.72)'; x.fillRect(0, 0, k.width, k.height); return k; })());
+      const w = s.W * (s.port ? 0.6 : 0.3), h = w * g.height / g.width, q = { k: 0 }, f = (c) => { const x = -w + q.k * (s.W + w); c.save(); c.globalAlpha = 0.72 * Math.sin(Math.min(1, q.k * 1.02) * Math.PI) + 0.06; c.drawImage(g, x, s.hz - h * 0.86 + Math.sin(s.t * 2) * 6, w, h); c.restore(); };
+      s.under.push(f); IM.sfx('monster'); s.go(s, { dark: 0.42 }, 0.5); const go = s.go(q, { k: 1 }, 3, 'lin'); await s.wait(0.7); word(s, 'UUUUUH!', s.W / 2, s.hz - 20, { c: '#96ffdc', z: 0.9, d: 1.2 }); [a, b].forEach((x) => { for (let i = 0; i < 6; i++) s.wait(i * 0.09).then(() => s.go(x, { rot: i === 5 ? 0 : i % 2 ? 0.03 : -0.03 }, 0.08)); }); await s.wait(0.6); for (let i = 0; i < 3; i++) { const t = target(b); shoot(s, 'spettro', { x: -w / 2 + q.k * (s.W + w), y: s.hz - 10 }, t, { d: 0.5, r: 14, h: 40 }).then(() => { puff(s, t.x, t.y, 9, { r: 24, v: 90, c: ['#96ffdc', '#d8fff1', '#5fd6ad'] }); IM.sfx('pop'); if (i === 1) word(s, 'BRRR!', t.x, t.y - 50, { z: 0.8, c: '#96ffdc' }); }); await s.wait(0.22); } s.go(s, { dark: 0 }, 0.6); await go; s.under = s.under.filter((x) => x !== f);
+    },
+    // tutti e due insieme, con tutto quello che resta
+    doppia: async (s, a, b) => { word(s, 'FUOCO A VOLONTÀ!', s.W / 2, s.cy, { z: 0.72, c: '#ff7a1a' }); IM.sfx('arr'); await Promise.all([MOVE.bordata(s, a, b), s.wait(0.12).then(() => MOVE.bordata(s, b, a))]); }
+  });
+  THING.guano = (c, r) => { c.beginPath(); c.ellipse(0, 0, r * 1.2, r * 0.8, 0, 0, TAU); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = O; c.stroke(); };
+  THING.spettro = (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = '#96ffdc'; c.fill(); c.lineWidth = 3; c.strokeStyle = O; c.stroke(); c.save(); c.scale(r / 15, r / 15); c.fillStyle = O; c.fill(new Path2D(PI.LOGO.teschio[1]), 'evenodd'); c.restore(); };
+  THING.moneta = (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fillStyle = '#ffd34d'; c.fill(); c.lineWidth = 3; c.strokeStyle = O; c.stroke(); c.beginPath(); c.arc(0, 0, r * 0.55, 0, TAU); c.lineWidth = 2; c.strokeStyle = '#c98a12'; c.stroke(); };
+  // un tocco di chi guarda: la moneta vola sulla nave, che ringrazia con una cannonata leggera
+  const cheer = (s, a, b, from, n = 1) => { const v = toWorld(a, a.sp.x, a.sp.y); for (let i = 0; i < Math.min(5, n); i++) s.wait(i * 0.07).then(() => shoot(s, 'moneta', { x: from.x + R(-8, 8), y: from.y }, { x: v.x + R(-20, 20), y: v.y + a.sp.r * a.s }, { d: 0.42, r: 13, h: 60 })).then(() => { a.glow = Math.max(a.glow, 0.55); s.go(a, { glow: 0 }, 0.7); s.go(a, { sy: 1.05, sx: 0.97 }, 0.08).then(() => s.go(a, { sy: 1, sx: 1 }, 0.45, 'el')); });
+    if (s.t < (a.next || 0)) return; a.next = s.t + 0.8; s.wait(0.45).then(() => { const m = muzzle(a, R(-0.1, 0.04)), miss = Math.random() < 0.4, t = miss ? { x: mid(b) + pick([-1, 1]) * wide(b) * R(0.3, 0.46), y: b.y + 6 } : target(b); recoil(s, a, m); return shoot(s, 'palla', m, t, { d: 0.55, r: 9 }).then(() => (miss ? plop(s, t.x, t.y) : hit(s, b, t, 0.5, '', true))); }); };
+  // la scaletta di una battaglia: 16 colpi di scena in un minuto, uguali per chi guarda la stessa battaglia
+  const bill = (seed) => { const r = IM.rng('scaletta' + seed), l = Object.keys(MOVE).filter((k) => k !== 'kraken' && k !== 'doppia').map((k) => [r(), k]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 14); l.splice(6 + Math.floor(r() * 3), 0, 'kraken'); l.push('doppia'); return l.map((m, i) => ({ m, t: 3.7 + i * 3.68, r: r() })); };
+  BT.MOSSE = Object.keys(MOVE);
+
+  /* ================= LA BATTAGLIA: 3 secondi di presentazione, 60 di fuoco, 12 di finale ================= */
+  const LEN = BT.LEN = 75, INTRO = 3, FINE = INTRO + 60;
+  // o: { title, count(k), time(k), fight(k), sums(k), tap(k, i), left(k), last(k), ready(), foot(), card(k, win, sums, f), action(nome), end() }
+  //   time   secondi passati dall'inizio della battaglia k (online li detta l'orologio del database)
+  //   fight  { a, b, seed, finale } con a e b = { name, sub, ship, cap, face, bust, work, own } oppure null se è finita
+  //   sums   dobloni raccolti adesso da a e da b; last = i conti definitivi
+  //   tap    un doblone alla nave i: true, oppure la frase che spiega perché no
+  BT.arena = async (o) => {
+    if (BT.close) BT.close(); const esc = IM.esc, d = document.createElement('div'); d.id = 'bt-show'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', o.title);
+    const hitBtn = (k, i) => `<button class="ar-hit ${k}" data-i="${i}" aria-label="Dai un doblone"></button>`, plate = (k) => `<div class="ar-p ${k}"><img alt=""><span><b></b><small></small></span><em>${IM.art.coin()}<i>0</i></em></div>`;
+    d.innerHTML = `<div class="bs-stage"></div>${hitBtn('a', 0)}${hitBtn('b', 1)}${plate('a')}${plate('b')}
+      <div class="ar-top"><div><b class="pirate">${esc(o.title)}</b><small class="ar-n"></small></div><span class="ar-time" role="timer" aria-label="Secondi rimasti">60</span><button class="icon-btn bs-x" aria-label="Chiudi">${IM.ico('x')}</button></div>
+      <div class="ar-tug" aria-hidden="true"><i></i></div><div class="ar-foot"><p></p></div>
+      <div class="bs-vs" aria-hidden="true"><div class="bs-side a"><span class="ar-tat"></span><img alt=""><b></b><small></small></div><div class="bs-side b"><span class="ar-tat"></span><img alt=""><b></b><small></small></div><strong>VS</strong></div>
+      <div class="bs-load"><b class="pirate">${esc(o.title)}</b><small>Caricano i cannoni…</small></div><div class="bs-end"></div>`;
+    document.body.appendChild(d); document.documentElement.classList.add('battle-open');
+    const $ = (q) => d.querySelector(q); let s = null, open = true, k = 0, phase = '', shown = [0, 0], tick = 0, note = 0, cur = null;
+    const close = () => { if (!open) return; open = false; clearInterval(tick); if (s) s.stop(); d.remove(); document.documentElement.classList.remove('battle-open'); document.removeEventListener('keydown', key); if (BT.close === close) BT.close = null; if (o.end) o.end(); }, key = (e) => { if (e.key === 'Escape') close(); };
+    BT.close = close; $('.bs-x').addEventListener('click', close); document.addEventListener('keydown', key);
+    $('.bs-end').addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'close') return close(); if (o.action) o.action(b.dataset.x, close); });
+    await Promise.all([font(), things()]); if (!open) return; s = scene($('.bs-stage'), 'sera'); BT.now = s; s.hz = s.H * 0.4;
+    const T = () => o.time(k), alive_ = () => open && s.live, until = async (t) => { while (alive_() && T() < t) await s.wait(Math.max(0.02, Math.min(0.2, t - T()))); return alive_(); };
+    const say = (m, hot) => { const p = $('.ar-foot p'); if (p.innerHTML !== m) p.innerHTML = m; p.className = hot ? 'hot' : ''; if (hot) note = performance.now() + 2600; };
+    const nums = (v) => { ['a', 'b'].forEach((q, i) => { const e = $(`.ar-p.${q} em i`); if (+e.textContent !== v[i]) { e.textContent = v[i]; if (v[i]) { const m = e.parentNode; m.classList.remove('up'); void m.offsetWidth; m.classList.add('up'); } } }); const tot = v[0] + v[1]; $('.ar-tug i').style.width = (tot ? 50 + (v[0] - v[1]) / tot * 42 : 50) + '%'; };
+    s.under = []; s.mid = null; s.start();
+    s.place = () => {
+      const [A, B] = s.ships; if (!A) { s.hz = s.H * 0.4; return; } const top = 74, bot = 88, H = s.H - top - bot, row = H / 2;
+      const yB = s.port ? top + row * 0.9 : Math.min(s.H * 0.8, s.H - 118), yA = s.port ? Math.min(top + row * 1.9, s.H - 118) : yB; s.hz = s.port ? yB - row * 0.3 : s.H * 0.48;
+      if (s.port) { fit(s, B, s.W * 0.52, yB, s.W * 0.92, row * 0.9, true); fit(s, A, s.W * 0.48, yA, s.W * 0.92, row * 0.9, false); } else { fit(s, A, s.W * 0.255, yA, s.W * 0.47, s.H * 0.68, false); fit(s, B, s.W * 0.745, yB, s.W * 0.47, s.H * 0.68, true); }
+      // la vela col tatuaggio: misurata sullo schermo, identica per la barchetta e per la galea
+      const r = s.port ? Math.min(s.W * 0.225, row * 0.262) : Math.min(s.W * 0.115, s.H * 0.195); s.cy = s.port ? yB + row * 0.4 : s.H * 0.4;
+      [A, B].forEach((a) => { const b = a.p.box, q = r / a.s, low = a.p.deck - q * 0.42; a.sp = { x: b[0] + b[2] * 0.5, y: Math.max(low - q * 1.1, -((s.port ? row * 0.99 : yB - top) / a.s) + q * 1.25), r: q }; });
+      [['a', yA], ['b', yB]].forEach(([q, y]) => { const p = $(`.ar-p.${q}`), h = $(`.ar-hit.${q}`); p.style.top = (y + 4) + 'px'; h.style.top = (s.port ? (q === 'b' ? top - 8 : yB + 46) : top) + 'px'; h.style.height = (s.port ? (q === 'b' ? yB + 46 - top : yA - yB) : s.H - top - bot) + 'px'; });
     };
-    return api;
+    const dress = (f) => { ['a', 'b'].forEach((q) => { const x = f[q], p = $(`.ar-p.${q}`), v = $(`.bs-side.${q}`); p.querySelector('img').src = x.face || ''; p.querySelector('b').textContent = x.name; p.querySelector('small').textContent = x.sub || ''; p.classList.toggle('own', !!x.own); v.querySelector('img').src = x.bust || ''; v.querySelector('b').textContent = x.name; v.querySelector('small').textContent = x.sub || ''; v.querySelector('.ar-tat').innerHTML = x.work ? IM.art.tattoo(x.work) : ''; v.querySelector('.ar-tat').style.setProperty('--bg', x.work && !x.work.img ? IM.art.tattooBg(x.work) : '#d8c7a6'); $(`.ar-hit.${q}`).setAttribute('aria-label', 'Dai un doblone a ' + x.name); }); };
+    d.addEventListener('pointerdown', (e) => { const b = e.target.closest('.ar-hit'); if (!b || !s) return; e.preventDefault(); give(+b.dataset.i, e); });
+    d.addEventListener('click', (e) => { const b = e.target.closest('.ar-hit'); if (b && e.detail === 0) give(+b.dataset.i, null); }); // dalla tastiera
+    const give = (i, e) => { if (phase !== 'fuoco') return; const r = o.tap(k, i); if (r !== true) { IM.sfx('error'); if (r) say(r, true); return; } const at = d.getBoundingClientRect(), a = s.ships[i]; shown[i]++; IM.sfx('coin'); cheer(s, a, s.ships[1 - i], e ? { x: e.clientX - at.left, y: e.clientY - at.top } : { x: a.x, y: a.y }); nums(o.sums(k)); note = 0; };
+    // numeri, tempo e tifo degli altri
+    let beep = 0; tick = setInterval(() => {
+      if (!open || !phase) return; const t = T(), left = Math.max(0, Math.ceil(FINE - Math.max(INTRO, t))), e = $('.ar-time'); if (phase !== 'fine') e.textContent = left; const hot = phase === 'fuoco' && left <= 10; e.classList.toggle('hot', hot); if (hot && left !== beep && left > 0) { beep = left; IM.sfx('click'); if (left === 10) word(s, 'ULTIMI 10!', s.W / 2, s.cy, { z: 0.8, c: '#ffd34d' }); }
+      if (phase !== 'fuoco') return; const v = o.sums(k); v.forEach((n, i) => { if (n > shown[i]) { const m = n - shown[i]; shown[i] = n; if (!document.hidden && s.ships[i]) cheer(s, s.ships[i], s.ships[1 - i], { x: i ? s.W * R(0.1, 0.9) : s.W * R(0.1, 0.9), y: s.port ? (i ? 66 : s.H - 70) : s.H - 60 }, m); } }); nums(v); if (performance.now() > note) say(o.foot ? o.foot(k) : '');
+    }, 250);
+    const prep = (f) => { const px = Math.min(1700, s.W * (s.port ? 0.94 : 0.5) * s.d); return Promise.all([ready(f.a, px), ready(f.b, px, true)]); };
+    const calmDown = (a) => s.go(a, { ox: 0, dy: 0, rot: 0, sx: 1, sy: 1 }, 0.25);
+    const play = async (f, got) => {
+      const l = await (got || prep(f)); if (!alive_()) return; const [A, B] = l, late = T(); cur = f; s.sky = f.finale ? 'sera' : ['alba', 'sera', 'tempesta', 'notte'][Math.floor(IM.rng('cielo' + f.seed)() * 4)];
+      s.over = []; s.under = []; s.mid = null; s.kr = null; s.tent = []; s.big = null; s.hero = null; s.dark = 0; s.zoom = 1; s.speed = 1; s.lines = 0; s.fx = s.fy = 0.5; s.ships = l; s.place(); dress(f); shown = o.sums(k).slice(); nums(shown);
+      $('.ar-n').textContent = o.count ? o.count(k) : ''; $('.bs-end').className = 'bs-end'; $('.bs-end').innerHTML = ''; d.classList.add('on'); d.classList.remove('count'); beep = 0;
+      if (late < 2.2) { const far = s.W * 1.2, v = $('.bs-vs'); A.ox = -far; B.ox = far; phase = 'intro'; say(''); v.className = 'bs-vs'; void v.offsetWidth; v.classList.add('on'); IM.sfx('whoosh'); s.wait(0.5).then(() => IM.sfx('gong')); if ($('.bs-load')) $('.bs-load').remove(); if (!await until(2.35)) return; v.classList.add('out'); IM.sfx('whoosh'); s.go(A, { ox: 0 }, 0.8, 'back'); s.go(B, { ox: 0 }, 0.8, 'back'); if (!await until(INTRO)) return; v.className = 'bs-vs'; word(s, 'FUOCO!', s.W / 2, s.cy, { c: '#ff7a1a', z: 1.1 }); IM.sfx('arr'); }
+      else { $('.bs-vs').className = 'bs-vs'; if ($('.bs-load')) $('.bs-load').remove(); for (let i = 0; i < Math.min(4, late / 14); i++) [A, B].forEach((a) => { const t = target(a); dent(a, t, 0.9); }); }
+      if (late < FINE - 1) {
+        phase = 'fuoco'; for (const e of bill(f.seed)) { if (!alive_()) return; if (T() > e.t + 1.2) continue; if (!await until(e.t)) return; if (T() > FINE - 1.6) break; const v = o.sums(k), up = v[0] === v[1] ? 0.5 : v[0] > v[1] ? 0.68 : 0.32, [p, q] = e.r < up ? [A, B] : [B, A]; await MOVE[e.m](s, p, q); if (!alive_()) return; calmDown(A); calmDown(B); }
+        if (!await until(FINE)) return;
+      }
+      // il gong: si contano i dobloni
+      phase = 'conta'; d.classList.add('count'); $('.ar-time').textContent = '0'; $('.ar-time').classList.remove('hot'); if (T() < FINE + 2) { word(s, 'STOP!', s.W / 2, s.cy, { z: 1.1, c: '#ffd34d', d: 1.4 }); IM.sfx('gong'); } say('Si contano i dobloni…');
+      const v = await o.last(k); if (!await until(FINE + 2.4)) return; nums(v); say(''); const win = v[0] === v[1] ? -1 : v[0] > v[1] ? 0 : 1, W = win < 0 ? null : l[win], Z = W && l[1 - win];
+      if (W && T() < FINE + 4.5) { await alive(s, W, Z); if (!alive_()) return; await goDown(s, Z, T() > FINE + 6.8); if (!alive_()) return; afloat(s, Z); } else if (W) { Z.show = 0; afloat(s, Z); } else { word(s, 'PAREGGIO!', s.W / 2, s.cy, { z: 0.95, c: '#8fe6d0', d: 1.4 }); [A, B].forEach((a) => s.go(a, { dy: -18 }, 0.2).then(() => s.go(a, { dy: 0 }, 0.7, 'el'))); await s.wait(1.2); }
+      if (!alive_()) return; phase = 'fine'; IM.sfx('level'); if (W) { coins(s, 40); paper(s, 80); (async () => { while (alive_() && cur === f) { await s.go(W, { dy: -18, rot: 0.04 }, 0.28); await s.go(W, { dy: 0, rot: 0 }, 0.7, 'el'); await s.wait(0.5); } })(); }
+      const c = o.card(k, win, v, f), e = $('.bs-end'); if (c) { e.innerHTML = `<div class="bs-card">${c}</div>`; e.classList.add('on', s.port ? (win === 0 ? 'va' : 'vb') : 'vx'); }
+    };
+    let nextUp = null; // la battaglia dopo, preparata durante la finale
+    for (;;) {
+      k = o.first ? o.first() : 0; const n = nextUp && nextUp.k === k ? nextUp : null; nextUp = null; let f = n ? n.f : await o.fight(k); if (!open) return;
+      if (!f) { const c = o.over ? o.over() : ''; if (!c) return close(); phase = 'fine'; if ($('.bs-load')) $('.bs-load').remove(); d.classList.add('count'); s.ships = []; s.over = []; s.under = []; s.dark = 0; $('.ar-p.a').style.visibility = $('.ar-p.b').style.visibility = 'hidden'; $('.bs-end').innerHTML = `<div class="bs-card">${c}</div>`; $('.bs-end').className = 'bs-end on vx'; paper(s, 90); IM.sfx('level'); return; }
+      if (o.ready) o.ready(); const at = k; await play(f, n && n.l); if (!open) return; if (o.once) return;
+      if (T() < LEN - 0.6) { const g = await o.fight(at + 1, true); if (!open) return; if (g) nextUp = { k: at + 1, f: g, l: prep(g) }; } if (!await until(LEN + 0.05)) return; if (o.first && o.first() === at) await s.wait(0.3);
+    }
   };
 
-  /* ================= 2. LA FINALE ================= */
-  // o: { title, a, b, win: 'a' | 'b', note, end }. a e b: { name, sub, ship, cap (disegno), face (immagine), bust (immagine), work, pct }
-  BT.show = async (o) => {
-    const d = document.createElement('div'); d.id = 'bt-show'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', o.title || 'Battaglia navale');
-    const esc = IM.esc, bar = (k) => `<div class="bs-p ${k}"><img src="${o[k].face || ''}" alt=""><b>${esc(o[k].name)}</b><i><em></em></i></div>`;
-    d.innerHTML = `<div class="bs-stage"></div><button class="icon-btn bs-x" aria-label="Chiudi">${IM.ico('x')}</button><div class="bs-load"><b class="pirate">${esc(o.title || 'Battaglia navale')}</b><small>Caricano i cannoni…</small></div>
-      <div class="bs-vs" aria-hidden="true"><div class="bs-side a"><img src="${o.a.bust || ''}" alt=""><b>${esc(o.a.name)}</b><small>${esc(o.a.sub || '')}</small></div><div class="bs-side b"><img src="${o.b.bust || ''}" alt=""><b>${esc(o.b.name)}</b><small>${esc(o.b.sub || '')}</small></div><strong>VS</strong></div>
-      <div class="bs-bars">${bar('a')}${bar('b')}</div><div class="bs-end"></div>`;
-    document.body.appendChild(d); document.documentElement.classList.add('battle-open');
-    const $ = (q) => d.querySelector(q); let s = null, open = true; const close = () => { if (!open) return; open = false; if (s) s.stop(); d.remove(); document.documentElement.classList.remove('battle-open'); document.removeEventListener('keydown', key); if (o.end) o.end(); }, key = (e) => { if (e.key === 'Escape') close(); };
-    $('.bs-x').addEventListener('click', close); document.addEventListener('keydown', key); BT.close = close;
-    await Promise.all([font(), things()]); if (!open) return; s = scene($('.bs-stage'), o.sky || pick(['sera', 'alba', 'notte', 'tempesta']));
-    const px = Math.min(1700, s.W * (s.port ? 0.98 : 0.5) * s.d), [A, B] = await Promise.all([ready(o.a, px), ready(o.b, px, true)]); if (!open) return; BT.now = s;
-    s.ships = [A, B]; s.place = () => { s.hz = s.H * (s.port ? 0.36 : 0.5); if (s.port) { fit(s, B, s.W * 0.54, s.H * 0.47, s.W * 0.9, s.H * 0.4, true); fit(s, A, s.W * 0.48, s.H * 0.87, s.W * 0.96, s.H * 0.42, false); } else { fit(s, A, s.W * 0.255, s.H * 0.84, s.W * 0.47, s.H * 0.74, false); fit(s, B, s.W * 0.745, s.H * 0.84, s.W * 0.47, s.H * 0.74, true); } }; s.place();
-    const far = s.W * 1.2; A.ox = -far; B.ox = far; s.start(); $('.bs-load').remove();
-    const hp = { a: 100, b: 100 }, bite = (k, n) => { hp[k] = Math.max(0, hp[k] - n); const e = $(`.bs-p.${k} em`); if (e) e.style.width = hp[k] + '%'; $(`.bs-p.${k}`).classList.remove('ouch'); void $(`.bs-p.${k}`).offsetWidth; $(`.bs-p.${k}`).classList.add('ouch'); };
-    // presentazione
-    IM.sfx('whoosh'); $('.bs-vs').classList.add('on'); await s.wait(0.55); IM.sfx('gong'); if (!open) return; await s.wait(1.95); if (!open) return; $('.bs-vs').classList.add('out'); IM.sfx('whoosh'); $('.bs-bars').classList.add('on');
-    await Promise.all([s.go(A, { ox: 0 }, 1.1, 'back'), s.go(B, { ox: 0 }, 1.1, 'back')]); word(s, 'FUOCO!', s.W / 2, s.H * 0.5, { c: '#ff7a1a', z: 1.1 }); IM.sfx('arr'); await s.wait(0.75);
-    // colpi alternati, mosse sempre diverse, poi il colpo di grazia di chi ha vinto
-    const w = o.win === 'a' ? [A, B, 'b'] : [B, A, 'a'], [W, Z, zk] = w, wk = zk === 'a' ? 'b' : 'a', pool = Object.keys(MOVE).sort(() => Math.random() - 0.5);
-    const turn = async (m, x, y, k, n) => { if (!open) return; s.fx = 0.5; s.fy = 0.5; await MOVE[m](s, x, y); if (open) bite(k, n); await s.wait(0.2); };
-    await turn(pool[0], W, Z, zk, 30); await turn(pool[1], Z, W, wk, 44); await turn(pool[2], W, Z, zk, 28); await turn('bordata' === pool[3] ? pool[4] : pool[3], Z, W, wk, 38); if (!open) return;
-    await alive(s, W, Z); if (!open) return; bite(zk, 100); await goDown(s, Z); if (!open) return; afloat(s, Z);
-    // festa
-    IM.sfx('level'); coins(s, 46); paper(s, 90); (async () => { while (s.live && open) { await s.go(W, { dy: -20, rot: 0.04 }, 0.28); await s.go(W, { dy: 0, rot: 0 }, 0.7, 'el'); await s.wait(0.5); } })(); await s.wait(1.1); if (!open) return;
-    const win = o.win === 'a' ? o.a : o.b; $('.bs-bars').classList.remove('on');
-    $('.bs-end').innerHTML = `<div class="bs-card"><span class="bs-crown">👑</span><small>${esc(o.title || '')}</small><b class="pirate">${esc(win.name)}</b><p>${o.note ? esc(o.note) : win.pct != null ? `Ha vinto il ${win.pct}% delle battaglie.` : ''}</p><div class="row-btns"><button class="btn primary" data-x="again">${IM.ico('replay')} Rivedila</button><button class="btn" data-x="close">Chiudi</button></div></div>`; $('.bs-end').classList.add('on', s.port ? 'v' + o.win : 'vx');
-    $('.bs-end').addEventListener('click', (e) => { if (e.target.closest('[data-x=close]')) close(); if (e.target.closest('[data-x=again]')) { const end = o.end; o.end = null; close(); o.end = end; BT.show(o); } });
-    const rain = setInterval(() => { if (!s.live || !open) { clearInterval(rain); return; } if (s.parts.length < 60) coins(s, 8); }, 900);
+  /* ================= PROVE E REPLICHE: la stessa battaglia, con l'orologio di chi guarda ================= */
+  // o: { title, a, b, sums: [x, y] (replica) oppure niente (prova con il pubblico finto), note, end }
+  BT.show = (o) => {
+    let t0 = 0; const seed = 'p' + Math.random(), fix = !!o.sums, end = o.sums || [Math.round(R(14, 34)), Math.round(R(14, 34))], mine = [0, 0], g = IM.rng(seed), c1 = 0.6 + g() * 0.9, c2 = 0.6 + g() * 0.9, time = () => (t0 ? (performance.now() - t0) / 1000 : 0);
+    const sums = () => { const u = Math.max(0, Math.min(1, (time() - INTRO) / 58)); return [Math.round(end[0] * Math.pow(u, c1)) + mine[0], Math.round(end[1] * Math.pow(u, c2)) + mine[1]]; };
+    return BT.arena({
+      title: o.title || 'Battaglia navale', once: true, time, ready: () => { t0 = performance.now(); }, fight: async () => ({ a: o.a, b: o.b, seed, finale: fix }), sums, last: async () => sums(), count: () => (fix ? 'Replica' : 'Prova con dobloni finti'),
+      tap: (k, i) => { if (fix) return 'È una replica: i dobloni sono già stati dati.'; if (mine[0] + mine[1] >= 10) return 'Al massimo 10 dobloni a battaglia.'; mine[i]++; return true; },
+      foot: () => (fix ? 'Così è andata: chi ha raccolto più dobloni ha vinto.' : `Tocca la nave che ti piace: ogni tocco è un doblone. Te ne restano <b>${10 - mine[0] - mine[1]}</b>.`),
+      card: (k, w, v) => `<span class="bs-crown">${w < 0 ? '🤝' : '👑'}</span><small>${IM.esc(o.title || '')}</small><b class="pirate">${w < 0 ? 'Pareggio' : IM.esc((w ? o.b : o.a).name)}</b><p>${v[0]} a ${v[1]}. ${IM.esc(o.note || '')}</p><div class="row-btns"><button class="btn primary" data-x="again">${IM.ico('replay')} Ancora</button><button class="btn" data-x="close">Chiudi</button></div>`,
+      action: (x, close) => { const e = o.end; o.end = null; close(); o.end = e; BT.show(o); }, end: () => { if (o.end) o.end(); }
+    });
   };
 })(window.IM);
 
@@ -15085,7 +15005,7 @@ window.IM = window.IM || {};
   const FLAG = Object.assign({}, BOAT, { t: NV.STUDIO, hull: '#74452a', stripe: '#f4c33c', sailc: '#fbf7ee' });
   // da quello che dice il database a un capitano pronto da disegnare
   const build = (d) => ({ look: d.look && Object.keys(d.look).length ? d.look : CP.randomLook(IM.rng('pirata' + d.seed)), gear: Object.assign({}, d.gear || { maglia: 'f1', gambe: 'f3' }), tats: Object.assign({}, d.tats), own: free(d.seed, d.fx).concat((d.own || []).map(ME.named)), ship: Object.assign({}, BOAT, d.ship, { part: Object.assign({}, (d.ship || {}).part) }), made: !!(d.look && Object.keys(d.look).length) });
-  const fleet = (x) => (x ? { id: x.id, own: (x.items || []).map(ME.named), ship: Object.assign({}, FLAG, x.ship, { part: Object.assign({}, (x.ship || {}).part) }) } : null);
+  const fleet = (x) => (x ? { id: x.id, chest: x.chest || 0, log: x.log || [], own: (x.items || []).map((i) => Object.assign(ME.named(i), i.crew ? { crew: 1 } : {})), ship: Object.assign({}, FLAG, x.ship, { part: Object.assign({}, (x.ship || {}).part) }) } : null);
   let DB = null; // online: { c, st }. c = il mio capitano, st = l'Ammiraglia del mio studio
   CP.of = (uid) => {
     if (!uid) return null; if (ON()) return DB && uid === IM.cloud.uid() ? DB.c : null;
@@ -15126,6 +15046,12 @@ window.IM = window.IM || {};
       await flush(); const { data, error } = await IM.cloud.sb.rpc(rpc, args); if (error) { IM.sfx('error'); say(esc(errText(error))); if (/scaffale|Troppo tardi/.test(error.message || '')) { delete shelves[(IM.top().p || {}).id]; IM.closeModal(); IM.refresh(); } return false; }
       apply(IM.cloud.scrub(data), dirty > 0); return true;
     } catch (e) { say(errText(e)); return false; } finally { busy = false; }
+  };
+  // le spese dell'Ammiraglia le paga la cassa dello studio, dove tutta la ciurma mette dobloni
+  const note = (f, n, what) => { f.chest += n; f.log = [{ n, what, chi: ((IM.me() || {}).name || 'Tu').split(' ')[0], t: Date.now() }].concat(f.log || []).slice(0, 12); };
+  const payCrew = async (cost, rpc, args, fn, what) => {
+    const f = flagship(); if (busy || !f) return false; if (f.chest < cost) { IM.sfx('error'); say(`Nella cassa dello studio mancano <b>${num(cost - f.chest)}</b> dobloni: metteteli insieme.`, 'coin'); return false; } busy = true;
+    try { if (!ON()) { if (fn() === false) return false; note(f, -cost, what); IM.save(); CP.paint(); return true; } await flush(); const { data, error } = await IM.cloud.sb.rpc(rpc, args); if (error) { IM.sfx('error'); say(esc(errText(error))); return false; } apply(IM.cloud.scrub(data), dirty > 0); return true; } catch (e) { say(errText(e)); return false; } finally { busy = false; }
   };
   const full = () => { if (IM.isMobile()) IM.setSheet('full'); };
   const need = () => { if (IM.role() !== 'visitor') return true; IM.A.joinNow ? IM.A.joinNow() : IM.openAuth(''); return false; };
@@ -15233,14 +15159,25 @@ window.IM = window.IM || {};
       <p class="tiny muted">Più la nave è grande, più vernice serve.</p>
       ${ks.length ? `<div class="nv-pay"><button class="btn ghost" data-a="nvUndo">Annulla</button><button class="btn primary" data-a="nvPaint">Dipingi per ${coin(tot)}</button></div>` : ''}`;
   };
+  // la cassa: la riempie chi lavora nello studio, paga solo l'Ammiraglia
+  const WHAT = { versamento: 'ha messo', vernice: 'vernice', stemma: 'stemma sulla vela', pezzo: 'un pezzo nuovo' };
+  const chestBox = (f) => `<div class="card nv-chest"><div class="nv-chest-top">${ico('chest', 'big')}<span><b>Cassa dello studio</b><small>La riempite voi, paga solo l'Ammiraglia</small></span><strong>${coin(f.chest)}</strong></div>
+      <div class="nv-give">${[50, 200, 1000].map((n) => `<button class="btn small" data-a="nvGive" data-n="${n}" ${S.game.coins < n ? 'disabled' : ''}>+${num(n)}</button>`).join('')}<button class="btn small primary" data-a="nvGiveAsk">Altra cifra</button></div>
+      <p class="tiny muted">Nella tua borsa hai ${num(S.game.coins)} dobloni. Quelli messi in cassa sono della ciurma e non tornano indietro.</p>
+      ${f.log.length ? `<details><summary>Ultimi movimenti</summary><ul class="nv-log">${f.log.map((l) => `<li><span><b>${esc(l.chi)}</b> ${WHAT[l.what] || esc(l.what)}</span><em class="${l.n > 0 ? 'in' : ''}">${l.n > 0 ? '+' : '−'}${num(Math.abs(l.n))}</em></li>`).join('')}</ul></details>` : ''}</div>`;
+  const giveChest = async (n) => { const f = flagship(); n = Math.floor(+n); if (!f || !(n > 0)) return; if (!await pay(n, 'chest_give', { p_n: n }, () => note(f, n, 'versamento'))) return; IM.closeModal(); IM.sfx('coin'); IM.refresh(); say(`Hai messo <b>${num(n)}</b> dobloni nella cassa: la ciurma ringrazia!`, 'coin'); };
+  IM.A.nvGive = (el) => { const n = +el.dataset.n; if (n < 1000) return giveChest(n); IM.modal(`<h3>Metti ${num(n)} dobloni in cassa?</h3><p class="muted">Diventano di tutta la ciurma: servono solo per l'Ammiraglia e non tornano indietro.</p><button class="btn primary big block" data-a="nvGiveOk" data-n="${n}">Mettili in cassa</button>`, { cls: 'narrow' }); };
+  IM.A.nvGiveOk = (el) => giveChest(el.dataset.n);
+  IM.A.nvGiveAsk = () => IM.modal(`<h3>Quanti dobloni metti?</h3><form data-form="nvGive"><input class="input" type="number" name="n" min="1" max="${Math.min(10000, S.game.coins)}" inputmode="numeric" placeholder="Per esempio 120" required autofocus aria-label="Dobloni da mettere in cassa"><p class="tiny muted">Ne hai ${num(S.game.coins)}. Diventano di tutta la ciurma e non tornano indietro.</p><button class="btn primary big block">Mettili in cassa</button></form>`, { cls: 'narrow' });
+  IM.F.nvGive = (f) => giveChest(f.n.value);
   const SHIPS_S = ['polena', 'vela', 'bandiera', 'lume', 'ponte', 'carena'];
   const pieces = (c) => {
-    const st = !!c.id, sh = c.ship, m = mine(), l = m.own.filter((x) => ME.isShip(x)).reverse(), others = st ? Object.values(sh.part).filter((id) => !own(m, id)).map((id) => own(c, id)).filter(Boolean) : [];
+    const st = !!c.id, sh = c.ship, m = mine(), l = m.own.filter((x) => ME.isShip(x)).reverse(), others = st ? c.own.filter((x) => x.crew || (Object.values(sh.part).includes(x.id) && !own(m, x.id))) : [];
     return `${st ? '' : `<div class="nv-name card row-card plain">${ico('edit')}<span><b>${sh.name ? esc(sh.name) : 'Senza nome'}</b><small>${sh.named ? `Cambiarlo costa ${ME.NOME} dobloni` : 'Il primo nome è gratis'}</small></span><button class="btn small" data-a="nvName">${sh.name ? 'Cambia' : 'Battezzala'}</button></div>`}
       <div class="nv-name card row-card plain">${sh.em && sh.em.l ? `<svg class="ico big" viewBox="-13 -13 26 26">${PI.logo(sh.em.l, 0, 0, 24, sh.em.c)}</svg>` : ico('flagX')}<span><b>Stemma sulla vela</b><small>${sh.t < 1 ? 'Serve almeno la barca a vela' : `Un disegnino o una parola: ${num(ME.emblem(sh.t))} dobloni`}</small></span><button class="btn small" data-a="cpRic" data-id="${st ? 'vela-studio' : 'vela'}" ${sh.t < 1 ? 'disabled' : ''}>${sh.em ? 'Cambia' : 'Mettilo'}</button></div>
-      ${others.length ? `<h4 class="cp-h">Messi dalla ciurma</h4><div class="cp-grid">${others.map((it) => goods(it, 'nvMount', '<small>Tocca per smontarlo</small>', 'on')).join('')}</div>` : ''}
+      ${others.length ? `<h4 class="cp-h">Della ciurma</h4><div class="cp-grid">${others.map((it) => goods(it, 'nvMount', `<small>${sh.part[it.slot] === it.id ? 'Montato' : 'Tocca per montarlo'}</small>`, sh.part[it.slot] === it.id ? 'on' : '')).join('')}</div>` : ''}
       ${SHIPS_S.map((s) => { const x = l.filter((i) => i.slot === s); return x.length ? `<h4 class="cp-h">${ME.SLOTN[s]}</h4><div class="cp-grid">${x.map((it) => { const on = sh.part[s] === it.id, away = !on && (st ? m.ship.part[s] === it.id : flagship() && flagship().ship.part[s] === it.id); return goods(it, 'nvMount', `<small>${on ? 'Montato' : away ? (st ? 'È sulla tua nave' : 'È sull\'Ammiraglia') : 'Tocca per montarlo'}</small>`, on ? 'on' : ''); }).join('')}</div>` : ''; }).join('')}
-      ${l.length ? (st ? '<p class="tiny muted">I pezzi restano tuoi anche quando li monti sull\'Ammiraglia. Ognuno sta su una nave sola.</p>' : '') : '<p class="muted">Polene, vele, bandiere, lumi e cose da mettere in coperta: li trovi da Zia Bonaccia.</p>'}
+      ${l.length ? (st ? '<p class="tiny muted">Puoi prestare i tuoi pezzi: restano tuoi anche sull\'Ammiraglia. Quelli comprati con la cassa sono dello studio.</p>' : '') : '<p class="muted">Polene, vele, bandiere, lumi e cose da mettere in coperta: li trovi da Zia Bonaccia.</p>'}
       <button class="btn primary block" data-a="cpShop" data-id="barile">${ico('door')} Vele e polene</button>`;
   };
   // capitani inventati, solo per la demo
@@ -15256,7 +15193,7 @@ window.IM = window.IM || {};
   };
   const duelBox = () => {
     if (!isPro()) return ''; const c = mine(), f = flagship(), us = c.ship.use === 'studio' && f;
-    return `<div class="card nv-duel"><b class="pirate">In battaglia nei contest</b><p>Quando le votazioni sono chiuse, i finalisti si sfidano dal vivo: la tua nave, il tuo pirata a bordo e il tatuaggio sulla vela.</p>
+    return `<div class="card nv-duel"><b class="pirate">In battaglia nei contest</b><p>Un minuto di fuoco, uno contro uno: la tua nave, il tuo pirata a bordo e il tuo tatuaggio sulla vela grande. Chi guarda tocca la nave che gli piace e le dà dobloni.</p>
       ${f ? `<div class="nv-use"><button class="${us ? '' : 'on'}" data-a="nvUse" data-k="mia"><img src="${NV.img(CP.ship(c), { sea: false })}" alt=""><span>La mia nave</span></button><button class="${us ? 'on' : ''}" data-a="nvUse" data-k="studio"><img src="${NV.img(CP.ship(f), { sea: false })}" alt=""><span>L'Ammiraglia</span></button></div>` : ''}
       <button class="btn primary block" data-a="cpDuel">${ico('play')} Guarda una battaglia di prova</button></div>`;
   };
@@ -15268,7 +15205,7 @@ window.IM = window.IM || {};
       return { title: st ? 'L\'Ammiraglia' : 'La mia nave', icon: 'ship', html: `<div class="cp-page">${CP.scene(CP.ship(c, u.nv === 'colori' ? u.try : {}), { cap: { raw: CP.draw(me, { raw: true, shadow: false }) }, html: plate, cls: st ? 'big' : '' })}
         ${f ? `<div class="seg cp-seg"><button class="${st ? '' : 'on'}" data-a="nvWho" data-k="">La mia nave</button><button class="${st ? 'on' : ''}" data-a="nvWho" data-k="1">Ammiraglia dello studio</button></div>` : ''}
         <div class="${f ? 'cp-chips nv-tabs' : 'seg cp-seg'}">${[['cresci', 'Crescita'], ['colori', 'Colori'], ['pezzi', 'Pezzi']].filter((x) => !st || x[0] !== 'cresci').map(([k, n]) => `<button class="${u.nv === k ? 'on' : ''}" data-a="nvTab" data-k="${k}">${n}</button>`).join('')}</div>
-        ${st ? '<p class="muted small">È di tutta la ciurma: chi lavora nello studio la addobba con i suoi dobloni.</p>' : ''}
+        ${st ? chestBox(c) : ''}
         <div class="cp-body">${u.nv === 'cresci' ? grow(c) : u.nv === 'colori' ? colors(c) : pieces(c)}</div>${duelBox()}
         ${ON() ? '' : `<h4 class="cp-h">In rada vicino a te</h4><div class="nv-rada">${RADA.map(([n, t]) => { const o = other(n, t); return `<button data-a="nvOther" data-n="${n}" data-t="${t}"><img src="${NV.img(CP.ship(o), { cap: CP.img(o, { shadow: false }) })}" alt="" loading="lazy" decoding="async"><b>${n}</b><small>${NV.SHIPS[t].n}</small></button>`; }).join('')}</div>`}
         <button class="btn block" data-a="pirata">${ico('user')} Il mio pirata</button>${testBox()}</div>` };
@@ -15283,7 +15220,7 @@ window.IM = window.IM || {};
   IM.A.nvUndo = () => { U().try = {}; IM.sfx('click'); IM.refresh(); };
   IM.A.nvPaint = async () => {
     const u = U(), c = deck(), tr = Object.assign({}, u.try), ks = Object.keys(tr), n = ks.reduce((a, k) => a + ME.paint(k, c.ship.t), 0);
-    if (!await pay(n, 'ship_paint', { p_studio: !!c.id, p_parts: tr }, () => ks.forEach((k) => { c.ship[k] = tr[k]; if (cover[k]) delete c.ship.part[cover[k]]; }))) return;
+    if (!await (c.id ? payCrew : pay)(n, 'ship_paint', { p_studio: !!c.id, p_parts: tr }, () => ks.forEach((k) => { c.ship[k] = tr[k]; if (cover[k]) delete c.ship.part[cover[k]]; }), 'vernice')) return;
     u.try = {}; IM.sfx('coin'); IM.refresh(); say('Vernice fresca: <b>non toccare!</b>', 'check');
   };
   IM.A.nvMount = async (el) => {
@@ -15342,10 +15279,16 @@ window.IM = window.IM || {};
   IM.A.cpSee = (el) => {
     const c = mine(), it = found(el.dataset.id); if (!it) return;
     if (it.sold) { IM.sfx('error'); say(`Troppo tardi: l'ha preso <b>${esc(it.sold)}</b>. Era l'unico.`); return; }
-    const ok = S.game.coins >= it.price, nav = ME.isShip(it), small = (it.slot === 'ponte' && c.ship.t < 3) || (it.slot === 'vela' && c.ship.t < 1); IM.sfx('pop');
+    const ok = S.game.coins >= it.price, nav = ME.isShip(it), f = nav ? flagship() : null, small = (it.slot === 'ponte' && c.ship.t < 3) || (it.slot === 'vela' && c.ship.t < 1); IM.sfx('pop');
     IM.modal(`<h3>${esc(it.name)}</h3><div class="cp-try ${nav ? 'ship' : ''}"><div class="cp-try-pic ${it.slot === 'tat' ? 'flash' : ''}">${ME.pic(it)}</div><div class="cp-try-me">${tryOn(c, it)}</div></div>
       <p class="center">${rarTag(it)}${it.nick ? ` <b>«${esc(it.nick)}»</b>` : ''}</p><p class="muted center">${it.slot === 'tat' ? `Disegno ${esc(ME.TG[it.g][0])} in stile ${esc(it.s)}. ` : ''}Pezzo unico n. ${it.n}. Dopo di te non lo può avere nessun altro.${small ? ` Te lo mostro su una nave più grande: sulla tua si vedrà ${it.slot === 'ponte' ? 'dal Cutter' : 'dalla barca a vela'} in su.` : ''}</p>
-      ${ok ? `<button class="btn primary big block" data-a="cpBuy" data-id="${it.id}">Compra per ${coin(it.price)}</button><p class="tiny muted center">Ti restano ${num(S.game.coins - it.price)} dobloni.</p>` : `<div class="nv-bar"><i style="width:${(S.game.coins / it.price * 100).toFixed(1)}%"></i><span>${num(S.game.coins)} / ${num(it.price)}</span></div><p class="nv-miss">Ti mancano <b>${num(it.price - S.game.coins)}</b> dobloni: ${ME.giorni(it.price - S.game.coins)} di gioco.</p>`}`, { cls: 'narrow' });
+      ${ok ? `<button class="btn primary big block" data-a="cpBuy" data-id="${it.id}">Compra per ${coin(it.price)}</button><p class="tiny muted center">Ti restano ${num(S.game.coins - it.price)} dobloni.</p>` : `<div class="nv-bar"><i style="width:${(S.game.coins / it.price * 100).toFixed(1)}%"></i><span>${num(S.game.coins)} / ${num(it.price)}</span></div><p class="nv-miss">Ti mancano <b>${num(it.price - S.game.coins)}</b> dobloni: ${ME.giorni(it.price - S.game.coins)} di gioco.</p>`}${f ? `<button class="btn block" data-a="cpBuyCrew" data-id="${it.id}" ${f.chest < it.price ? 'disabled' : ''}>Per l'Ammiraglia, con la cassa dello studio</button><p class="tiny muted center">In cassa ci sono ${num(f.chest)} dobloni. Il pezzo resta allo studio.</p>` : ''}`, { cls: 'narrow' });
+  };
+  IM.A.cpBuyCrew = async (el) => {
+    const it = found(el.dataset.id), f = flagship(); if (!it || it.sold || !f || busy) return; el.disabled = true;
+    const ok = await payCrew(it.price, 'bay_buy_crew', { p_id: +it.id }, () => { const x = ME.take(it.id); delete x.nuovo; x.crew = 1; f.own.push(x); f.ship.part[x.slot] = x.id; }, 'pezzo'); el.disabled = false; if (!ok) return;
+    if (ON()) { const l = Object.keys(shelves).find((k) => Array.isArray(shelves[k]) && shelves[k].includes(it)); if (l) { shelves[l] = shelves[l].filter((x) => x !== it); loadShelf(l); } }
+    IM.closeModal(); IM.sfx('coin'); IM.refresh(); say(`<b>${esc(it.name)}</b> è dello studio, già montato sull'Ammiraglia.`, 'check');
   };
   IM.A.cpBuy = async (el, ev) => {
     const c = mine(), it = found(el.dataset.id); if (!it || it.sold || busy) return; el.disabled = true; const pt = ev ? { x: ev.clientX, y: ev.clientY } : {};
@@ -15369,7 +15312,7 @@ window.IM = window.IM || {};
         <div class="seg"><button class="${mode === 'l' ? 'on' : ''}" data-a="rcMode" data-k="l">Un disegnino</button><button class="${mode === 't' ? 'on' : ''}" data-a="rcMode" data-k="t">Una parola</button></div>
         ${mode === 'l' ? `<div class="rc-logos">${Object.keys(PI.LOGO).map((k) => `<button class="${r.l === k ? 'on' : ''}" data-a="rcLogo" data-k="${k}" aria-label="${PI.LOGO[k][0]}"><svg viewBox="-14 -14 28 28">${PI.logo(k, 0, 0, 24, '#2b1a10')}</svg></button>`).join('')}</div>` : `<input class="input rc-in" data-in="rcText" maxlength="10" value="${esc(r.t || '')}" placeholder="Al massimo 10 lettere" autocomplete="off" aria-label="La parola da ricamare">`}
         <h4 class="cp-h">Colore</h4><div class="cp-cols">${PI.COL.map(([n, h]) => `<button class="cp-col ${col === h ? 'on' : ''}" style="--c:${h}" data-a="rcCol" data-k="${h}" aria-label="${n}"></button>`).join('')}</div>
-        <div class="rc-pay"><button class="btn primary big block" data-a="rcPay" ${ready ? '' : 'disabled'}>${ready ? `Fallo per ${coin(cost)}` : mode === 'l' ? 'Scegli un disegnino' : 'Scrivi la parola'}</button></div></div>` };
+        <div class="rc-pay"><button class="btn primary big block" data-a="rcPay" ${ready ? '' : 'disabled'}>${ready ? `Fallo per ${coin(cost)}` : mode === 'l' ? 'Scegli un disegnino' : 'Scrivi la parola'}</button>${it.vela && it.on.id ? `<p class="tiny muted center">Paga la cassa dello studio: ci sono ${num(it.on.chest)} dobloni.</p>` : ''}</div></div>` };
     }
   };
   IM.A.cpRic = (el) => { const c = mine(), it = target(c, el.dataset.id); if (!it) return; const em = it.vela && it.on.ship.em; U().rc = it.vela ? { m: em && em.w ? 't' : 'l', l: em && em.l, t: (em && em.w) || '', c: em ? em.c : '#2c2830' } : { m: it.t ? 't' : 'l', t: it.t || '', l: it.l || '', c: it.tc || '#fbf7ee' }; IM.sfx('pop'); IM.go('ricami', { id: el.dataset.id }); full(); };
@@ -15379,7 +15322,7 @@ window.IM = window.IM || {};
   IM.IN.rcText = (el) => { U().rc.t = el.value; IM.typing('rc', () => { IM.refreshPart('.rc-prev'); IM.refreshPart('.rc-pay'); }); };
   IM.A.rcPay = async () => {
     const c = mine(), it = target(c, IM.top().p.id), r = U().rc, logo = r.m === 'l' ? r.l : null, w = r.m === 't' ? r.t.trim().slice(0, 10) : null; if (!it) return;
-    const ok = it.vela ? await pay(ME.emblem(it.on.ship.t), 'ship_emblem', { p_studio: !!it.on.id, p_logo: logo, p_word: w, p_color: r.c }, () => { it.on.ship.em = logo ? { l: logo, c: r.c } : { w, c: r.c }; })
+    const ok = it.vela ? await (it.on.id ? payCrew : pay)(ME.emblem(it.on.ship.t), 'ship_emblem', { p_studio: !!it.on.id, p_logo: logo, p_word: w, p_color: r.c }, () => { it.on.ship.em = logo ? { l: logo, c: r.c } : { w, c: r.c }; }, 'stemma')
       : await pay(ME.RICAMO[r.m], 'item_mark', { p_id: it.id, p_logo: logo, p_word: w, p_color: r.c }, () => { it.t = w || ''; it.l = logo || ''; it.tc = r.c; });
     if (!ok) return; if (!it.vela && PI.SLOT[it.slot] && mine().gear[it.slot] !== it.id) { mine().gear[it.slot] = it.id; CP.save(); }
     IM.sfx('stamp'); IM.back(); IM.refresh(); say('Fatto a mano, punto per punto.', 'check');
@@ -15387,22 +15330,23 @@ window.IM = window.IM || {};
 
   /* ================= LE FINALI DEI CONTEST ================= */
   const fighter = (c, st, o) => { const s = st || c; return Object.assign({ ship: CP.ship(s), cap: CP.draw(c, { raw: true, shadow: false }), face: CP.img(c, { vb: 'head' }), bust: CP.img(c, { vb: 'bust' }) }, o); };
-  // rows: i primi due del podio con { name, sub, work, pct, entryId, artistId, studioId }
-  CP.final = async (cid, title, rows) => {
-    let data = [];
-    if (ON()) { const { data: d, error } = await IM.cloud.sb.rpc('contest_fleet', { p_contest: cid }); if (error) return say(esc(errText(error))); data = IM.cloud.scrub(d) || []; }
-    const two = rows.slice(0, 2).map((r) => {
+  // navi e pirati di chi combatte. rows: { name, sub, work, tot, entryId, artistId, studioId }
+  CP.crew = async (rows) => {
+    let data = []; const me = IM.myArtist();
+    if (ON()) { const { data: d, error } = await IM.cloud.sb.rpc('contest_crew', { p_entries: rows.map((r) => r.entryId) }); if (error) console.warn('InkyRoad: ciurme', error.message); else data = IM.cloud.scrub(d) || []; }
+    return rows.map((r) => {
       const d = data.find((x) => x.entryId === r.entryId); let c, st = null;
-      if (d) { c = build(d); st = d.studio && (c.ship.use === 'studio' || !c.made) ? fleet(d.studio) : null; } else { c = other(r.name, ON() ? 3 : 3 + IM.hash(r.name) % 8); if (r.studioId && (ON() || IM.hash(r.name) % 3 === 0)) st = fleet({ id: r.studioId, ship: {}, items: [] }); }
+      if (!ON() && me && r.artistId === me.id) { c = mine(); if (c.ship.use === 'studio') st = flagship(); return fighter(c, st, r); }
+      if (d) { c = build(d.seed ? d : Object.assign({ seed: r.entryId }, d)); st = d.studio && (c.ship.use === 'studio' || !c.made) ? fleet(d.studio) : null; } else { c = other(r.name, ON() ? 3 : 3 + IM.hash(r.name) % 8); if (r.studioId && (ON() || IM.hash(r.name) % 3 === 0)) st = fleet({ id: r.studioId, ship: {}, items: [] }); }
       return fighter(c, st, r);
     });
-    IM.bt.show({ title, a: two[0], b: two[1], win: 'a' });
   };
+  CP.final = async (title, rows) => { const [a, b] = await CP.crew(rows.slice(0, 2)); IM.bt.show({ title, a, b, sums: [rows[0].tot || 0, rows[1].tot || 0] }); };
   // battaglia di prova contro un capitano di fantasia: il risultato è a caso
   IM.A.cpDuel = () => {
     IM.closeModal(); const c = mine(), f = c.ship.use === 'studio' ? flagship() : null, a = IM.myArtist(), s = IM.myStudio(), ws = (s ? IM.worksOf(s.id) : a ? IM.worksOfArtist(a.id) : []).filter((w) => w.style !== 'piercing');
     const foe = other('Barbarossa', 9), draw = (m) => ({ id: 'prova-' + m, style: 'traditional', motif: m, seed: 7 + m.length });
-    IM.bt.show({ title: 'Battaglia di prova', win: Math.random() < 0.6 ? 'a' : 'b', note: 'Era una prova: nei contest veri decidono i voti raccolti prima, con le foto anonime.', a: fighter(c, f, { name: ((IM.me() || {}).name || 'Tu').split(' ')[0], sub: f && IM.studio(f.id) ? IM.studio(f.id).name : NV.SHIPS[c.ship.t].n, work: ws[0] || draw('swallow') }), b: fighter(foe, null, { name: 'Barbarossa', sub: 'Terrore dei mari', work: draw('skull') }) });
+    IM.bt.show({ title: 'Battaglia di prova', note: 'Era una prova: nei contest decidono i dobloni di chi guarda.', a: fighter(c, f, { name: ((IM.me() || {}).name || 'Tu').split(' ')[0], sub: f && IM.studio(f.id) ? IM.studio(f.id).name : NV.SHIPS[c.ship.t].n, work: ws[0] || draw('swallow') }), b: fighter(foe, null, { name: 'Barbarossa', sub: 'Terrore dei mari', work: draw('skull') }) });
   };
 
   /* ================= LO STAFF: nomi e scritte ================= */
@@ -15425,7 +15369,7 @@ window.IM = window.IM || {};
   IM.V.conti = {
     render() {
       const d = (n, r) => { const g = Math.ceil(n / r); return g < 60 ? g + ' g' : g < 730 ? Math.round(g / 30.4) + ' mesi' : (g / 365).toFixed(1).replace('.', ',') + ' anni'; }, row = (n, c) => `<tr><td>${esc(n)}</td><td>${num(c)}</td>${ME.RITMI.map((r) => `<td>${d(c, r[1])}</td>`).join('')}</tr>`;
-      return { title: 'Quanto ci vuole', icon: 'scroll', html: `<div class="cp-page"><p>Tempi calcolati sui dobloni che l'app dà davvero: forziere, X del tesoro, bottiglie, mi piace e battaglie votate.</p><div class="cp-rit">${ME.RITMI.map((r) => `<div><b>${r[1]}</b><small>dobloni al giorno<br>${esc(r[0].toLowerCase())}</small></div>`).join('')}</div>
+      return { title: 'Quanto ci vuole', icon: 'scroll', html: `<div class="cp-page"><p>Tempi calcolati sui dobloni che l'app dà davvero: forziere, X del tesoro, bottiglie e mi piace.</p><div class="cp-rit">${ME.RITMI.map((r) => `<div><b>${r[1]}</b><small>dobloni al giorno<br>${esc(r[0].toLowerCase())}</small></div>`).join('')}</div>
         <div class="cp-tab"><table><thead><tr><th>Che cosa</th><th>Costa</th><th>Tutto ogni giorno</th><th>Con calma</th><th>3 volte a sett.</th></tr></thead><tbody>${NV.SHIPS.slice(1, NV.MAX).map((s, i) => row(`${i + 2}. ${s.n}`, NV.tot(i + 1))).join('')}</tbody></table></div><button class="btn" data-a="tsAll">${U().all ? 'Nascondi le navi future' : 'Mostra tutte le navi a colori'}</button></div>` };
     }
   };
