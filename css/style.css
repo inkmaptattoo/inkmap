@@ -2321,3 +2321,54 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 @media (max-width: 700px) { #suggest { right: auto; width: calc(100vw - 80px); } }
 /* Plancia → Studi: sul telefono i tasti vanno sotto, così il nome dello studio si legge */
 @media (max-width: 700px) { .adm-studio { flex-wrap: wrap; } .adm-studio > span:nth-child(2) { flex: 1 1 55%; } .adm-studio .mini-acts { width: 100%; justify-content: flex-end; } }
+
+/* ---------- Timbri degli studi e pagina del cliente (js/timbri.js) ---------- */
+.tm-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.tm-nm { font-family: var(--f-pirate), serif; font-weight: 400; letter-spacing: 1px; fill: currentColor; text-anchor: middle; }
+.tm-low { font-weight: 700; letter-spacing: .5px; fill: currentColor; text-anchor: middle; }
+.tm-day { font-weight: 700; font-size: 14px; fill: currentColor; text-anchor: middle; }
+.tm-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; margin: 12px 0; text-align: left; }
+.tm-card > .tm-svg { width: 74px; height: 74px; flex: none; transform: rotate(-7deg); }
+.tm-card > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tm-card b { font-size: 16px; line-height: 1.2; }
+.tm-card small { color: var(--muted); font-size: 13px; }
+.tm-code { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px; margin: 12px 0; text-align: left; }
+.tm-code > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tm-code b, .tm-bigcode { font-family: var(--f-pirate); font-weight: 400; font-size: 32px; letter-spacing: 4px; line-height: 1.1; }
+.tm-code small { color: var(--muted); font-size: 13px; }
+.tm-qr { flex: none; width: 90px; height: 90px; border: 3px solid var(--ink); border-radius: 12px; overflow: hidden; }
+.tm-qr svg, .tm-bigqr svg { display: block; width: 100%; height: 100%; }
+.tm-bigqr { width: min(260px, 70vw); aspect-ratio: 1; margin: 10px auto; border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; }
+.tm-bigcode { text-align: center; font-size: 46px; margin: 4px 0 8px; }
+/* l'album: pagina di passaporto, tre timbri per fila un po' storti */
+.tm-album { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; padding: 14px 12px; border: 3px solid var(--ink); border-radius: 18px; background: #fbf1d8; box-shadow: 0 3px 0 var(--ink); }
+.tm-cell { aspect-ratio: 1; padding: 0; border: 0; background: none; transform: rotate(var(--r, 0deg)); }
+.tm-cell:active { transform: rotate(var(--r, 0deg)) scale(.95); }
+.tm-cell.void { border: 2.5px dashed #d3bd8c; border-radius: 50%; margin: 5%; }
+.tm-big { width: min(230px, 62vw); aspect-ratio: 1; margin: 6px auto 10px; transform: rotate(-6deg); }
+.tm-big.hit { animation: tmHit .42s cubic-bezier(.2, .9, .3, 1) both; }
+@keyframes tmHit { 0% { transform: rotate(-22deg) scale(2.3); opacity: 0; } 62% { transform: rotate(-6deg) scale(.93); opacity: 1; } 100% { transform: rotate(-6deg) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tm-big.hit { animation: none; } }
+.tm-row { gap: 10px; }
+.tm-row > span:not(.pill) { flex: 1; min-width: 0; }
+.tm-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; text-align: left; color: inherit; }
+.tm-who > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.tm-who small, .tm-row small { color: var(--muted); }
+.tm-mini { width: 50px; height: 50px; flex: none; padding: 0; border: 0; background: none; }
+.tm-mine { display: flex; align-items: center; gap: 14px; }
+.tm-mine > .tm-svg { width: 116px; height: 116px; flex: none; transform: rotate(-6deg); }
+.tm-mine > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.tm-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.tm-sh { aspect-ratio: 1; padding: 6px; border: 2.5px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--ink); }
+.tm-sh svg { display: block; width: 100%; height: 100%; }
+.tm-sh.on { background: var(--orange); box-shadow: 0 3px 0 var(--ink); }
+.tm-cols { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; }
+.tm-col { aspect-ratio: 1; padding: 0; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--c); }
+.tm-col.on { outline: 3px solid var(--orange); outline-offset: 2px; }
+.tm-shot { margin: 8px 0; border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; background: #d8c7a6; }
+.tm-shot img { display: block; width: 100%; max-height: 56vh; object-fit: contain; }
+#tm-ed .fld { margin-bottom: 10px; }
+/* il titolo «Lavori appena pubblicati» resta su una riga: sui telefoni stretti l'etichetta «oggi» si toglie */
+.sec-head .link { white-space: nowrap; }
+@media (max-width: 430px) { #panel-body .sec-head:has(+ .vt-grid) .pill { display: none; } }
+.inv-top small b { display: inline; font-size: inherit; }
