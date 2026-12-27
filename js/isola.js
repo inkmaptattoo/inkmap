@@ -29,7 +29,7 @@
   ];
 
   /* ---------- chi vede e chi pubblica ---------- */
-  const canSee = IS.canSee = () => { const r = IM.role(); return ['studio', 'guest', 'resident', 'piercer', 'shop', 'admin'].includes(r) || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
+  const canSee = IS.canSee = () => IM.inTrade(); // tutti tranne i clienti (js/pro.js)
   const isAdmin = () => IM.role() === 'admin';
   // chi può vendere (gli allievi senza attestato possono solo comprare)
   IS.canSell = () => canSee() && !(IM.learn && IM.learn.student());
@@ -48,7 +48,8 @@
     if (r === 'shop' && IM.pro && IM.pro.mine()) { const s = IM.pro.mine(); return { name: s.name, city: s.city, lat: s.lat, lon: s.lon, kind: 'shop' }; }
     const a = IM.myArtist ? IM.myArtist() : null;
     if (a) { const s = a.studioId ? IM.studio(a.studioId) : null; return { name: a.name, city: s ? s.city : (a.city || 'Milano'), lat: s ? s.lat : null, lon: s ? s.lon : null, kind: 'artist' }; }
-    return { name: me.name || 'Tatuatore', city: 'Milano', lat: null, lon: null, kind: r === 'admin' ? 'staff' : 'artist' };
+    if (r === 'school' && IM.school && IM.school.mine()) { const s = IM.school.mine(); return { name: s.name, city: s.city || '', lat: s.lat == null ? null : s.lat, lon: s.lon == null ? null : s.lon, kind: 'school' }; }
+    return { name: me.name || 'Tatuatore', city: '', lat: null, lon: null, kind: r === 'admin' ? 'staff' : r === 'organizer' ? 'organizer' : 'artist' };
   };
 
   /* ---------- dati di prova ---------- */
@@ -97,16 +98,16 @@
     const n = IS.list().length;
     return `<button class="chip spec is-chip" data-a="isola">🏝️ Isola del Tesoro${n ? ` <i>${n}</i>` : ''}</button>`;
   };
-  IS.btn = () => (canSee() ? `<button class="btn block is-btn" data-a="isola">🏝️ L'Isola del Tesoro · mercatino tra tatuatori</button>` : '');
+  IS.btn = () => (canSee() ? `<button class="btn block is-btn" data-a="isola">🏝️ L'Isola del Tesoro · mercatino del settore</button>` : '');
 
   /* ---------- l'isola ---------- */
   IM.V.isola = {
     render() {
-      if (!canSee()) return { title: "L'Isola del Tesoro", icon: 'box', html: h().empty("L'Isola del Tesoro è riservata a tatuatori e studi.", 'box') };
+      if (!canSee()) return { title: "L'Isola del Tesoro", icon: 'box', html: h().empty("L'Isola del Tesoro è per chi lavora nel settore: tatuatori, studi, negozi, convention e scuole.", 'box') };
       const cat = S.ui.isCat || '', q = IM.norm(S.ui.isQ || '');
       let list = IS.list().filter((x) => (!cat || x.cat === cat) && (!q || IM.norm(x.title + ' ' + x.note + ' ' + x.city).includes(q)));
       list = S.loc ? list.sort((a, b) => (dist(a) == null ? 1e9 : dist(a)) - (dist(b) == null ? 1e9 : dist(b))) : list.sort((a, b) => b.t - a.t);
-      let html = `<div class="is-hero"><span class="is-isle" aria-hidden="true">${IS.isleSVG()}</span><p><b>L'Isola del Tesoro</b>: il mercatino tra tatuatori verificati. Attrezzatura usata e materiale sigillato, vicino a te. <button class="link small" data-a="isRules">Le regole dell'isola</button></p></div>`;
+      let html = `<div class="is-hero"><span class="is-isle" aria-hidden="true">${IS.isleSVG()}</span><p><b>L'Isola del Tesoro</b>: il mercatino di chi lavora nel settore. Attrezzatura usata e materiale sigillato, vicino a te. <button class="link small" data-a="isRules">Le regole dell'isola</button></p></div>`;
       html += IM.learn && IM.learn.student() ? `<div class="note">🎓 <span>Come allievo puoi comprare. Per vendere sull'isola serve l'attestato verificato.</span></div>` : `<button class="btn primary big block" data-a="isNew">${IM.ico('plus')} Vendi qualcosa</button>`;
       html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca: macchinetta, lettino, cartucce…" value="${esc(S.ui.isQ || '')}" data-in="isQ"></label>`;
       html += `<div class="tags pr-cats">${[''].concat(CATS.map((c) => c[0])).map((c) => `<button class="tag ${cat === c ? 'on' : ''}" data-a="isCat" data-c="${esc(c)}">${c ? esc(c) : 'Tutto'}</button>`).join('')}</div>`;

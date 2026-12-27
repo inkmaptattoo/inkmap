@@ -427,6 +427,7 @@
       html += `<div class="note">${IM.ico('eye')} <span>La vostra scuola la vedono <b>solo allievi e chi vuole fare un corso</b>, nell'elenco delle scuole. Non compare sulla mappa degli studi.</span></div>`;
       html += `<button class="btn primary big block" data-a="mtab" data-t="classes">${IM.ico('grid')} QR per allievi ed ex allievi</button>`;
       html += `<button class="btn block" data-a="scOpen" data-id="${s.id}">${IM.ico('eye')} Come vi vedono gli allievi</button>`;
+      html += IM.pro.tradeBtns();
       html += IM.dashSettings();
     }
     if (tab === 'card') {

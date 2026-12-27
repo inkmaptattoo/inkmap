@@ -503,20 +503,19 @@
     IM.$('#nav').innerHTML = item('explore', 'compass', 'Esplora') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
   };
   IM.renderChips = () => {
-    const f = S.ui.filters;
-    const tags = IM.allTags().slice(0, 16).map(([t]) => t);
-    f.tags.forEach((t) => { if (!tags.includes(t)) tags.unshift(t); });
+    // Fila corta: cosa c'è adesso (walk-in, posti liberi, contest) e, per chi lavora nel settore, offerte, Isola e fornitori.
+    // Gli stili si cercano nella barra e la posizione è nel tasto a destra: qui compaiono solo quando sono attivi, per toglierli.
+    const f = S.ui.filters, off = (a, t, l) => `<button class="chip on f-on" data-a="${a}"${t ? ` data-t="${IM.esc(t)}"` : ''} aria-label="Togli il filtro ${IM.esc(l)}">${IM.esc(l)} ${IM.ico('x')}</button>`;
     IM.$('#chips').innerHTML = `<div class="chips-row">
+      ${f.near && S.loc ? off('near', '', 'Vicino a ' + (S.loc.label === 'La tua posizione' ? 'te' : S.loc.label)) : ''}
+      ${f.tags.map((t) => off('tag', t, t)).join('')}
       ${IM.wk ? IM.wk.chip() : ''}
       ${IM.pl ? IM.pl.chip() : ''}
-      ${IM.cat ? IM.cat.chip() : ''}
       ${IM.isola ? IM.isola.chip() : ''}
-      ${IM.ct ? IM.ct.chip() : ''}
-      <button class="chip spec ${f.near ? 'on' : ''}" data-a="near">${IM.ico('locate')} Vicino a me</button>
-      <button class="chip spec ${f.chat ? 'on' : ''}" data-a="chatFilter">${IM.ico('chat')} Chat attiva</button>
-      ${IM.pc ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : ''}
       ${IM.canSeeShops && IM.canSeeShops() ? `<button class="chip spec shops-chip" data-a="shops">${IM.ico('box')} Fornitori</button>` : ''}
-      ${tags.map((t) => `<button class="chip ${f.tags.includes(t) ? 'on' : ''}" data-a="tag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}
+      ${IM.cat ? IM.cat.chip() : ''}
+      ${IM.ct ? IM.ct.chip() : ''}
+      ${IM.pc ? `<button class="chip spec pc-chip ${f.piercing ? 'on' : ''}" data-a="pcFilter">💎 Piercing</button>` : ''}
     </div>`;
   };
 
@@ -568,7 +567,7 @@
       if (f.near) { f.near = false; IM.applyFilters(); IM.renderPanel(); return; }
       if (S.loc) { f.near = true; IM.setLoc(S.loc.lat, S.loc.lon, S.loc.label, S.loc.tag); } else IM.locate();
     },
-    chatFilter: () => { S.ui.filters.chat = !S.ui.filters.chat; IM.sfx('pop'); IM.applyFilters(); if (top().v !== 'explore') IM.root('explore'); else IM.renderPanel(); },
+
     clearFilters: () => { S.ui.filters = { tags: [], near: false, radius: S.ui.filters.radius, chat: false, q: '' }; IM.$('#q').value = ''; IM.applyFilters(); IM.renderPanel(); },
     radius: (el) => { S.ui.filters.radius = +el.dataset.r; IM.applyFilters(); IM.renderPanel(); if (S.loc) { const near = IM.sorted(IM.filtered()).slice(0, 8); IM.map.fitPoints([S.loc].concat(near), { maxRel: 7 }); } },
     locate: () => IM.locate(),

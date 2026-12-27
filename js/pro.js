@@ -17,7 +17,10 @@
 
   /* ---------- chi vede cosa ---------- */
   // i negozi li vedono tatuatori (anche senza studio), titolari, guest e staff
-  P.canSeeShops = IM.canSeeShops = () => { const r = IM.role(); return r === 'studio' || r === 'guest' || r === 'resident' || r === 'piercer' || r === 'admin' || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
+  // chi lavora nel settore: tutti tranne i clienti e chi non ha un account. Vale per i fornitori e per l'Isola del Tesoro.
+  // (allievi con corso o attestato verificato: sì, come prima)
+  IM.inTrade = () => { const r = IM.role(); return !['visitor', 'client'].includes(r) || !!S.session.pro || !!S.session.pierc || !!(IM.learn && IM.learn.ok()); };
+  P.canSeeShops = IM.canSeeShops = IM.inTrade;
   P.get = (id) => (D().shops || []).find((s) => s.id === id);
   P.list = () => (D().shops || []).filter((s) => s.status === 'approved');
   P.mine = () => (D().shops || []).find((s) => s.ownerId && s.ownerId === IM.userId());
@@ -62,17 +65,18 @@
   };
   IM.V.shops = {
     render() {
-      if (!IM.canSeeShops()) return { title: 'Fornitori', icon: 'box', html: h.empty('Questa sezione è riservata a tatuatori e studi.', 'box') };
+      if (!IM.canSeeShops()) return { title: 'Fornitori', icon: 'box', html: h.empty('Questa sezione è per chi lavora nel settore: tatuatori, studi, negozi, convention e scuole.', 'box') };
       const q = IM.norm(S.ui.shq || ''), cat = S.ui.shCat || '', reg = S.ui.shReg || '', all = P.list();
       let list = all.filter((s) => (!cat || (s.cats || []).includes(cat)) && (!reg || s.region === reg)
         && (!q || IM.norm([s.name, s.city, s.desc, (s.cats || []).join(' ')].join(' ')).includes(q)));
       list = S.loc ? list.sort((a, b) => IM.dist(a) - IM.dist(b)) : list.sort((a, b) => a.name.localeCompare(b.name));
       const regs = [...new Set(all.map((s) => s.region))].map(G.regionById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
-      let html = `<div class="note blue">${IM.ico('shield')} <span><b>Solo per tatuatori e studi.</b> Negozi di materiale verificati da InkyRoad: i clienti non li vedono.</span></div>`;
+      let html = `<div class="note blue">${IM.ico('shield')} <span><b>Solo per chi lavora nel settore.</b> Negozi di materiale verificati da InkyRoad: i clienti non li vedono.</span></div>`;
       html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca negozio, città o prodotto…" value="${IM.esc(S.ui.shq || '')}" data-in="shq"></label>`;
       html += `<div class="tags shop-filter">${[''].concat(CATS).map((c) => `<button class="tag ${cat === c ? 'on' : ''}" data-a="shCat" data-c="${IM.esc(c)}">${c ? IM.esc(c) : 'Tutto'}</button>`).join('')}</div>`;
       if (regs.length > 1) html += `<label class="fld shop-reg"><span>Regione</span><select data-ch="shReg"><option value="">Tutta Italia</option>${regs.map((rg) => `<option value="${rg.id}" ${rg.id === reg ? 'selected' : ''}>${IM.esc(rg.name)}</option>`).join('')}</select></label>`;
       if (IM.isola) html += IM.isola.btn();
+      if (IM.role() === 'shop') html += `<p class="muted small">Qui trovi anche gli altri negozi. La tua scheda si modifica dalla tua area.</p>`;
       html += '<div id="shq-res">' + (list.length ? `<div class="list">${list.map(P.card).join('')}</div>` : h.empty(all.length ? 'Nessun negozio con questi filtri.' : 'Ancora nessun negozio approvato: torna presto!', 'box')) + '</div>';
       return { title: 'Fornitori', icon: 'box', html };
     }
@@ -260,6 +264,8 @@
   /* ---------- area dell'organizzatore di convention ---------- */
   const CST = { pending: ['In attesa', 'orange'], changes: ['Da correggere', 'blue'], approved: ['Sulla mappa', 'green'], rejected: ['Rifiutata', 'red'] };
   P.convStatus = (c) => CST[c.status || 'approved'] || CST.pending;
+  // fornitori e Isola nelle aree di organizzatori e scuole
+  const tradeBtns = P.tradeBtns = () => h.sec('Per il tuo lavoro') + `<button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale</button>` + (IM.isola ? IM.isola.btn() : '');
   P.orgDash = () => {
     const me = IM.me() || { name: '' }, uid = IM.userId();
     const mine = (D().conventions || []).filter((c) => c.ownerId && c.ownerId === uid).sort((x, y) => (x.start < y.start ? -1 : 1));
@@ -272,6 +278,7 @@
       const [l, k] = P.convStatus(c), st = IM.conv.state(c), n = (c.artistIds || []).length;
       return `<div class="card row-card plain cv-adm ${st}">${IM.conv.tentSVG()}<span><b>${IM.esc(c.name)}</b><small>${IM.esc(c.city)} · ${IM.esc(IM.fmtRange(c.start, c.end))}${n ? ` · ${n} ${n === 1 ? 'artista' : 'artisti'} InkyRoad` : ''}${c.note && c.status !== 'approved' ? ' · ' + IM.esc(c.note) : ''}</small></span>${h.pill(l, k)}<div class="mini-acts"><button class="icon-btn" data-a="conv" data-id="${c.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="luManage" data-id="${c.id}" data-t="art" aria-label="Tatuatori e stand">${IM.ico('users')}</button><button class="icon-btn" data-a="cvEdit" data-id="${c.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="cvDel" data-id="${c.id}" aria-label="Elimina">${IM.ico('trash')}</button></div></div>`;
     }).join('') : h.empty('Non hai ancora creato convention. Premi «Nuova convention» per iniziare.', 'tent');
+    html += tradeBtns();
     html += notifList(uid);
     html += IM.dashSettings ? IM.dashSettings() : '';
     return { title: 'Le mie convention', icon: 'tent', html };

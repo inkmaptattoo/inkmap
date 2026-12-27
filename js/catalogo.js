@@ -163,7 +163,7 @@
   };
   IM.V.deals = {
     render() {
-      if (!canSee()) return { title: 'Offerte', icon: 'box', html: h().empty('Le offerte dei fornitori sono riservate a tatuatori e studi.', 'box') };
+      if (!canSee()) return { title: 'Offerte', icon: 'box', html: h().empty('Le offerte dei fornitori sono per chi lavora nel settore.', 'box') };
       const all = CT.deals(), cat = S.ui.dlCat || '';
       const cats = CT.CATS.filter((c) => all.some((x) => x.p.cat === c));
       let html = `<div class="wk-hero dl-hero"><span class="pl-ico big">🔥</span><p><b>Offerte dei fornitori</b>: prezzi scontati dei negozi di materiale verificati da InkyRoad. Dal -${HOT}% in su è un <b>prezzo bomba</b>. Ordina con il codice <b>${CODE}</b>.</p></div>`;
