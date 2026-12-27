@@ -96,7 +96,7 @@
       const s = P.get(id), mine = !!s && s.ownerId === IM.userId();
       if (!s || (!IM.canSeeShops() && !mine) || (s.status !== 'approved' && !mine && IM.role() !== 'admin')) return { title: 'Negozio', icon: 'box', html: h.empty('Questo negozio non è disponibile.', 'box') };
       const d = IM.dist(s), rg = G.regionById(s.region);
-      const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address + ', ' + s.city)}`;
+      const maps = IM.mapsUrl(s);
       let html = `<div class="shop-hero"><span class="shop-logo">${P.logo(s)}</span><div><h1 class="pirate">${IM.esc(s.name)}</h1><p class="addr">${IM.ico('pin', 'tiny')} ${IM.esc(s.address)}, ${IM.esc(s.city)}${rg ? ' · ' + IM.esc(rg.name) : ''}${d != null ? ` · <b>${IM.fmtKm(d)}</b> da te` : ''}</p></div></div>`;
       if (s.status !== 'approved') { const [l, k] = ST[s.status] || ST.pending; html += `<div class="note ${k === 'green' ? 'green' : 'orange'}">${IM.ico('info')} <span>Stato della scheda: <b>${l}</b>. I tatuatori la vedono solo dopo l'approvazione del Capitano.</span></div>`; }
       if (s.promo) html += `<div class="note orange shop-promo">${IM.ico('sparkle')} <span><b>Per i tatuatori InkyRoad:</b> ${IM.esc(s.promo)}</span></div>`;
@@ -131,12 +131,11 @@
   /* ---------- area del negozio ---------- */
   const shopForm = (s) => {
     const v = (k) => IM.esc(s ? s[k] || '' : '');
-    const cities = G.CITIES.slice().sort((a, b) => a.name.localeCompare(b.name));
     return `<h3>${IM.ico('box')} ${s ? 'Modifica il negozio' : 'La scheda del tuo negozio'}</h3>
       <form data-form="shopSave" class="form">
         <label class="fld"><span>Nome del negozio</span><input name="name" required maxlength="40" value="${v('name')}" placeholder="Es. Ago &amp; Ancora Forniture"></label>
-        <div class="two"><label class="fld"><span>Città</span><select name="city">${cities.map((ct) => `<option ${(s ? s.city === ct.name : ct.name === 'Milano') ? 'selected' : ''}>${IM.esc(ct.name)}</option>`).join('')}</select></label>
-        <label class="fld"><span>Indirizzo</span><input name="address" required maxlength="60" value="${v('address')}" placeholder="Via e civico"></label></div>
+        ${IM.paesi.field('city', s)}
+        <label class="fld"><span>Indirizzo</span><input name="address" required maxlength="60" value="${v('address')}" placeholder="Via e civico"></label>
         <div class="fld"><span>Cosa vendi</span><div class="tags shop-cats-pick">${CATS.map((c) => `<label class="tag-check"><input type="checkbox" name="cats" value="${IM.esc(c)}" ${s && (s.cats || []).includes(c) ? 'checked' : ''}><span>${IM.esc(c)}</span></label>`).join('')}</div></div>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="3" maxlength="400" placeholder="Marche, servizi, orari, ritiro in negozio…">${v('desc')}</textarea></label>
         <label class="fld"><span>Offerta per i tatuatori InkyRoad (facoltativa)</span><input name="promo" maxlength="70" value="${v('promo')}" placeholder="Es. -10% sul primo ordine"></label>
@@ -152,7 +151,7 @@
   };
   IM.A.shopEdit = () => IM.modal(shopForm(P.mine() || null));
   IM.F.shopSave = async (f, ev, form) => {
-    const city = G.cityByName(f.city.value); if (!city) return;
+    const city = IM.paesi.read(f.city, P.mine()); if (!city) return;
     const cats = Array.from(form.querySelectorAll('input[name=cats]:checked')).map((i) => i.value);
     if (!cats.length) { IM.sfx('error'); IM.toast('Scegli almeno una cosa che vendi.', 'info'); return; }
     const so = IM.social.read(f); if (!so) return;
@@ -162,7 +161,7 @@
     const d = D(); d.shops = d.shops || [];
     let s = P.mine(); const isNew = !s;
     if (!s) { s = { id: IM.uid('sh'), ownerId: IM.userId(), status: 'pending', t: Date.now(), palette: Math.floor(Math.random() * COLORS.length) }; d.shops.unshift(s); }
-    Object.assign(s, { name: f.name.value.trim(), city: city.name, region: city.region, lat: city.lat, lon: city.lon, address: f.address.value.trim(), cats,
+    Object.assign(s, { name: f.name.value.trim(), city: city.name, prov: city.prov, region: city.region, lat: city.lat, lon: city.lon, address: f.address.value.trim(), cats,
       desc: f.desc.value.trim(), promo: f.promo.value.trim(), phone: f.phone.value.trim(), web: f.web.value.trim(), ships: f.ships.checked });
     IM.social.apply(s, so, ml);
     if (img) s.img = img;
@@ -319,6 +318,7 @@
     if (G0.giftDay !== IM.today()) { G0.giftDay = IM.today(); G0.giftToday = 0; }
     G0.coins -= n; G0.giftToday += n; G0.gifted = (G0.gifted || 0) + n;
     IM.renderCoins(); IM.save();
+    IM.$$('[data-coins]').forEach((b) => { if (b.dataset.coins === w.id) b.textContent = IM.fmtNum(w.coins || 0); }); // il numero sotto la foto, nella griglia
     IM.closeModal(); IM.sfx('coin'); IM.confetti({ n: 70 });
     IM.toast(`Hai donato <b>${n}</b> ${n === 1 ? 'doblone' : 'dobloni'} a <b>${IM.esc(a ? a.name : "l'artista")}</b>! 💰`, 'heart', 'gold');
     if (IM.checkAch) setTimeout(IM.checkAch, 400);

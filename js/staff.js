@@ -211,12 +211,12 @@
       wkNew: ['offers'], wkEdit: ['offers'], wkDelAsk: ['offers'], wkDel: ['offers', 'ha tolto un walk-in'],
       plNew: ['offers'], plTaken: ['offers', 'ha segnato «preso» un posto libero'], plDel: ['offers', 'ha tolto un posto libero o un flash'],
       pubDemo: ['posts', 'ha pubblicato una foto'], pubSkDemo: ['posts', 'ha pubblicato uno sketch'], skTaken: ['posts'], skDel: ['posts', 'ha tolto uno sketch'], pcDemoWork: ['posts', 'ha pubblicato una foto'],
-      delArtist: ['owner'], wizard: ['owner'], pcEditBy: ['owner'], isNew: ['owner'], prNew: ['owner'], stInvite: ['owner'], stRemove: ['owner'], resetAsk: ['owner']
+      delArtist: ['owner'], stMove: ['owner'], wizard: ['owner'], pcEditBy: ['owner'], isNew: ['owner'], prNew: ['owner'], stInvite: ['owner'], stRemove: ['owner'], resetAsk: ['owner']
     },
     F: {
       chat: ['chat'], wkSave: ['offers', 'ha salvato un walk-in'], plSave: ['offers', 'ha pubblicato un posto libero o un flash'],
       pubWork: ['posts', 'ha pubblicato una foto'], pubPost: ['posts', 'ha pubblicato un post'], pubSketch: ['posts', 'ha pubblicato uno sketch'], pcWork: ['posts', 'ha pubblicato una foto'],
-      addArtist: ['owner'], editStudio: ['owner'], pcProfile: ['owner'], isSave: ['owner'], wz: ['owner']
+      addArtist: ['owner'], stMoveSave: ['owner'], editStudio: ['owner'], pcProfile: ['owner'], isSave: ['owner'], wz: ['owner']
     },
     IN: { dayOpen: ['agenda', 'ha cambiato un giorno di apertura in agenda'], chatToggle: ['chat', 'ha acceso o spento la chat'] }
   };

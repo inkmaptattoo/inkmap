@@ -1,7 +1,8 @@
 /* InkyRoad · Vetrina: i lavori appena pubblicati dai tatuatori.
    La vedono tutti quelli che entrano nell'app, tatuatori compresi.
-   - in Esplora una striscia di foto che scorre da sola (si ferma quando la tocchi);
-   - la pagina «Vetrina» con tutti i lavori, dal più nuovo, da sfogliare scorrendo. */
+   - in Esplora le ultime 9 foto, piccole, a griglia (3 per fila);
+   - la pagina «Vetrina» con tutti i lavori, dal più nuovo, nella stessa griglia.
+   Ogni foto ha il tasto dei dobloni; toccandola si apre la finestra del lavoro. */
 (function () {
   const IM = window.IM, S = IM.S, h = IM.h;
   const VT = IM.vt = {};
@@ -19,38 +20,32 @@
   const isNew = (w) => Date.now() - (w.t || 0) < DAY;
   const who = (w) => {
     const a = IM.artist(w.artistId), s = w.studioId ? IM.studio(w.studioId) : null;
-    return { a, s, name: a ? a.name : (s ? s.name : 'Tatuatore'), place: s ? s.name + ' · ' + s.city : 'Guest artist' };
+    return { a, s, name: a ? a.name : (s ? s.name : 'Tatuatore'), place: s ? s.city : 'Guest artist' };
   };
 
   const card = (w) => {
-    const { a, name, place } = who(w);
-    return `<button class="vt-card" data-a="work" data-id="${w.id}">
-      <span class="vt-img" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${IM.ct && IM.ct.crownWork(w.id) ? '<i class="vt-crown" title="Vincitore del contest">👑</i>' : ''}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</span>
-      <span class="vt-meta">${a ? h.av(a, 'vt-av') : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span></span>
-    </button>`;
+    const { a, s, name, place } = who(w);
+    return `<div class="vt-card">
+      <button class="vt-img" data-a="work" data-id="${w.id}" aria-label="Apri il lavoro di ${IM.esc(name)}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}">${IM.art.tattoo(w)}${IM.ct && IM.ct.crownWork(w.id) ? '<i class="vt-crown" title="Vincitore del contest">👑</i>' : ''}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</button>
+      <button class="vt-coin" data-a="giftWork" data-id="${w.id}" aria-label="Dona dobloni a ${IM.esc(name)}"><span>${IM.art.coin()}<b data-coins="${w.id}">${IM.fmtNum(w.coins || 0)}</b></span></button>
+      <button class="vt-who" data-a="${a ? 'lbArtist' : (s ? 'studio' : 'work')}" data-id="${a ? a.id : (s ? s.id : w.id)}"><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></button>
+    </div>`;
   };
 
-  // la striscia di Esplora
-  VT.strip = () => {
+  // gli ultimi lavori in Esplora
+  VT.latest = () => {
     if (!VT.can()) return '';
-    const list = VT.works().slice(0, 20);
+    const all = VT.works(), list = all.slice(0, 9);
     if (!list.length) return '';
-    const today = list.filter(isNew).length;
+    const today = all.filter(isNew).length;
     return h.sec(`${IM.ico('image')} Lavori appena pubblicati`, `${today ? h.pill(today + ' oggi', 'orange') + ' ' : ''}<button class="link" data-a="vetrina">Vedi tutti</button>`)
-      + `<div class="vt-strip" id="vt-strip">${list.map(card).join('')}</div>`;
+      + `<div class="vt-grid" id="vt-latest">${list.map(card).join('')}</div>`
+      + (all.length > list.length ? `<button class="btn block" data-a="vetrina">${IM.ico('image')} Vedi tutti i lavori</button>` : '');
   };
 
   IM.A.vetrina = () => IM.go('vetrina');
   IM.A.vtTag = (el) => { S.ui.vtTag = el.dataset.t || ''; IM.refresh(); };
 
-  const post = (w) => {
-    const { a, s, name, place } = who(w);
-    return `<article class="vt-post">
-      <button class="vt-head" data-a="${a ? 'lbArtist' : (s ? 'studio' : 'work')}" data-id="${a ? a.id : (s ? s.id : w.id)}">${a ? h.av(a) : ''}<span><b>${IM.esc(name)}</b><small>${IM.esc(place)}</small></span><small class="vt-when">${IM.timeAgo(w.t)}</small></button>
-      <button class="vt-big" data-a="work" data-id="${w.id}" style="--bg:${w.img ? '#d8c7a6' : IM.art.tattooBg(w)}" aria-label="Apri il lavoro di ${IM.esc(name)}">${IM.art.tattoo(w)}${isNew(w) ? '<i class="vt-new">Nuovo</i>' : ''}</button>
-      <div class="vt-foot">${w.tag ? h.pill(IM.esc(w.tag), 'orange') : ''}<span class="vt-cnt">${IM.ico('heart')} ${IM.fmtNum(w.likes || 0)}</span><span class="vt-cnt">${IM.art.coin()} ${IM.fmtNum(w.coins || 0)}</span>${s ? `<button class="link vt-shop" data-a="studio" data-id="${s.id}">Vai allo studio</button>` : ''}</div>
-    </article>`;
-  };
 
   IM.V.vetrina = {
     render() {
@@ -59,9 +54,9 @@
       const tags = Array.from(new Set(all.map((w) => w.tag).filter(Boolean))).slice(0, 12);
       const tag = tags.includes(S.ui.vtTag) ? S.ui.vtTag : '';
       const list = tag ? all.filter((w) => w.tag === tag) : all;
-      let html = `<p class="muted">Le foto che i tatuatori pubblicano ogni giorno, dalla più nuova. Tocca una foto per salvarla o donare dobloni.</p>`;
+      let html = `<p class="muted">Le foto che i tatuatori pubblicano ogni giorno, dalla più nuova. Tocca una foto per aprirla, o la moneta per donare dobloni.</p>`;
       if (tags.length > 1) html += `<div class="hscroll vt-tags"><button class="chip ${tag ? '' : 'on'}" data-a="vtTag" data-t="">Tutti</button>${tags.map((t) => `<button class="chip ${t === tag ? 'on' : ''}" data-a="vtTag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>`;
-      html += list.length ? h.lazyList('vetrina:' + tag, list, post) : h.empty('Nessun lavoro pubblicato per ora. Torna presto: i tatuatori pubblicano ogni giorno!', 'image');
+      html += list.length ? h.lazyList('vetrina:' + tag, list, card, 'vt-grid') : h.empty('Nessun lavoro pubblicato per ora. Torna presto: i tatuatori pubblicano ogni giorno!', 'image');
       return { title: 'Vetrina', icon: 'image', html };
     }
   };
@@ -126,23 +121,4 @@
     z.addEventListener('wheel', (e) => { e.preventDefault(); k *= e.deltaY < 0 ? 1.15 : 0.87; limit(); q(); }, { passive: false });
   };
 
-  /* scorrimento automatico della striscia: un passo ogni 3,2 secondi, solo se si vede,
-     fermo per 6 secondi dopo che l'hai toccata; niente animazioni se il telefono chiede movimento ridotto */
-  let touchedAt = 0, pos = 0;
-  const mine = (e) => e.target && e.target.closest && e.target.closest('#vt-strip');
-  ['pointerdown', 'touchstart', 'wheel'].forEach((t) => document.addEventListener(t, (e) => { if (mine(e)) touchedAt = Date.now(); }, { passive: true, capture: true }));
-  document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'vt-strip') pos = e.target.scrollLeft; }, { passive: true, capture: true });
-  // dopo un ridisegno del pannello la striscia riparte da dove era
-  VT.restore = () => { const el = document.getElementById('vt-strip'); if (el && pos) el.scrollLeft = pos; };
-  const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
-  setInterval(() => {
-    if (document.hidden || reduce.matches || Date.now() - touchedAt < 6000) return;
-    const el = document.getElementById('vt-strip'), body = document.getElementById('panel-body');
-    if (!el || !body || !el.firstElementChild || ['peek', 'clip'].includes(document.documentElement.dataset.sheet)) return;
-    const r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
-    if (r.bottom < b.top + 40 || r.top > b.bottom - 40) return; // fuori dalla parte visibile del pannello
-    const step = el.firstElementChild.offsetWidth + 10;
-    if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 6) el.scrollTo({ left: 0, behavior: 'smooth' });
-    else el.scrollBy({ left: step, behavior: 'smooth' });
-  }, 3200);
 })();

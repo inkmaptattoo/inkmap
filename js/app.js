@@ -500,7 +500,7 @@
     const v = S.ui.stack[0].v;
     const b = IM.badges();
     const item = (id, ico, label, badge) => `<button class="nav-it ${v === id ? 'on' : ''}" data-a="nav" data-v="${id}">${IM.ico(ico)}<span>${label}</span>${badge ? `<i class="badge">${badge}</i>` : ''}</button>`;
-    IM.$('#nav').innerHTML = item('explore', 'map', 'Mappa') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
+    IM.$('#nav').innerHTML = item('explore', 'compass', 'Esplora') + item('agenda', 'calendar', 'Agenda', IM.cal ? IM.cal.badge() : 0) + item('guests', 'ship', 'Guest') + item('loot', 'chest', 'Bottino', 0) + item('log', 'scroll', 'Diario', IM.daily().chest ? '!' : (IM.idee ? IM.idee.newCount() : 0)) + item('me', meIco, meLabel, b);
   };
   IM.renderChips = () => {
     const f = S.ui.filters;
@@ -521,10 +521,11 @@
   };
 
   /* ---------- posizione ---------- */
-  IM.setLoc = (lat, lon, label, ev) => {
-    S.loc = { lat, lon, label };
+  // tag: cosa scrivere sul segnaposto. Vuoto = «Sei qui»
+  IM.setLoc = (lat, lon, label, tag) => {
+    S.loc = typeof tag === 'string' ? { lat, lon, label, tag } : { lat, lon, label };
     S.ui.filters.near = true;
-    IM.map.setUser(lat, lon);
+    IM.map.setUser(lat, lon, S.loc.tag);
     const list = IM.applyFilters();
     IM.save();
     IM.root('explore');
@@ -544,13 +545,12 @@
     }, () => IM.chooseLoc('Non riesco a leggere la posizione del dispositivo.'), { timeout: 7000, maximumAge: 600000 });
   };
   IM.chooseLoc = (why) => {
-    const opts = G.REGIONS.map((rg) => `<optgroup label="${IM.esc(rg.name)}">${G.citiesOf(rg.id).map((c) => `<option value="${IM.esc(c.name)}" ${c.name === 'Firenze' ? 'selected' : ''}>${IM.esc(c.name)}</option>`).join('')}</optgroup>`).join('');
     IM.modal(`<div class="modal-hero">${IM.ico('locate', 'big')}</div><h3>Dove sei, marinaio?</h3>
-      <p class="muted">${why ? IM.esc(why) + ' ' : ''}Scegli la città più vicina: la useremo per mostrarti gli studi intorno a te. Resta solo su questo dispositivo.</p>
-      <form data-form="loc" class="form"><label class="fld"><span>Città</span><select name="city">${opts}</select></label>
-      <button class="btn primary big" type="submit">${IM.ico('check')} Usa questa città</button></form>`, { cls: 'narrow' });
+      <p class="muted">${why ? IM.esc(why) + ' ' : ''}Scrivi la tua città o il tuo paese: lo useremo per mostrarti gli studi intorno a te. Resta solo su questo dispositivo.</p>
+      <form data-form="loc" class="form">${IM.paesi.field('city')}
+      <button class="btn primary big" type="submit">${IM.ico('check')} Usa questo posto</button></form>`, { cls: 'narrow' });
   };
-  IM.F.loc = (f) => { const c = G.cityByName(f.city.value); IM.closeModal(); if (c) IM.setLoc(c.lat, c.lon, c.name); };
+  IM.F.loc = (f) => { const c = IM.paesi.read(f.city); if (!c) return; IM.closeModal(); IM.setLoc(c.lat, c.lon, c.name + (c.prov ? ` (${c.prov})` : '')); };
 
   /* ---------- azioni globali ---------- */
   Object.assign(IM.A, {
@@ -558,15 +558,15 @@
     nav: (el) => {
       const v = el.dataset.v; IM.sfx('click');
       IM.root(v);
-      if (v === 'explore') { IM.applyFilters(); }
+      if (v === 'explore') { IM.applyFilters(); if (IM.isMobile()) IM.setSheet('full'); } // «Esplora» si apre tutta; la mappa si rivede abbassando il pannello o toccando il logo
       if (IM.isMobile() && (S.ui.sheet === 'peek' || S.ui.sheet === 'clip')) IM.setSheet('half');
     },
-    home: () => { IM.root('explore'); IM.map.home(); IM.pop.hideNearby(); IM.pop.hidePeek(); },
+    home: () => { IM.root('explore'); if (IM.isMobile() && S.ui.sheet !== 'clip') IM.setSheet('peek'); IM.map.home(); IM.pop.hideNearby(); IM.pop.hidePeek(); },
     tag: (el, ev) => IM.toggleTag(el.dataset.t, ev),
     near: () => {
       const f = S.ui.filters;
       if (f.near) { f.near = false; IM.applyFilters(); IM.renderPanel(); return; }
-      if (S.loc) { f.near = true; IM.setLoc(S.loc.lat, S.loc.lon, S.loc.label); } else IM.locate();
+      if (S.loc) { f.near = true; IM.setLoc(S.loc.lat, S.loc.lon, S.loc.label, S.loc.tag); } else IM.locate();
     },
     chatFilter: () => { S.ui.filters.chat = !S.ui.filters.chat; IM.sfx('pop'); IM.applyFilters(); if (top().v !== 'explore') IM.root('explore'); else IM.renderPanel(); },
     clearFilters: () => { S.ui.filters = { tags: [], near: false, radius: S.ui.filters.radius, chat: false, q: '' }; IM.$('#q').value = ''; IM.applyFilters(); IM.renderPanel(); },
@@ -597,7 +597,9 @@
     IM.visibleStudios().forEach((s) => { if (IM.norm(s.name).includes(n)) res.push({ k: 'studio', id: s.id, t: s.name, s: s.city, ico: 'door' }); });
 
     G.REGIONS.forEach((rg) => { if (IM.norm(rg.name).includes(n)) res.push({ k: 'region', id: rg.id, t: rg.name, s: 'Regione', ico: 'map' }); });
-    G.CITIES.forEach((c) => { if (IM.norm(c.name).includes(n)) res.push({ k: 'city', id: c.name, t: c.name, s: G.regionById(c.region).name, ico: 'pin' }); });
+    // città e paesi: l'elenco dei comuni si scarica alla prima ricerca, poi i suggerimenti si completano da soli
+    IM.paesi.search(q, 5).forEach((c) => { const m = IM.visibleStudios().filter((s) => s.city === c.name && s.region === c.region).length; res.push({ k: 'city', id: IM.paesi.label(c), t: IM.paesi.label(c), s: G.regionById(c.region).name + (m ? ` · ${m} ${m === 1 ? 'studio' : 'studi'}` : ''), ico: 'pin' }); });
+    if (!IM.paesi.ready()) IM.paesi.load().then(() => { const i = IM.$('#q'); if (i.value === q && document.activeElement === i) suggest(q); }).catch(() => {});
     IM.allTags().forEach(([t, c]) => { if (IM.norm(t).includes(n.replace('#', ''))) res.push({ k: 'tag', id: t, t, s: c + ' studi', ico: 'hash' }); });
     box.innerHTML = res.slice(0, 9).map((r) => `<button class="sug" data-a="sug" data-k="${r.k}" data-id="${IM.esc(r.id)}">${r.pic ? `<i class="sug-pic">${r.pic}</i>` : IM.ico(r.ico)}<span><b>${IM.esc(r.t)}</b><small>${IM.esc(r.s || '')}</small></span></button>`).join('') ||
       `<div class="sug none">Nessun risultato per «${IM.esc(q)}»</div>`;
@@ -612,8 +614,11 @@
     else if (k === 'region') IM.openRegion(id, ev);
     else if (k === 'tag') { IM.$('#q').value = ''; IM.toggleTag(id, ev); }
     else if (k === 'city') {
-      const c = G.cityByName(id); S.ui.filters.q = id; IM.$('#q').value = id;
-      IM.applyFilters(); IM.root('explore'); IM.map.flyTo({ lat: c.lat, lon: c.lon }, 5);
+      const c = IM.paesi.resolve(id); if (!c) return;
+      // un paese senza studi: si mostrano i più vicini
+      if (!IM.visibleStudios().some((s) => s.city === c.name && s.region === c.region)) { IM.$('#q').value = ''; S.ui.filters.q = ''; IM.setLoc(c.lat, c.lon, id, c.name); return; }
+      S.ui.filters.q = c.name; IM.$('#q').value = c.name;
+      IM.applyFilters(); IM.root('explore'); IM.map.flyTo({ lat: c.lat, lon: c.lon }, c.big ? 5 : 14);
     }
   };
 
@@ -687,6 +692,11 @@
       creature: (id, ev) => { IM.sfx('splash'); IM.toast({ kraken: 'Il Kraken saluta con 8 braccia (e 0 tatuaggi… per ora).', serpent: 'Il serpente di mare cerca un tatuatore #japanese.', whale: 'Lo sapevi? Nel Mar Ligure c\'è il Santuario Pelagos, rifugio di balene e delfini.' }[id], 'sparkle'); },
       tourstop: (i) => IM.V.tour && IM.V.tour.goStop && IM.V.tour.goStop(+i),
       conv: (id) => IM.conv.open(id),
+      // studi così vicini che i puntini non si possono dividere: si sceglie dall'elenco
+      group: (ids) => {
+        const l = ids.map(IM.studio).filter(Boolean), towns = Array.from(new Set(l.map(IM.paesi.of)));
+        IM.modal(`<h3>${IM.ico('pin')} ${l.length} studi ${towns.length === 1 ? 'a ' + IM.esc(towns[0]) : 'in questo punto'}</h3><div class="grp-list">${l.map((s) => IM.h.studioCard(s).replace('data-a="studio"', 'data-a="grpStudio"')).join('')}</div>`, { cls: 'narrow' });
+      },
       background: () => { IM.$('#suggest').classList.remove('open'); },
       // bolla sopra al puntino: foto del primo tatuatore, quanti altri, distanza o artisti
       bubble: (s) => {
@@ -704,7 +714,7 @@
     bindSheetDrag();
     IM.renderChrome();
     IM.applyFilters();
-    if (S.loc) IM.map.setUser(S.loc.lat, S.loc.lon);
+    if (S.loc) IM.map.setUser(S.loc.lat, S.loc.lon, S.loc.tag);
     IM.refreshExtras();
     IM.conv.init();
     IM.rotta.init();

@@ -300,12 +300,11 @@
   };
   const formHTML = (c) => {
     const v = (k) => IM.esc(c ? c[k] : '');
-    const cities = G.CITIES.slice().sort((a, b) => a.name.localeCompare(b.name));
     return `<h3>${IM.ico('tent')} ${c ? 'Modifica convention' : 'Nuova convention'}</h3>
       <form data-form="cvSave" class="form"><input type="hidden" name="id" value="${v('id')}">
         <label class="fld"><span>Nome della convention</span><input name="name" required maxlength="40" value="${v('name')}" placeholder="Es. Fiera degli Aghi Erranti"></label>
-        <div class="two"><label class="fld"><span>Città</span><select name="city">${cities.map((ct) => `<option ${c && c.city === ct.name ? 'selected' : ''}>${IM.esc(ct.name)}</option>`).join('')}</select></label>
-        <label class="fld"><span>Luogo</span><input name="venue" required maxlength="50" value="${v('venue')}" placeholder="Es. Padiglione delle Arti"></label></div>
+        ${IM.paesi.field('city', c)}
+        <label class="fld"><span>Luogo</span><input name="venue" required maxlength="50" value="${v('venue')}" placeholder="Es. Padiglione delle Arti"></label>
         <label class="fld"><span>Indirizzo</span><input name="address" maxlength="60" value="${v('address')}" placeholder="Via e civico"></label>
         <div class="two"><label class="fld"><span>Dal</span><input type="date" name="start" required value="${v('start')}"></label><label class="fld"><span>Al</span><input type="date" name="end" required value="${v('end')}"></label></div>
         <div class="two"><label class="fld"><span>Orari</span><input name="hours" maxlength="20" value="${c ? v('hours') : '12:00 – 23:00'}"></label><label class="fld"><span>Ingresso</span><input name="price" maxlength="30" value="${c ? v('price') : '15 € al giorno'}"></label></div>
@@ -321,15 +320,15 @@
   IM.F.cvSave = (f) => {
     const start = f.start.value, end = f.end.value;
     if (end < start) { IM.sfx('error'); IM.toast('La data di fine viene prima di quella di inizio.', 'info'); return; }
-    const city = G.cityByName(f.city.value); if (!city) return;
+    let c = f.id.value ? CV.get(f.id.value) : null;
+    const city = IM.paesi.read(f.city, c); if (!city) return;
     const so = IM.social.read(f); if (!so) return;
     const ml = IM.social.readMail(f); if (!ml) return;
     const d = D(); d.conventions = d.conventions || [];
-    let c = f.id.value ? CV.get(f.id.value) : null;
     const org = IM.role() === 'organizer';
     if (!c) { c = { id: IM.uid('cv'), artistIds: [], custom: true, status: org ? 'pending' : 'approved', ownerId: org ? IM.userId() : null }; d.conventions.push(c); }
     else if (org && (c.status === 'changes' || c.status === 'rejected')) { c.status = 'pending'; c.note = ''; }
-    Object.assign(c, { name: f.name.value.trim(), city: city.name, region: city.region, lat: city.lat, lon: city.lon, venue: f.venue.value.trim(), address: f.address.value.trim(),
+    Object.assign(c, { name: f.name.value.trim(), city: city.name, prov: city.prov, region: city.region, lat: city.lat, lon: city.lon, venue: f.venue.value.trim(), address: f.address.value.trim(),
       start, end, hours: f.hours.value.trim() || '12:00 – 23:00', price: f.price.value.trim() || '—', artists: Math.max(1, +f.artists.value || 1),
       contests: f.contests.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 6), desc: f.desc.value.trim(), custom: true });
     IM.social.apply(c, so, ml);

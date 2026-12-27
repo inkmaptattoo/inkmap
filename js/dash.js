@@ -184,6 +184,7 @@
       ${IM.role() !== 'visitor' ? `<button class="btn block" data-a="logout">${IM.ico('logout')} Esci</button>` : ''}
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block ghost danger" data-a="resetAsk">${IM.ico('replay')} Ricomincia la demo da zero</button>`}
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
+      <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
@@ -358,6 +359,7 @@
         <button class="btn primary" type="submit">${IM.ico('plus')} Aggiungi</button></form>`;
     }
     if (tab === 'card') {
+      html += `<div class="card row-card plain">${IM.ico('pin')}<span><b>${IM.esc(s.address)}</b><small>${IM.esc(s.cap)} ${IM.esc(IM.paesi.of(s))}</small></span>${canMove(s) ? `<button class="btn small" data-a="stMove" data-id="${sid}">Cambia</button>` : ''}</div>`;
       html += `<form data-form="editStudio" class="form"><input type="hidden" name="id" value="${sid}">
         <label class="fld"><span>Frase breve</span><input name="tagline" maxlength="90" value="${IM.esc(s.tagline)}"></label>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="4" maxlength="600">${IM.esc(s.desc)}</textarea></label>
@@ -467,11 +469,10 @@
     if (tab === 'tour') {
       html += `<button class="btn primary block big" data-a="tour" data-id="${a.id}">${IM.ico('ship')} Guarda la mia rotta sulla mappa</button><button class="btn block" data-a="shops">${IM.ico('box')} Fornitori di materiale</button>`;
       if (IM.isola) html += IM.isola.btn();
-      html += `<div class="timeline">${stops.map((st, i) => { const s = st.studioId ? IM.studio(st.studioId) : null; const stt = IM.stopStatus(st); return `<div class="stop ${stt}"><span class="stop-n">${i + 1}</span><span class="stop-b"><b>${IM.esc(st.city)}</b><small>${s ? IM.esc(s.name) : 'Studio da confermare'} · ${IM.fmtRange(st.start, st.end)}</small></span><button class="icon-btn" data-a="delStop" data-id="${st.id}" aria-label="Elimina tappa">${IM.ico('trash')}</button></div>`; }).join('')}</div>`;
-      const cities = G.CITIES.slice().sort((x, y) => x.name.localeCompare(y.name));
+      html += `<div class="timeline">${stops.map((st, i) => { const s = st.studioId ? IM.studio(st.studioId) : null; const stt = IM.stopStatus(st); return `<div class="stop ${stt}"><span class="stop-n">${i + 1}</span><span class="stop-b"><b>${IM.esc(IM.paesi.of(st))}</b><small>${s ? IM.esc(s.name) : 'Studio da confermare'} · ${IM.fmtRange(st.start, st.end)}</small></span><button class="icon-btn" data-a="delStop" data-id="${st.id}" aria-label="Elimina tappa">${IM.ico('trash')}</button></div>`; }).join('')}</div>`;
       html += `<form data-form="addStop" class="form card pad"><b>${IM.ico('plus')} Aggiungi una tappa</b>
-        <div class="two"><label class="fld"><span>Città *</span><select name="city" data-ch="hostSync">${cities.map((c) => `<option ${c.name === 'Roma' ? 'selected' : ''}>${IM.esc(c.name)}</option>`).join('')}</select></label>
-        <label class="fld"><span>Studio ospitante</span><select name="host" id="host-sel"></select></label></div>
+        ${IM.paesi.field('city', null, { ch: 'hostSync', label: 'Città o paese *' })}
+        <label class="fld"><span>Studio ospitante</span><select name="host" id="host-sel"></select></label>
         <div class="two"><label class="fld"><span>Dal *</span><input type="date" name="start" required value="${IM.addDays(IM.today(), 60)}"></label><label class="fld"><span>Al *</span><input type="date" name="end" required value="${IM.addDays(IM.today(), 64)}"></label></div>
         <button class="btn primary" type="submit">${IM.ico('plus')} Aggiungi alla rotta</button></form>`;
     }
@@ -479,15 +480,16 @@
   }
   function syncHostSelect() {
     const sel = IM.$('#host-sel'); if (!sel) return;
-    const city = sel.form.city.value;
-    const list = IM.visibleStudios().filter((s) => s.city === city);
+    const c = IM.paesi.read(sel.form.city, null, true);
+    const list = c ? IM.visibleStudios().filter((s) => s.city === c.name && s.region === c.region) : [];
     sel.innerHTML = '<option value="">Da confermare</option>' + list.map((s) => `<option value="${s.id}">${IM.esc(s.name)}</option>`).join('');
   }
   IM.IN.hostSync = syncHostSelect;
   IM.F.addStop = (f) => {
-    const a = IM.myArtist(), c = G.cityByName(f.city.value), sid = f.host.value, s = sid ? IM.studio(sid) : null;
+    const a = IM.myArtist(), c = IM.paesi.read(f.city), sid = f.host.value, s = sid ? IM.studio(sid) : null;
+    if (!c) return;
     if (f.end.value < f.start.value) { IM.sfx('error'); IM.toast('La data di fine viene prima di quella di inizio.', 'info'); return; }
-    a.tour.push({ id: IM.uid('ts'), city: c.name, region: c.region, lat: s ? s.lat : c.lat, lon: s ? s.lon : c.lon, studioId: sid || null, start: f.start.value, end: f.end.value });
+    a.tour.push({ id: IM.uid('ts'), city: c.name, prov: c.prov, region: c.region, lat: s ? s.lat : c.lat, lon: s ? s.lon : c.lon, studioId: sid || null, start: f.start.value, end: f.end.value });
     IM.save(); IM.sfx('pop'); IM.toast(`Tappa a <b>${IM.esc(c.name)}</b> aggiunta alla rotta!`, 'route'); IM.refresh();
   };
   IM.A.delStop = (el) => {
@@ -519,6 +521,7 @@
       html += `<div class="kpis"><div><b>${vis.length}</b><small>studi sulla mappa</small></div><div class="${pend.length ? 'hot' : ''}"><b>${d.requests.filter((r) => r.status === 'pending').length}</b><small>richieste in attesa</small></div><div><b>${IM.guests().length}</b><small>guest verificati</small></div><div class="${openTk.length ? 'hot' : ''}"><b>${openTk.length}</b><small>ticket aperti</small></div></div>`;
       const pShops = IM.pro.pendingShops(), pConvs = IM.conv.pending().length;
       if (pShops || pConvs) html += `<div class="note orange">${IM.ico('bell')} <span>Da controllare: ${pShops ? `<button class="link" data-a="mtab" data-t="shops">${pShops} ${pShops === 1 ? 'negozio' : 'negozi'}</button>` : ''}${pShops && pConvs ? ' e ' : ''}${pConvs ? `<button class="link" data-a="mtab" data-t="conv">${pConvs} ${pConvs === 1 ? 'convention' : 'convention'}</button>` : ''} in attesa di approvazione.</span></div>`;
+      html += capNote();
       if (IM.isola) html += IM.isola.adminNote();
       if (IM.learn) html += IM.learn.adminNote();
       if (IM.school) html += IM.school.adminNote();
@@ -538,7 +541,8 @@
     if (tab === 'studi') {
       const q = IM.norm(S.ui.aq || '');
       const all = d.studios.filter((s) => !q || IM.norm(s.name + ' ' + s.city).includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-      html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca studio o città…" value="${IM.esc(S.ui.aq || '')}" data-in="aq"></label><div id="aq-res">${all.map((s) => `<div class="card row-card plain adm-studio ${s.suspended ? 'susp' : ''}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(s.city)} · ${IM.artistsOf(s.id).length} artisti · ${s.chatEnabled ? 'chat on' : 'chat off'}${(IM.cloud && IM.cloud.on) ? ' · ' + (s.ownerId ? 'titolare: ' + IM.esc(IM.cloud.ownerName(s) || '…') : (s.demo ? 'esempio, ' : '') + 'senza titolare') : ''}</small></span>${s.suspended ? h.pill('Sospeso', 'red') : h.pill('Attivo', 'green')}<div class="mini-acts"><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="rsAddTo" data-sid="${s.id}" aria-label="Aggiungi un tatuatore a ${IM.esc(s.name)}">${IM.ico('users')}</button><button class="icon-btn" data-a="admEdit" data-id="${s.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="admSuspend" data-id="${s.id}" aria-label="${s.suspended ? 'Riattiva' : 'Sospendi'}">${IM.ico(s.suspended ? 'replay' : 'x')}</button></div></div>`).join('')}</div>`;
+      html += capNote();
+      html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca studio o città…" value="${IM.esc(S.ui.aq || '')}" data-in="aq"></label><div id="aq-res">${all.map((s) => `<div class="card row-card plain adm-studio ${s.suspended ? 'susp' : ''}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(IM.paesi.of(s))} · ${IM.artistsOf(s.id).length} artisti · ${s.chatEnabled ? 'chat on' : 'chat off'}${(IM.cloud && IM.cloud.on) ? ' · ' + (s.ownerId ? 'titolare: ' + IM.esc(IM.cloud.ownerName(s) || '…') : (s.demo ? 'esempio, ' : '') + 'senza titolare') : ''}</small></span>${s.suspended ? h.pill('Sospeso', 'red') : h.pill('Attivo', 'green')}<div class="mini-acts"><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="rsAddTo" data-sid="${s.id}" aria-label="Aggiungi un tatuatore a ${IM.esc(s.name)}">${IM.ico('users')}</button><button class="icon-btn" data-a="stMove" data-id="${s.id}" aria-label="Cambia paese e indirizzo di ${IM.esc(s.name)}">${IM.ico('pin')}</button><button class="icon-btn" data-a="admEdit" data-id="${s.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="admSuspend" data-id="${s.id}" aria-label="${s.suspended ? 'Riattiva' : 'Sospendi'}">${IM.ico(s.suspended ? 'replay' : 'x')}</button></div></div>`).join('')}</div>`;
     }
     if (tab === 'tk') {
       const order = { aperto: 0, in_lavorazione: 1, risolto: 2, chiuso: 3 };
@@ -576,6 +580,51 @@
       <label class="switch"><input type="checkbox" name="chat" ${s.chatEnabled ? 'checked' : ''}><span class="sw"></span><b>Chat attiva</b></label>
       ${(IM.cloud && IM.cloud.on) ? IM.cloud.ownerField(s) : ''}
       <button class="btn primary big" type="submit">${IM.ico('check')} Salva</button></form>`, { cls: 'narrow' });
+  };
+  /* ---------- dove si trova lo studio: paese, via e puntino ----------
+     Lo cambiano il Capitano, i moderatori e il titolare (non lo staff dello studio). */
+  const canMove = (s) => !!s && (IM.role() === 'admin' || (IM.role() === 'studio' && !!IM.myStudio() && IM.myStudio().id === s.id && !(IM.me() || {}).staff));
+  // studi con il CAP di un altro posto: di solito registrati quando si poteva scegliere solo la città grande più vicina
+  const capNote = () => {
+    if (!IM.paesi.ready()) { IM.paesi.load().then(() => { if (IM.role() === 'admin' && IM.top().v === 'me' && D().studios.some(IM.paesi.suspect)) IM.refresh(); }).catch(() => {}); return ''; }
+    const l = D().studios.filter((s) => s.status === 'approved' && IM.paesi.suspect(s));
+    return l.length ? `<div class="note orange">${IM.ico('pin')} <span><b>${l.length === 1 ? 'Uno studio è' : l.length + ' studi sono'} nel posto sbagliato?</b> Il CAP non è quello della città segnata.${l.slice(0, 8).map((s) => `<br><button class="link" data-a="stMove" data-id="${s.id}">${IM.esc(s.name)}</button> · ${IM.esc(s.cap)} ${IM.esc(IM.paesi.of(s))}`).join('')}</span></div>` : '';
+  };
+  const mvMap = (c) => (c ? `${IM.map.miniSVG(c.region, c.lat, c.lon, true, c.name)}<small>${IM.ico('pin', 'tiny')} Il puntino va a <b>${IM.esc(IM.paesi.label(c))}</b>. La via esatta la trova Google Maps quando si tocca «Indicazioni».</small>` : '');
+  IM.A.stMove = (el) => {
+    const s = IM.studio(el.dataset.id); if (!canMove(s)) return;
+    IM.paesi.load().catch(() => {}).then(() => {
+      const l = IM.paesi.suspect(s), cur = IM.paesi.resolve(IM.paesi.of(s));
+      IM.modal(`<h3>${IM.ico('pin')} Dove si trova «${IM.esc(s.name)}»?</h3>
+        ${l ? `<div class="note orange">${IM.ico('info')} <span>Il CAP ${IM.esc(s.cap)} non è di ${IM.esc(s.city)}. È di:</span></div><div class="tags">${l.slice(0, 24).map((c) => `<button type="button" class="tag" data-a="mvHint" data-v="${IM.esc(IM.paesi.label(c))}">${IM.esc(c.name)}</button>`).join('')}</div>` : ''}
+        <form data-form="stMoveSave" class="form"><input type="hidden" name="id" value="${s.id}">
+        ${IM.paesi.field('city', s, { ch: 'mvCity', label: 'Città o paese *' })}
+        <div class="two"><label class="fld"><span>Via e numero civico *</span><input name="address" required maxlength="60" value="${IM.esc(s.address)}"></label>
+        <label class="fld"><span>CAP *</span><input name="cap" required inputmode="numeric" maxlength="5" value="${IM.esc(s.cap)}"></label></div>
+        <div class="wz-map" id="mv-map">${mvMap(cur)}</div>
+        <div class="row-btns"><button type="button" class="btn" data-a="closeModal">Annulla</button><button class="btn primary" type="submit">${IM.ico('check')} Salva</button></div></form>`, { cls: 'narrow' });
+    });
+  };
+  IM.A.mvHint = (el) => { const i = IM.$('#modal-root input[data-in=paese]'); i.value = el.dataset.v; IM.$$('#modal-root .tags .tag').forEach((b) => b.classList.toggle('on', b === el)); i.dispatchEvent(new Event('change', { bubbles: true })); };
+  IM.IN.mvCity = (el) => {
+    const c = IM.paesi.resolve(el.value); if (!c) return;
+    IM.$('#mv-map').innerHTML = mvMap(c); if (c.cap) el.form.cap.value = c.cap;
+  };
+  IM.F.stMoveSave = (f) => {
+    const s = IM.studio(f.id.value); if (!canMove(s)) return;
+    const c = IM.paesi.read(f.city, s); if (!c) return;
+    const address = f.address.value.trim(), cap = f.cap.value.trim();
+    if (!address || !/^\d{5}$/.test(cap)) { IM.sfx('error'); IM.toast(address ? 'Il CAP deve avere 5 cifre.' : 'Scrivi via e numero civico.', 'info'); return; }
+    const from = IM.paesi.of(s);
+    if (!c.same) Object.assign(s, { city: c.name, prov: c.prov, region: c.region }, IM.paesi.spot(c, s.id));
+    s.address = address; s.cap = cap;
+    if (IM.role() === 'admin') {
+      if (!c.same) D().artists.forEach((a) => (a.tour || []).forEach((st) => { if (st.studioId === s.id) Object.assign(st, { city: s.city, prov: s.prov, region: s.region, lat: s.lat, lon: s.lon }); }));
+      D().log.push({ id: IM.uid('l'), t: now(), text: `Spostato «${s.name}» da ${from} a ${IM.paesi.of(s)}`, by: IM.byWho() });
+    }
+    IM.closeModal(); IM.save(); IM.applyFilters(); IM.refresh(); IM.sfx('pop');
+    IM.toast(c.same ? 'Indirizzo salvato.' : `<b>${IM.esc(s.name)}</b> ora è a <b>${IM.esc(IM.paesi.of(s))}</b>.`, 'pin', 'gold');
+    if (!c.same) { if (IM.isMobile()) IM.setSheet('peek'); IM.map.flash(s.id); IM.map.flyTo({ lat: s.lat, lon: s.lon }, 14); }
   };
   IM.F.admSave = async (f) => {
     const s = IM.studio(f.id.value);
@@ -616,11 +665,12 @@
       const ok = IM.pivaOk(p.piva);
       const fake = { id: 'preview-' + r.id, name: p.name, palette: IM.hash(r.id) % 6 };
       body = `<div class="rd-cover">${IM.art.cover(fake)}</div>
-        <div class="rd-grid"><div class="rd-map">${IM.map.miniSVG(p.region, p.lat, p.lon)}</div><div>
+        <div class="rd-grid"><div class="rd-map">${IM.map.miniSVG(p.region, p.lat, p.lon, IM.paesi.ready(), p.city)}</div><div>
           <div class="kv"><span>Titolare</span><b>${IM.esc(p.owner)}</b></div>
           ${IM.social.reqMailRow(r)}
           <div class="kv"><span>P.IVA</span><b>${IM.esc(p.piva)} ${ok ? h.pill('✓ formato valido', 'green') : h.pill('⚠ non valida', 'red')}</b></div>
-          <div class="kv"><span>Indirizzo</span><b>${IM.esc(p.address)}, ${IM.esc(p.cap)} ${IM.esc(p.city)}</b></div>
+          <div class="kv"><span>Indirizzo</span><b>${IM.esc(p.address)}, ${IM.esc(p.cap)} ${IM.esc(IM.paesi.of(p))}</b></div>
+          ${IM.paesi.suspect(p) ? `<div class="note orange">${IM.ico('info')} <span>Il CAP non è di ${IM.esc(p.city)}: dopo l'approvazione controlla il paese in Studi.</span></div>` : ''}
           <div class="kv"><span>Regione</span><b>${IM.esc(G.regionById(p.region).name)}</b></div>
           <div class="kv"><span>Chat</span><b>${p.chatEnabled ? 'Attiva' : 'Disattivata'}</b></div></div></div>
         <div class="tags">${p.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}</div><p>${IM.esc(p.desc)}</p>`;
@@ -654,7 +704,8 @@
     IM.closeModal();
     if (r.kind === 'studio') {
       const id = IM.uid('s');
-      const s = { id, name: p.name, city: p.city, region: p.region, address: p.address, cap: p.cap, lat: p.lat, lon: p.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
+      const at = IM.paesi.spot({ lat: p.lat, lon: p.lon }); // se intanto è arrivato un altro studio nello stesso punto, gli si mette accanto
+      const s = { id, name: p.name, city: p.city, prov: p.prov || '', region: p.region, address: p.address, cap: p.cap, lat: at.lat, lon: at.lon, tags: p.tags.slice(), tagline: ((p.desc.match(/^[\s\S]*?[.!?](?=\s)/) || [p.desc])[0]).slice(0, 90), desc: p.desc, chatEnabled: !!p.chatEnabled, reply: '~1 ora', hours: { days: [2, 3, 4, 5, 6], from: '10:00', to: '19:00' }, palette: IM.hash(id) % 6, likes: 0, founded: new Date().getFullYear(), status: 'approved', suspended: false, piva: p.piva, ownerId: who, createdAt: now(), isNew: true, img: p.img || null };
       D().studios.push(s);
       // se chi apre lo studio ha già il suo profilo da tatuatore, entra con quello (foto e dobloni compresi)
       const own = who && D().artists.find((x) => x.userId === who && x.kind !== 'piercer' && x.status === 'approved');
@@ -670,7 +721,7 @@
       if ((IM.cloud && IM.cloud.on) && who) IM.cloud.applyCrew(who, 'studio', id, null, true).catch((e) => IM.toast('Studio approvato, ma il titolare non è stato affidato: ' + IM.esc(e.message || e), 'info'));
       if (IM.isMobile()) IM.setSheet('peek');
       IM.map.flash(id);
-      IM.map.sailTo({ lat: s.lat, lon: s.lon }, 5.5).then(() => {
+      IM.map.sailTo({ lat: s.lat, lon: s.lon }, s.prov ? 14 : 5.5).then(() => {
         const pt = IM.map.screenOf(s.lat, s.lon);
         IM.confetti({ x: pt.x, y: pt.y }); IM.sfx('level');
         IM.toast(`<b>${IM.esc(s.name)}</b> approvato: il suo puntino arancione è sulla mappa!`, 'check', 'gold');
@@ -694,7 +745,7 @@
   const WZ_STEPS = ['Lo studio', 'Dove si trova', 'Stile e chat', 'Riepilogo'];
   IM.A.wizard = () => {
     if ((IM.cloud && IM.cloud.on) && IM.role() === 'visitor') { IM.openAuth('Per registrare il tuo studio crea prima un account da tatuatore (gratis, 20 secondi).', { kind: 'tattoo' }); return; }
-    IM._wz = { step: 0, d: { name: '', owner: '', phone: '', piva: '', region: 'lom', city: 'Milano', address: '', cap: '', tags: [], desc: '', chatEnabled: true } };
+    IM._wz = { step: 0, d: { name: '', owner: '', phone: '', piva: '', region: '', city: '', prov: '', cityTxt: '', address: '', cap: '', tags: [], desc: '', chatEnabled: true } };
     if (IM.role() !== 'visitor' && IM.role() !== 'admin' && IM.me()) { IM._wz.d.owner = IM.me().name; }
     renderWizard();
   };
@@ -707,12 +758,11 @@
       <label class="fld"><span>Telefono</span><input name="phone" type="tel" value="${IM.esc(d.phone)}" placeholder="Facoltativo"></label>
       <label class="fld"><span>Partita IVA * <small>(11 cifre: l'owner la verifica prima di approvare)</small></span><input name="piva" required inputmode="numeric" pattern="\\d{11}" maxlength="11" value="${IM.esc(d.piva)}" placeholder="01234567897"></label>`;
     if (st === 1) {
-      const c = G.cityByName(d.city);
-      body = `<div class="two"><label class="fld"><span>Regione *</span><select name="region" data-ch="wzRegion">${G.REGIONS.map((rg) => `<option value="${rg.id}" ${rg.id === d.region ? 'selected' : ''}>${IM.esc(rg.name)}</option>`).join('')}</select></label>
-        <label class="fld"><span>Città *</span><select name="city" data-ch="wzCity">${G.citiesOf(d.region).map((x) => `<option ${x.name === d.city ? 'selected' : ''}>${IM.esc(x.name)}</option>`).join('')}</select></label></div>
+      const c = d.city ? IM.paesi.resolve(d.cityTxt) : null;
+      body = `${IM.paesi.field('city', null, { ch: 'wzCity', label: 'Città o paese * <small>(il comune in cui sei, anche piccolo)</small>', txt: d.cityTxt })}
         <div class="two"><label class="fld"><span>Via e numero civico *</span><input name="address" required maxlength="60" value="${IM.esc(d.address)}" placeholder="Via Roma 12"></label>
-        <label class="fld"><span>CAP *</span><input name="cap" required inputmode="numeric" pattern="\\d{5}" maxlength="5" value="${IM.esc(d.cap)}" placeholder="20100"></label></div>
-        <div class="wz-map">${IM.map.miniSVG(d.region, c ? c.lat : null, c ? c.lon : null)}<small>${IM.ico('pin', 'tiny')} Il tuo puntino arancione comparirà qui dopo l'approvazione.<br><i>In produzione l'indirizzo viene geocodificato al civico esatto.</i></small></div>`;
+        <label class="fld"><span>CAP *</span><input name="cap" required inputmode="numeric" pattern="\\d{5}" maxlength="5" value="${IM.esc(d.cap)}" placeholder="20056"></label></div>
+        <div class="wz-map">${IM.map.miniSVG(d.region, c ? c.lat : null, c ? c.lon : null, !!c, c && c.name)}<small>${IM.ico('pin', 'tiny')} ${c ? `Il tuo puntino arancione comparirà a <b>${IM.esc(IM.paesi.label(c))}</b> dopo l'approvazione.` : 'Scrivi il paese e toccalo nell\'elenco: qui vedi dove comparirà il tuo puntino.'}</small></div>`;
     }
     if (st === 2) body = `<div class="fld"><span>Specializzazioni * <small>(tocca per scegliere, o scrivine di nuove)</small></span><div class="tags">${IM.dataDefs.STYLE_TAGS.map((t) => `<button type="button" class="tag ${d.tags.includes(t) ? 'on' : ''}" data-a="wzTag" data-t="${t}">${t}</button>`).join('')}${d.tags.filter((t) => !IM.dataDefs.STYLE_TAGS.includes(t)).map((t) => `<button type="button" class="tag on" data-a="wzTag" data-t="${IM.esc(t)}">${IM.esc(t)}</button>`).join('')}</div>
         <div class="add-tag"><input id="wz-newtag" placeholder="#nuovohashtag" maxlength="24"><button type="button" class="btn small" data-a="wzAddTag">${IM.ico('plus')} Aggiungi</button></div></div>
@@ -720,7 +770,7 @@
       <label class="switch"><input type="checkbox" name="chat" ${d.chatEnabled ? 'checked' : ''}><span class="sw"></span><span><b>Chat con i clienti</b><small>Potrai attivarla o disattivarla quando vuoi.</small></span></label>`;
     if (st === 3) body = `<div class="rd-cover">${IM.art.cover({ id: 'wz', name: d.name || 'Il tuo studio', palette: 2 })}</div>
       <div class="kv"><span>Studio</span><b>${IM.esc(d.name)}</b></div><div class="kv"><span>Titolare</span><b>${IM.esc(d.owner)}</b></div>
-      <div class="kv"><span>Indirizzo</span><b>${IM.esc(d.address)}, ${IM.esc(d.cap)} ${IM.esc(d.city)}</b></div><div class="kv"><span>P.IVA</span><b>${IM.esc(d.piva)}</b></div>
+      <div class="kv"><span>Indirizzo</span><b>${IM.esc(d.address)}, ${IM.esc(d.cap)} ${IM.esc(IM.paesi.of(d))}</b></div><div class="kv"><span>P.IVA</span><b>${IM.esc(d.piva)}</b></div>
       <div class="tags">${d.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}</div>
       <label class="check"><input type="checkbox" name="ok" required><span>Confermo che i dati sono veri e che lo studio rispetta le norme igienico-sanitarie</span></label>`;
     IM.modal(`<h3>${IM.ico('flag')} Registra il tuo studio</h3>${prog}${err ? `<div class="note red">${IM.ico('info')} <span>${err}</span></div>` : ''}
@@ -729,11 +779,20 @@
   }
   const wzCollect = (f) => {
     const d = IM._wz.d;
-    ['name', 'owner', 'phone', 'piva', 'region', 'city', 'address', 'cap', 'desc'].forEach((k) => { if (f[k]) d[k] = f[k].value.trim(); });
+    ['name', 'owner', 'phone', 'piva', 'address', 'cap', 'desc'].forEach((k) => { if (f[k]) d[k] = f[k].value.trim(); });
+    if (f.city) {
+      const c = IM.paesi.read(f.city, null, true); d.cityTxt = f.city.value.trim();
+      Object.assign(d, c ? { city: c.name, prov: c.prov, region: c.region, lat: c.lat, lon: c.lon } : { city: '', prov: '', region: '' });
+    }
     if (f.chat) d.chatEnabled = f.chat.checked;
   };
-  IM.IN.wzRegion = (el) => { const d = IM._wz.d; wzCollect(el.form.elements); d.region = el.value; d.city = G.citiesOf(d.region)[0].name; renderWizard(); };
-  IM.IN.wzCity = (el) => { wzCollect(el.form.elements); renderWizard(); };
+  // scelto il paese: mappa con il puntino e CAP già scritto (se il comune ne ha uno solo)
+  IM.IN.wzCity = (el) => {
+    const d = IM._wz.d, old = d.city + d.prov; wzCollect(el.form.elements);
+    if (!d.city || d.city + d.prov === old) return;
+    const c = IM.paesi.resolve(d.cityTxt); if (c.cap) { d.cap = c.cap; d.capAuto = c.cap; } else if (d.capAuto && d.cap === d.capAuto) d.cap = '';
+    renderWizard();
+  };
   IM.A.wzTag = (el) => { const d = IM._wz.d, t = el.dataset.t, i = d.tags.indexOf(t); if (i >= 0) d.tags.splice(i, 1); else if (d.tags.length < 6) d.tags.push(t); el.classList.toggle('on', d.tags.includes(t)); IM.sfx('click'); };
   IM.A.wzAddTag = () => { const i = IM.$('#wz-newtag'); const t = IM.tagNorm(i.value); if (t.length < 3) return; const d = IM._wz.d; wzCollect(i.form.elements); if (!d.tags.includes(t) && d.tags.length < 6) d.tags.push(t); renderWizard(); };
   IM.A.wzBack = (el) => { wzCollect(el.form.elements); IM._wz.step--; renderWizard(); };
@@ -745,13 +804,13 @@
 
       else if (!/^\d{11}$/.test(d.piva)) err = 'La partita IVA deve avere 11 cifre.';
     }
-    if (W.step === 1) { if (!d.address) err = 'Scrivi via e numero civico.'; else if (!/^\d{5}$/.test(d.cap)) err = 'Il CAP deve avere 5 cifre.'; }
+    if (W.step === 1) { if (!d.city) err = d.cityTxt ? 'Tocca il tuo paese nell\'elenco che compare mentre scrivi.' : 'Scrivi la città o il paese dello studio.'; else if (!d.address) err = 'Scrivi via e numero civico.'; else if (!/^\d{5}$/.test(d.cap)) err = 'Il CAP deve avere 5 cifre.'; }
     if (W.step === 2) { if (!d.tags.length) err = 'Scegli almeno uno stile.'; else if (d.desc.length < 10) err = 'Scrivi una descrizione di almeno 10 caratteri.'; }
     if (W.step === 3 && !f.ok.checked) err = 'Conferma che i dati sono veri.';
     if (err) { IM.sfx('error'); renderWizard(err); return; }
     if (W.step < 3) { W.step++; IM.sfx('pop'); renderWizard(); return; }
-    const c = G.cityByName(d.city); const r = IM.rng(d.address + d.cap);
-    const payload = Object.assign({}, d, { lat: +(c.lat + (r() - 0.5) * 0.02).toFixed(5), lon: +(c.lon + (r() - 0.5) * 0.02).toFixed(5), ownerUserId: (IM.cloud && IM.cloud.on) ? IM.userId() : IM.role() === 'studio' ? 'u-studio' : null });
+    const payload = Object.assign({}, d, IM.paesi.spot(d), { ownerUserId: (IM.cloud && IM.cloud.on) ? IM.userId() : IM.role() === 'studio' ? 'u-studio' : null });
+    delete payload.cityTxt; delete payload.capAuto;
     D().requests.unshift({ id: IM.uid('r'), uid: IM.userId(), kind: 'studio', status: 'pending', t: now(), note: '', payload });
     IM.save(); IM.renderNav(); IM.sfx('level'); IM.confetti({ n: 80 });
     IM.modal(`<div class="modal-hero emoji bounce">📜</div><h3 class="pirate center">Richiesta inviata!</h3>
@@ -766,9 +825,8 @@
   IM.A.guestApply = () => {
     if ((IM.cloud && IM.cloud.on) && IM.role() === 'visitor') { IM.openAuth('Crea il tuo account da tatuatore: hai subito il tuo profilo con le tue foto.', { kind: 'tattoo' }); return; }
     if (IM.role() === 'visitor') { IM.setRole('tattoo'); IM.renderChrome(); IM.root('me'); IM.res.welcome(); return; }
-    const cities = G.CITIES.slice().sort((x, y) => x.name.localeCompare(y.name));
     const me = (IM.cloud && IM.cloud.on && IM.role() !== 'visitor') ? IM.me() : {};
-    const row = (i, c, a, b) => `<div class="three"><label class="fld"><span>Tappa ${i + 1}${i ? '' : ' *'}</span><select name="c${i}"><option value="">—</option>${cities.map((x) => `<option ${x.name === c ? 'selected' : ''}>${IM.esc(x.name)}</option>`).join('')}</select></label><label class="fld"><span>Dal</span><input type="date" name="a${i}" value="${a}"></label><label class="fld"><span>Al</span><input type="date" name="b${i}" value="${b}"></label></div>`;
+    const row = (i, a, b) => `${IM.paesi.field('c' + i, null, { label: `Tappa ${i + 1}${i ? '' : ' *'}`, ph: 'Città o paese' })}<div class="two"><label class="fld"><span>Dal</span><input type="date" name="a${i}" value="${a}"></label><label class="fld"><span>Al</span><input type="date" name="b${i}" value="${b}"></label></div>`;
     IM.modal(`<h3>${IM.ico('ship')} Diventa guest artist verificato</h3><p class="muted">Dopo l'approvazione chiunque potrà cercarti e vedere il tuo tour sulla mappa.</p>
       <form data-form="guestReq" class="form">
         <div class="two"><label class="fld"><span>Nome e cognome *</span><input name="name" required maxlength="40" value="${IM.esc(me.name || '')}"></label><label class="fld"><span>Nome d'arte</span><input name="alias" maxlength="20"></label></div>
@@ -776,16 +834,17 @@
         ${IM.social.fields({})}
         <label class="fld"><span>Stili (separati da spazio) *</span><input name="tags" required placeholder="#blackwork #darkart"></label>
         <label class="fld"><span>Presentati in due righe</span><textarea name="bio" rows="2" maxlength="300"></textarea></label>
-        ${row(0, 'Milano', IM.addDays(IM.today(), 30), IM.addDays(IM.today(), 34))}${row(1, 'Roma', IM.addDays(IM.today(), 40), IM.addDays(IM.today(), 44))}${row(2, '', '', '')}
+        ${row(0, IM.addDays(IM.today(), 30), IM.addDays(IM.today(), 34))}${row(1, '', '')}${row(2, '', '')}
         <button class="btn primary big" type="submit">${IM.ico('send')} Invia la richiesta</button></form>`, { cls: 'wizard' });
   };
   IM.F.guestReq = (f) => {
     const tour = [];
     for (let i = 0; i < 3; i++) {
       const cn = f['c' + i].value, a = f['a' + i].value, b = f['b' + i].value;
-      if (!cn || !a || !b) continue;
-      const c = G.cityByName(cn); const s = IM.visibleStudios().find((x) => x.city === cn);
-      tour.push({ id: IM.uid('ts'), city: c.name, region: c.region, lat: s ? s.lat : c.lat, lon: s ? s.lon : c.lon, studioId: s ? s.id : null, start: a, end: b < a ? a : b });
+      if (!cn.trim() || !a || !b) continue;
+      const c = IM.paesi.read(f['c' + i]); if (!c) return;
+      const s = IM.visibleStudios().find((x) => x.city === c.name && x.region === c.region);
+      tour.push({ id: IM.uid('ts'), city: c.name, prov: c.prov, region: c.region, lat: s ? s.lat : c.lat, lon: s ? s.lon : c.lon, studioId: s ? s.id : null, start: a, end: b < a ? a : b });
     }
     if (!tour.length) { IM.sfx('error'); IM.toast('Aggiungi almeno una tappa con le date.', 'info'); return; }
     const so = IM.social.read(f); if (!so) return;

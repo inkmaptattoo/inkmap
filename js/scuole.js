@@ -240,7 +240,7 @@
     if (!i) return bad('Invito non valido o scaduto.');
     D().schoolBiz = D().schoolBiz || {};
     if (Object.values(D().schoolBiz).some((b) => b.piva === p.piva)) return bad('Questa partita IVA è già registrata: contatta il Capitano.');
-    const g = (IM.geo.CITIES || []).find((c) => IM.norm(c.name) === IM.norm(p.city));
+    const g = IM.paesi.resolve(p.city);
     const s = { id: IM.uid('sc'), name: p.name.slice(0, 60), city: p.city, region: p.region, address: p.address, desc: '', email: p.email, phone: p.phone, web: p.web,
       courses: [], classes: [], status: 'pending', ownerId: u.id, t: Date.now() };
     if (g) { s.lat = g.lat; s.lon = g.lon; }
@@ -460,7 +460,7 @@
     IM.social.apply(s, so, ml);
     ['name', 'city', 'region', 'address', 'desc', 'phone', 'web'].forEach((k) => { s[k] = f[k].value.trim(); });
     if (!s.name) s.name = 'Scuola';
-    const g = s.city ? (IM.geo.CITIES || []).find((c) => IM.norm(c.name) === IM.norm(s.city)) : null; if (g) { s.lat = g.lat; s.lon = g.lon; if (!s.region) s.region = g.region; }
+    const g = IM.paesi.resolve(s.city); if (g) { s.lat = g.lat; s.lon = g.lon; if (!s.region) s.region = g.region; }
     const u = IM.me(); if (u) u.name = s.name;
     IM.save(); IM.sfx('coin'); IM.toast('Scheda salvata.', 'check'); IM.renderChrome(); IM.refresh();
   };

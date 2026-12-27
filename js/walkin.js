@@ -112,7 +112,7 @@
     let html = '';
     if (w) {
       const st = WK.state(w), more = list.length - 1;
-      const maps = `https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}`;
+      const maps = IM.mapsUrl(s, true);
       if (st === 'now') {
         html += `<div class="wk-card now"><div class="wk-top">${flameSVG('fl-big')}<span><b class="wk-big">Walk-in oggi!</b><small>${hours(w)} · entra senza appuntamento</small></span><span class="cv-live"><i></i>LIVE</span></div>
           ${w.note ? `<p class="wk-note">${IM.esc(w.note)}</p>` : ''}${artistsRow(w)}

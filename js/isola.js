@@ -226,7 +226,7 @@
     S.game.isolaOk = Date.now(); IM.save(); IS.form();
   };
   IS.form = () => {
-    const s = seller(), cities = G.CITIES.slice().sort((a, b) => a.name.localeCompare(b.name));
+    const s = seller();
     IM.modal(`<h3>🏝️ Vendi sull'isola</h3>
       <form data-form="isSave" class="form">
         <input type="hidden" name="art" value="pen">
@@ -234,8 +234,8 @@
         <label class="fld"><span>Cosa vendi</span><input name="title" required maxlength="60" placeholder="Es. Macchinetta pen wireless con 2 batterie"></label>
         <div class="fld"><span>Categoria</span><div class="tags">${CATS.map(([c], i) => `<label class="tag-check"><input type="radio" name="cat" value="${esc(c)}" ${i === 0 ? 'checked' : ''} data-ch="isCatPick"><span>${esc(c)}</span></label>`).join('')}</div></div>
         <div class="fld"><span>Condizioni</span><div class="seg radio">${Object.entries(COND).map(([k, [l]], i) => `<label><input type="radio" name="cond" value="${k}" ${i === 2 ? 'checked' : ''}><b>${l}</b></label>`).join('')}</div></div>
-        <div class="two"><label class="fld"><span>Prezzo in €</span><input name="price" required inputmode="decimal" maxlength="7" placeholder="Es. 120"></label>
-          <label class="fld"><span>Città</span><select name="city">${cities.map((c) => `<option ${c.name === s.city ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div>
+        <label class="fld"><span>Prezzo in €</span><input name="price" required inputmode="decimal" maxlength="7" placeholder="Es. 120"></label>
+        ${IM.paesi.field('city', s.city && s.lat != null ? s : null)}
         <label class="fld"><span>Descrizione (facoltativa)</span><textarea name="note" rows="2" maxlength="200" placeholder="Stato, cosa è incluso, ritiro a mano o spedizione"></textarea></label>
         <label class="fld"><span>WhatsApp per essere contattato (facoltativo)</span><input name="phone" type="tel" maxlength="20" placeholder="Lo vedono solo i tatuatori"></label>
         <p class="tiny muted">L'annuncio dura ${DAYS} giorni e lo vedono solo tatuatori e studi di InkyRoad. Prima di comparire lo controlla il Capitano o un moderatore. Pubblicando ti assumi ogni responsabilità su ciò che vendi: InkyRoad non ne risponde. Materiale per la pelle solo se sigillato e non scaduto.</p>
@@ -260,10 +260,10 @@
     if (!title) return bad('Scrivi cosa vendi.');
     if (!(price > 0)) return bad('Metti il prezzo.');
     if (cat === 'Materiale sigillato' && cond !== 'sealed') return bad('Il materiale per la pelle si vende solo nuovo e sigillato.');
-    const c = G.cityByName(f.city.value) || G.CITIES[0], s = seller();
+    const s = seller(), c = IM.paesi.read(f.city, s.city ? s : null); if (!c) return;
     let img = f.img.dataset.img || null;
     if (!img && f.img.files && f.img.files[0]) { try { img = await IM.readImage(f.img.files[0], 640); } catch (e) { img = null; } }
-    const x = { id: IM.uid('mk'), uid: IM.userId(), sellerName: s.name, kind: s.kind, city: c.name, lat: s.city === c.name && s.lat != null ? s.lat : c.lat, lon: s.city === c.name && s.lon != null ? s.lon : c.lon,
+    const x = { id: IM.uid('mk'), uid: IM.userId(), sellerName: s.name, kind: s.kind, city: c.name, prov: c.prov, lat: s.city === c.name && s.lat != null ? s.lat : c.lat, lon: s.city === c.name && s.lon != null ? s.lon : c.lon,
       title: title.slice(0, 60), cat, cond, price: Math.round(price * 100) / 100, note: f.note.value.trim().slice(0, 200), phone: f.phone.value.trim().slice(0, 20), art: f.art.value, t: Date.now(), until: IM.addDays(today(), DAYS), interest: [], status: isAdmin() ? 'approved' : 'pending' };
     if (img) x.img = img;
     D_().unshift(x);
