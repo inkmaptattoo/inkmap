@@ -348,7 +348,7 @@
   IM.F.rsMove = async (f, ev, form) => { const s = IM.studio(f.sid.value), n = f.nm.value, uid = f.u.value; if (!isAdmin() || !uid || !s) return; if (await run('move', [uid, s.id], form.querySelector('[type=submit]'))) { logMove(n, s.id); IM.sfx('level'); IM.toast(`<b>${esc(n)}</b> ora lavora da <b>${esc(s.name)}</b>.`, 'door', 'gold'); } };
 
   /* ---------- pezzi comuni della plancia del tatuatore ---------- */
-  RS.profileTab = (a) => RS.profForm(a) + h().sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
+  RS.profileTab = (a) => (IM.cura ? IM.cura.editBtn() : '') + RS.profForm(a) + h().sec('Instagram, TikTok, Facebook ed email') + IM.social.artForm(a);
   RS.otherTab = (a) => {
     const H = h(), coins = IM.pro.coinsOfArtist(a.id), notifs = D().notifs.filter((n) => n.userId === IM.userId()), s = a.studioId && IM.studio(a.studioId), tks = D().tickets.filter((t) => t.userId === IM.userId());
     let html = H.sec('Il tuo studio') + (s ? `<button class="card row-card" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${esc(s.name)}</b><small>Lavori qui · ${esc(s.city)}</small></span>${IM.ico('chevron')}</button><button class="btn block ghost danger" data-a="rsOutAsk" data-id="${a.id}">${IM.ico('door')} Lascia lo studio</button>` : RS.studioBlock());

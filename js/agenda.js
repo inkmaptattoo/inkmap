@@ -65,10 +65,12 @@
   // gli artisti di uno studio con titolare (o un guest con account) hanno l'agenda vera; gli altri sono simulati
   // online le agende sono sempre vere: niente orari occupati inventati, anche se lo studio non ha ancora un titolare collegato
   C.managed = (a) => { if (IM.cloud && IM.cloud.on) return true; const s = a.studioId ? IM.studio(a.studioId) : null; return !!(s && s.ownerId) || !!IM.artistUser(a.id); };
+  let skipId = null; // appuntamento che si sta spostando: il suo orario di adesso non conta come occupato
+  const without = (id, fn) => { skipId = id || null; try { return fn(); } finally { skipId = null; } };
   C.busy = (a, iso, sid) => {
     const w = C.workday(a, iso, sid); if (!w) return null;
     const set = new Set();
-    D().bookings.forEach((b) => { if (b.artistId === a.id && b.date === iso && LIVE(b)) { const t = hIn(b.time); for (let i = 0; i < b.dur; i++) set.add(t + i); } });
+    D().bookings.forEach((b) => { if (b.id !== skipId && b.artistId === a.id && b.date === iso && LIVE(b)) { const t = hIn(b.time); for (let i = 0; i < b.dur; i++) set.add(t + i); } });
     if (!C.managed(a)) {
       const r = IM.rng(a.id + '|' + iso), ahead = C.diff(IM.today(), iso);
       let load = ahead <= 6 ? 0.7 : ahead <= 14 ? 0.48 : ahead <= 30 ? 0.32 : 0.2;
@@ -167,8 +169,12 @@
       ? `<b>${IM.esc(b.clientName)}</b><small>con ${IM.esc(a ? a.name : '—')}${a && a.guest ? ' ⛵' : ''} · ${K.emo} ${K.n}</small>`
       : `<b>${IM.esc(s ? s.name : 'Studio')}</b><small>con ${IM.esc(a ? a.name : '—')}${a && a.guest ? ' ⛵ guest' : ''} · ${K.emo} ${K.n}</small>`;
     let acts = '';
-    if (mode === 'client' && !past && LIVE(b)) acts = `<div class="bk-acts"><button class="icon-btn sm" data-a="ics" data-id="${b.id}" aria-label="Aggiungi al tuo calendario" title="Aggiungi al tuo calendario">${IM.ico('calendar')}</button><button class="icon-btn sm" data-a="studio" data-id="${b.studioId}" aria-label="Apri lo studio" title="Apri lo studio">${IM.ico('door')}</button><button class="icon-btn sm" data-a="bkCancel" data-id="${b.id}" aria-label="Annulla l'appuntamento" title="Annulla">${IM.ico('x')}</button></div>`;
+    const mv = b.move && b.move.date > IM.today() && LIVE(b) && !past ? b.move : null;
+    if (mode === 'client' && !past && LIVE(b)) acts = `<div class="bk-acts row bk-cl">${mv ? `<button class="btn small ghost" data-a="bkMoveNo" data-id="${b.id}">Lascia com'è</button>` : `<button class="btn small" data-a="bkMove" data-id="${b.id}">${IM.ico('calendar')} Sposta</button>`}<button class="icon-btn sm" data-a="ics" data-id="${b.id}" aria-label="Aggiungi al tuo calendario" title="Aggiungi al tuo calendario">${IM.ico('calendar')}</button><button class="icon-btn sm" data-a="studio" data-id="${b.studioId}" aria-label="Apri lo studio" title="Apri lo studio">${IM.ico('door')}</button><button class="icon-btn sm" data-a="bkCancel" data-id="${b.id}" aria-label="Annulla l'appuntamento" title="Annulla">${IM.ico('x')}</button></div>`;
     if (mode === 'pro' && b.status === 'in_attesa' && !past) acts = `<div class="bk-acts row"><button class="btn primary small" data-a="bkSet" data-s="confermato" data-id="${b.id}">${IM.ico('check')} Conferma</button><button class="btn small ghost" data-a="bkSet" data-s="rifiutato" data-id="${b.id}">Rifiuta</button></div>`;
+    if (mode === 'pro' && mv) acts = `<div class="bk-acts row"><button class="btn primary small" data-a="bkMoveSet" data-ok="1" data-id="${b.id}">${IM.ico('check')} Va bene</button><button class="btn small ghost" data-a="bkMoveSet" data-id="${b.id}">Non posso</button></div>`;
+    if (mode === 'client' && past && b.status === 'confermato' && s && IM.A.tkStudio) acts = `<div class="bk-acts row"><button class="link small" data-a="tkStudio" data-id="${s.id}" data-aid="${b.artistId}">${IM.ico('flag', 'tiny')} Hai avuto un problema?</button></div>`;
+    if (mv) acts = `<p class="bk-mv">${IM.ico('calendar', 'tiny')} <span>${mode === 'pro' ? IM.esc(b.clientName.split(' ')[0]) + ' chiede di spostare a' : 'Hai chiesto di spostare a'} <b>${C.long(mv.date)}, ${mv.time}</b>${mode === 'pro' ? '' : '. Per ora resta l\'orario qui sopra: aspetti la conferma dello studio.'}</span></p>` + acts;
     if (mode === 'pro' && IM.tm) acts = acts || IM.tm.bookBtn(b);
     return `<div class="card bk-card ${b.status}${past ? ' past' : ''}${mode === 'client' && b.unreadClient ? ' fresh' : ''}">
       <div class="bk-leaf"><small>${WD[(d.getDay() + 6) % 7]}</small><b>${d.getDate()}</b><small>${IM.MESI[d.getMonth()]}</small></div>
@@ -216,6 +222,7 @@
   const step = (n, t, extra = '') => `<div class="bk-step"><span class="bk-n">${n}</span><b>${t}</b>${extra}</div>`;
   function bkHTML() {
     if (bk.done) return doneHTML(bk.done);
+    if (bk.mv) return without(bk.mv, moveHTML);
     const H = h(), s = IM.studio(bk.sid), a = IM.artist(bk.aid), today = IM.today();
     const kinds = C.kindsFor(a);
     if (!kinds.some(([k]) => k === bk.kind)) bk.kind = kinds.some(([k]) => k === 'small') ? 'small' : kinds[0][0];
@@ -242,6 +249,16 @@
     html += `<div id="bk-times">${timesHTML(a, s, K)}</div>`;
     return html;
   }
+  // spostare: stessa persona e stesso tipo di seduta, si scelgono solo giorno e ora
+  function moveHTML() {
+    const b = D().bookings.find((x) => x.id === bk.mv), s = IM.studio(bk.sid), a = IM.artist(bk.aid), K = C.KINDS[bk.kind], today = IM.today();
+    if (!b || !s || !a) return h().empty('Questo appuntamento non c\'è più.', 'calendar');
+    return `<h3>${IM.ico('calendar')} Sposta l'appuntamento</h3>
+      <div class="bk-studio"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>Adesso: ${C.long(b.date)}, ${b.time} · con ${IM.esc(a.name)}</small></span></div>
+      ${step(1, 'Che giorno preferisci?', `<small>${K.emo} ${K.n} · verde = libero</small>`)}
+      ${C.grid({ ctx: 'bk', ym: bk.ym, sel: bk.date, min: today.slice(0, 7), max: C.shiftYm(today.slice(0, 7), 3), cell: (iso) => availCell(C.status(a, iso, K.h, bk.sid), false, false) })}
+      ${C.legend(false)}<div id="bk-times">${timesHTML(a, s, K)}</div>`;
+  }
   function timesHTML(a, s, K) {
     if (!bk.date) return `<p class="bk-hint">${IM.ico('info')} Tocca un giorno <b class="t-free">verde</b> o <b class="t-few">arancione</b> per vedere gli orari liberi.</p>`;
     const b = C.busy(a, bk.date, bk.sid);
@@ -252,15 +269,15 @@
       const ok = free.has(x), taken = b.set.has(x);
       chips += `<button class="tm ${ok ? 'free' : taken ? 'busy' : 'nofit'}${bk.time === x ? ' on' : ''}" data-a="bkTime" data-h="${x}" ${ok ? '' : 'disabled'} aria-label="${C.hm(x)} ${ok ? 'libero' : taken ? 'occupato' : 'non abbastanza tempo'}">${C.hm(x)}${taken ? '<small>occupato</small>' : ''}</button>`;
     }
-    let html = step(4, 'A che ora?', `<small>${cap(C.long(bk.date))} · ${K.h} ${K.h === 1 ? 'ora' : 'ore'} con ${IM.esc(first)}</small>`) + `<div class="tms">${chips}</div>`;
+    let html = step(bk.mv ? 2 : 4, 'A che ora?', `<small>${cap(C.long(bk.date))} · ${K.h} ${K.h === 1 ? 'ora' : 'ore'} con ${IM.esc(first)}</small>`) + `<div class="tms">${chips}</div>`;
     if (!free.size) html += `<p class="bk-full">😵 Giorno pieno per «${K.n}»: prova un altro giorno${K.h > 1 ? ' o una durata più corta' : ''}.</p>`;
     if (bk.time != null && free.has(bk.time)) {
       const d = dObj(bk.date);
       html += `<div class="bk-sum"><div class="bk-leaf big"><small>${WD[(d.getDay() + 6) % 7]}</small><b>${d.getDate()}</b><small>${IM.MESI[d.getMonth()]}</small></div>
         <div><b>${C.hm(bk.time)} – ${C.hm(bk.time + K.h)}</b><small>${K.emo} ${K.n} con ${IM.esc(a.name)}${a.guest ? ' (guest)' : ''}</small><small>${IM.esc(s.name)} · ${IM.esc(s.city)}</small></div></div>
-        <label class="fld"><span>Due righe sulla tua idea (facoltativo)</span><textarea data-in="bkNote" rows="2" maxlength="300" placeholder="Es. una rondine fineline sul polso, 5 cm">${IM.esc(bk.note)}</textarea></label>
+        ${bk.mv ? `<button class="btn primary big block" data-a="bkMoveGo">${IM.ico('check')} Proponi questo orario</button><p class="tiny muted center">Lo studio lo deve confermare.</p>` : `<label class="fld"><span>Due righe sulla tua idea (facoltativo)</span><textarea data-in="bkNote" rows="2" maxlength="300" placeholder="Es. una rondine fineline sul polso, 5 cm">${IM.esc(bk.note)}</textarea></label>
         <button class="btn primary big block" data-a="bkConfirm">${IM.ico('check')} Prenota questo orario</button>
-        <p class="tiny muted center">Lo studio riceve la richiesta e la conferma. Puoi annullare dalla tua Agenda.</p>`;
+        <p class="tiny muted center">Lo studio riceve la richiesta e la conferma. Puoi spostarla o annullarla dalla tua Agenda.</p>`}`;
     }
     return html;
   }
@@ -315,11 +332,51 @@
       <h3 class="center">${ok ? 'Confermato!' : 'Richiesta inviata!'}</h3>
       <p class="center muted">${ok ? `${IM.esc(s.name)} ti aspetta. Ricordati: dormi bene, mangia e bevi acqua prima di tatuarti.` : `${IM.esc(s.name)} deve confermare l'orario: di solito risponde ${IM.esc(s.reply)}. Ti avvisiamo nella tua Agenda.`}</p>
       ${C.card(b, 'plain')}
+      ${IM.push ? IM.push.offer() : ''}
       <div class="row-btns center"><button class="btn" data-a="ics" data-id="${b.id}">${IM.ico('calendar')} Aggiungi al calendario</button><button class="btn primary" data-a="bkAgenda">${IM.ico('scroll')} La mia agenda</button></div>
       ${!(IM.cloud && IM.cloud.on) && !ok && s.ownerId === 'u-studio' ? '<p class="tiny muted center">Demo: passa al ruolo Studio (Marco) per confermarla tu dalla sua Agenda.</p>' : ''}
       ${!(IM.cloud && IM.cloud.on) && !ok && IM.artist(b.artistId).guest && C.managed(IM.artist(b.artistId)) ? '<p class="tiny muted center">Demo: passa al ruolo Guest (Luna) per confermarla tu.</p>' : ''}</div>`;
   }
   IM.A.bkAgenda = () => { IM.closeModal(); IM.root('agenda'); };
+
+  /* ---------- spostare un appuntamento ----------
+     Il cliente propone un altro orario. Se l'appuntamento era già confermato resta valido quello di prima
+     finché lo studio (o chi tatua) non dice «Va bene». Se era ancora da confermare cambia subito la richiesta. */
+  const whenOf = (o) => `${IM.fmtDay(o.date)} alle ${o.time}`;
+  const toPro = (b, text) => {
+    const s = IM.studio(b.studioId), a = IM.artist(b.artistId), who = new Set([s && s.ownerId, a && (a.userId || (a.guest ? IM.artistUser(a.id) : null))].filter(Boolean));
+    who.forEach((u) => IM.notify(u, text));
+  };
+  const own = (id) => D().bookings.find((x) => x.id === id && x.clientId === IM.userId() && LIVE(x) && x.date >= IM.today());
+  IM.A.bkMove = (el) => {
+    const b = own(el.dataset.id), a = b && IM.artist(b.artistId), s = b && IM.studio(b.studioId); if (!b) return;
+    if (!a || !s || (a.guest && !C.stopAt(a, b.studioId))) { IM.toast('Non trovo altri giorni per questo tatuatore: scrivi allo studio in chat.', 'info'); return; }
+    bk = { sid: b.studioId, aid: b.artistId, kind: C.KINDS[b.kind] ? b.kind : 'small', date: null, time: null, note: '', ym: b.date.slice(0, 7), guestMode: null, done: null, mv: b.id };
+    IM.sfx('pop'); IM.modal(`<div id="bk">${bkHTML()}</div>`, { cls: 'booking' });
+    if (IM.cloud && IM.cloud.on) IM.cloud.refreshBusy().then(() => { if (IM.$('#bk') && bk && bk.mv) renderBk(); }).catch(() => {});
+  };
+  IM.A.bkMoveGo = () => {
+    const b = bk && bk.mv && own(bk.mv), a = b && IM.artist(b.artistId); if (!b || !a) { IM.closeModal(); return; }
+    if (!without(b.id, () => C.starts(a, bk.date, C.KINDS[bk.kind].h, bk.sid)).includes(bk.time)) { IM.sfx('error'); IM.toast('Quell\'orario è appena stato preso. Scegline un altro.', 'info'); bk.time = null; renderBk(); return; }
+    const to = { date: bk.date, time: C.hm(bk.time) };
+    if (to.date === b.date && to.time === b.time) { IM.toast('È l\'orario che hai già.', 'info'); return; }
+    if (b.status === 'in_attesa') { const from = whenOf(b); Object.assign(b, to); toPro(b, `${b.clientName} ha cambiato la richiesta: non più ${from}, ma ${whenOf(to)} 📅`); } else { b.move = Object.assign({ t: Date.now() }, to); toPro(b, `${b.clientName} chiede di spostare l'appuntamento dal ${whenOf(b)} al ${whenOf(to)} 📅`); }
+    const id = b.id, s = IM.studio(b.studioId), sim = !(IM.cloud && IM.cloud.on) && !C.managed(a) && !(s && s.ownerId);
+    bk = null; IM.save(); IM.closeModal(); IM.sfx('level'); IM.toast('Proposta inviata: ti avvisiamo appena lo studio risponde.', 'calendar', 'gold'); IM.refresh(); IM.renderNav();
+    if (sim) setTimeout(() => { const x = D().bookings.find((y) => y.id === id); if (x && x.move) { acceptMove(x); IM.save(); IM.toast(`<b>${IM.esc(s.name)}</b> ha confermato il nuovo orario ✅`, 'calendar', 'gold'); if (IM.top().v === 'agenda') IM.refresh(); } }, 2600);
+  };
+  IM.A.bkMoveNo = (el) => { const b = own(el.dataset.id); if (!b || !b.move) return; toPro(b, `${b.clientName} non sposta più: resta l'appuntamento del ${whenOf(b)}`); delete b.move; IM.save(); IM.sfx('click'); IM.toast('Va bene: resta l\'orario di prima.', 'calendar'); IM.refresh(); IM.renderNav(); };
+  const acceptMove = (b) => { b.date = b.move.date; b.time = b.move.time; b.status = 'confermato'; delete b.move; b.unreadClient = true; };
+  IM.A.bkMoveSet = (el) => {
+    const b = D().bookings.find((x) => x.id === el.dataset.id); if (!b || !b.move || b.clientId === IM.userId()) return;
+    const st = IM.studio(b.studioId), a = IM.artist(b.artistId), name = st ? st.name : 'Lo studio', to = b.move;
+    if (el.dataset.ok) {
+      if (a && !without(b.id, () => C.starts(a, to.date, b.dur || 1, b.studioId)).includes(hIn(to.time))) { IM.sfx('error'); IM.toast('In quell\'orario non c\'è più posto. Rispondi «Non posso» e proponi un altro giorno in chat.', 'info'); return; }
+      acceptMove(b); IM.notify(b.clientId, `✅ ${name} ha confermato: il tuo appuntamento ora è il ${whenOf(b)}`);
+      IM.sfx('level'); IM.toast(`Appuntamento di <b>${IM.esc(b.clientName)}</b> spostato al ${whenOf(b)} ✅`, 'calendar');
+    } else { delete b.move; b.unreadClient = true; IM.notify(b.clientId, `${name} non può il ${whenOf(to)}: resta l'appuntamento del ${whenOf(b)}.`); IM.sfx('click'); IM.toast('Risposto: resta l\'orario di prima.', 'calendar'); }
+    IM.save(); IM.refresh(); IM.renderNav();
+  };
 
   // Annullare (cliente) e confermare/rifiutare (studio o guest)
   IM.A.bkCancel = (el) => {
@@ -329,7 +386,7 @@
   };
   IM.A.bkCancelGo = (el) => {
     const b = D().bookings.find((x) => x.id === el.dataset.id); if (!b) return;
-    b.status = 'annullato';
+    b.status = 'annullato'; delete b.move;
     const s = IM.studio(b.studioId);
     if (s) IM.notify(s.ownerId, `${b.clientName} ha annullato l'appuntamento del ${IM.fmtDay(b.date)} alle ${b.time}`);
     { const ga = IM.artist(b.artistId); if (ga && ga.guest) IM.notify(IM.artistUser(ga.id), `${b.clientName} ha annullato l'appuntamento del ${IM.fmtDay(b.date)} alle ${b.time}`); }
@@ -468,6 +525,8 @@
     const week = live.filter((b) => b.status === 'confermato' && b.date >= today && C.diff(today, b.date) < 7);
     let html = `<div class="kpis three"><div class="${pend.length ? 'hot' : ''}"><b>${pend.length}</b><small>da confermare</small></div><div><b>${week.length}</b><small>appuntamenti in 7 giorni</small></div><div><b>${week.reduce((t, b) => t + b.dur, 0)}</b><small>ore prenotate</small></div></div>`;
     if (pend.length) html += H.sec('Da confermare', `<small class="muted">${pend.length}</small>`) + pend.map((b) => C.card(b, 'pro')).join('');
+    const moves = live.filter((b) => b.move && b.status === 'confermato' && b.date >= today && b.move.date > today).sort(byDate);
+    if (moves.length) html += H.sec('Chiedono di spostare', `<small class="muted">${moves.length}</small>`) + moves.map((b) => C.card(b, 'pro')).join('');
     html += H.sec(sid && aid ? 'Il tuo calendario' : sid ? 'Calendario dello studio' : 'Calendario del tour');
     html += C.grid({
       ctx, ym: c.ym, sel: c.sel, cell: (iso) => {
@@ -529,10 +588,10 @@
 
   /* ---------- badge sul menu ---------- */
   C.badge = () => {
-    const r = IM.role(), today = IM.today(), bs = D().bookings || [];
+    const r = IM.role(), today = IM.today(), bs = D().bookings || [], todo = (b) => b.date >= today && (b.status === 'in_attesa' || (b.status === 'confermato' && !!b.move && b.move.date > today));
     if (r === 'client') return bs.filter((b) => b.clientId === IM.userId() && b.unreadClient).length;
-    if (r === 'studio') { const sid = (IM.me() || {}).studioId; return bs.filter((b) => b.studioId === sid && b.status === 'in_attesa' && b.date >= today).length; }
-    if (r === 'guest' || r === 'piercer' || r === 'resident') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && b.status === 'in_attesa' && b.date >= today).length; }
+    if (r === 'studio') { const sid = (IM.me() || {}).studioId; return bs.filter((b) => b.studioId === sid && todo(b)).length; }
+    if (r === 'guest' || r === 'piercer' || r === 'resident') { const aid = (IM.me() || {}).artistId; return bs.filter((b) => b.artistId === aid && todo(b)).length; }
     return 0;
   };
   C.mine = () => (D().bookings || []).filter((b) => b.clientId === IM.userId()).sort(byDate);

@@ -5,7 +5,7 @@
   const S = IM.S, G = IM.geo, h = IM.h;
   const D = () => S.data;
   const now = () => Date.now();
-  const TK_STATUS = { aperto: ['Aperto', 'orange'], in_lavorazione: ['In lavorazione', 'blue'], risolto: ['Risolto', 'green'], chiuso: ['Chiuso', 'grey'] };
+  const TK_STATUS = { aperto: ['Aperto', 'orange'], in_lavorazione: ['In lavorazione', 'blue'], verifica: ['In verifica', 'blue'], risolto: ['Risolto', 'green'], chiuso: ['Chiuso', 'grey'] };
   const RQ_STATUS = { pending: ['In attesa', 'orange'], changes: ['Da modificare', 'blue'], approved: ['Approvata', 'green'], rejected: ['Rifiutata', 'red'] };
   const REPLIES = [
     'Ciao! Grazie per averci scritto 🖤 Raccontaci la tua idea: zona del corpo, dimensione e stile.',
@@ -140,11 +140,38 @@
     if (S.game.tickets === 1) IM.earn(5, { x: innerWidth / 2, y: innerHeight / 2 });
     if (IM.top().v === 'me') IM.refresh();
   };
+  /* Un problema con uno studio: niente recensioni pubbliche, si apre un ticket che leggono solo Capitano e moderatori.
+     Se serve, un moderatore va sul posto a controllare (stato «In verifica»). Lo studio non lo vede. */
+  const TK_WHY = ['Igiene e sicurezza', 'Comportamento', 'Lavoro fatto male', 'Soldi o caparra', 'Appuntamento non rispettato', 'Altro'];
+  IM.A.tkStudio = (el) => {
+    const s = IM.studio(el.dataset.id), a = el.dataset.aid ? IM.artist(el.dataset.aid) : null; if (!s) return;
+    if (!IM.requireAccount('Per segnalare un problema serve un account: così ti rispondiamo.')) return;
+    IM.sfx('pop');
+    IM.modal(`<h3>${IM.ico('flag')} Un problema con «${IM.esc(s.name)}»?</h3><p class="muted">Lo leggono solo il Capitano e i moderatori di InkyRoad. <b>Lo studio non lo vede.</b> Se serve, un moderatore va sul posto a controllare. Ti rispondiamo nel tuo Profilo.</p>
+      <form data-form="tkStudio" class="form"><input type="hidden" name="sid" value="${s.id}"><input type="hidden" name="aid" value="${a ? a.id : ''}">
+        <label class="fld"><span>Di cosa si tratta?</span><select name="why">${TK_WHY.map((x) => `<option>${x}</option>`).join('')}</select></label>
+        <label class="fld"><span>Cosa è successo? *</span><textarea name="body" required rows="5" maxlength="1000" placeholder="Quando è successo e cosa hai visto."></textarea></label>
+        <label class="fld"><span>Foto (facoltativa)</span><input type="file" name="shot" accept="image/*"></label>
+        <p class="tiny muted">Se non stai bene o il tatuaggio sembra infetto, senti subito il medico: noi non possiamo aiutarti su questo.</p>
+        <button class="btn primary big" type="submit">${IM.ico('send')} Invia la segnalazione</button></form>`);
+  };
+  IM.F.tkStudio = async (f) => {
+    const s = IM.studio(f.sid.value), a = f.aid.value ? IM.artist(f.aid.value) : null, body = f.body.value.trim(); if (!s) { IM.closeModal(); return; }
+    if (body.length < 10) { IM.sfx('error'); IM.toast('Scrivi due righe in più: ci serve per capire.', 'info'); return; }
+    let shot = null; try { shot = await IM.readImage(f.shot.files[0], 1000); } catch (e) { shot = null; }
+    D().tickets.unshift({ id: IM.uid('tk'), userId: IM.userId(), userName: IM.me().name, role: IM.role(), kind: 'studio', studioId: s.id, artistId: a ? a.id : null, subject: `${f.why.value} · ${s.name}`.slice(0, 80), category: 'Problema con uno studio', body, shot, status: 'aperto', t: now(), replies: [] });
+    IM.closeModal(); IM.save(); IM.renderNav(); IM.sfx('pop'); IM.toast('Segnalazione inviata. La risposta arriva nel tuo Profilo, sotto «I miei ticket».', 'shield');
+    if (IM.top().v === 'me') IM.refresh();
+  };
+  const tkAbout = (t) => {
+    const s = t.kind === 'studio' ? IM.studio(t.studioId) : null, a = t.artistId ? IM.artist(t.artistId) : null; if (t.kind !== 'studio') return '';
+    return s ? `<div class="tk-about">${IM.ico('door')} <span><button class="link" data-a="studio" data-id="${s.id}">${IM.esc(s.name)}</button>${a ? ' · con ' + IM.esc(a.name) : ''}<small>${IM.esc(s.address)}, ${IM.esc(s.cap)} ${IM.esc(IM.paesi.of(s))}</small></span><a class="btn small" href="${IM.esc(IM.mapsUrl(s, true))}" target="_blank" rel="noopener">${IM.ico('map')} Portami lì</a></div>` : '<p class="muted small">Lo studio non è più sulla mappa.</p>';
+  };
   const ticketCard = (t, admin) => {
-    const [lbl, kind] = TK_STATUS[t.status];
+    const [lbl, kind] = TK_STATUS[t.status] || TK_STATUS.aperto;
     return `<details class="card ticket" ${admin && t.status === 'aperto' ? 'open' : ''}>
-      <summary><span class="tk-ico">${IM.ico(t.kind === 'photo' ? 'camera' : 'bug')}</span><span><b>${IM.esc(t.subject)}</b><small>${admin ? IM.esc(t.userName) + ' · ' : ''}${IM.esc(t.category)} · ${IM.timeAgo(t.t)}</small></span>${h.pill(lbl, kind)}</summary>
-      <div class="tk-body"><p>${IM.esc(t.body)}</p>${t.shot ? `<img class="tk-shot" src="${IM.esc(t.shot)}" alt="Screenshot allegato">` : ''}
+      <summary><span class="tk-ico">${IM.ico(t.kind === 'photo' ? 'camera' : t.kind === 'studio' ? 'flag' : 'bug')}</span><span><b>${IM.esc(t.subject)}</b><small>${admin ? IM.esc(t.userName) + ' · ' : ''}${IM.esc(t.category)} · ${IM.timeAgo(t.t)}</small></span>${h.pill(lbl, kind)}</summary>
+      <div class="tk-body">${admin ? tkAbout(t) : t.status === 'verifica' ? `<div class="note blue">${IM.ico('shield')} <span>Un moderatore sta controllando.</span></div>` : ''}<p>${IM.esc(t.body)}</p>${t.shot ? `<img class="tk-shot" src="${IM.esc(t.shot)}" alt="Screenshot allegato">` : ''}
       ${t.replies.map((r) => `<div class="msg ${r.from === 'admin' ? 'them' : 'me'} small"><p>${IM.esc(r.text)}</p><small>${r.from === 'admin' ? 'Owner InkyRoad' : 'Tu'} · ${IM.timeAgo(r.t)}</small></div>`).join('')}
       ${admin ? `<form data-form="tkReply" class="form inline"><input type="hidden" name="id" value="${t.id}"><textarea name="text" rows="2" placeholder="Rispondi all'utente…"></textarea>
         <div class="row-btns"><select name="status">${Object.entries(TK_STATUS).map(([k, [l]]) => `<option value="${k}" ${k === t.status ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="btn primary" type="submit">${IM.ico('send')} Salva</button></div></form>` : ''}
@@ -153,7 +180,7 @@
   IM.F.tkReply = (f) => {
     const t = D().tickets.find((x) => x.id === f.id.value);
     const text = f.text.value.trim();
-    if (text) { t.replies.push({ from: 'admin', text, t: now() }); t.unread = true; }
+    if (text) { t.replies.push({ from: 'admin', text, t: now() }); t.unread = true; IM.notify(t.userId, `💬 Ti abbiamo risposto al ticket «${t.subject.slice(0, 40)}»: leggilo nel tuo Profilo.`); }
     t.status = f.status.value;
     IM.save(); IM.toast('Ticket aggiornato', 'check'); IM.refresh(); IM.renderNav();
   };
@@ -184,6 +211,7 @@
       ${IM.role() !== 'visitor' ? `<button class="btn block" data-a="logout">${IM.ico('logout')} Esci</button>` : ''}
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block ghost danger" data-a="resetAsk">${IM.ico('replay')} Ricomincia la demo da zero</button>`}
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
+      ${IM.push ? IM.push.row() : ''}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
     </div>`;
   IM.dashSettings = settings;
@@ -286,6 +314,7 @@
     const tks = D().tickets.filter((t) => t.userId === uid);
     let html = `<div class="profile-head">${h.av(me, 'xl')}<div><h2 class="pirate">${IM.esc(me.name)}</h2><p class="muted">${rk.emo} ${rk.n} · ${S.game.coins} dobloni</p></div></div>`;
     if (IM.tm) html += IM.tm.myCard();
+    if (IM.cura) html += IM.cura.card();
     html += IM.res.removedHTML() + proPending(uid);
     if (IM.qr) html += IM.qr.inviteBox();
     const appts = IM.cal.mine().filter((b) => b.date >= IM.today() && IM.cal.LIVE(b));
@@ -362,6 +391,7 @@
     }
     if (tab === 'card') {
       html += `<div class="card row-card plain">${IM.ico('pin')}<span><b>${IM.esc(s.address)}</b><small>${IM.esc(s.cap)} ${IM.esc(IM.paesi.of(s))}</small></span>${canMove(s) ? `<button class="btn small" data-a="stMove" data-id="${sid}">Cambia</button>` : ''}</div>`;
+      if (IM.cura) html += IM.cura.editBtn();
       html += `<form data-form="editStudio" class="form"><input type="hidden" name="id" value="${sid}">
         <label class="fld"><span>Frase breve</span><input name="tagline" maxlength="90" value="${IM.esc(s.tagline)}"></label>
         <label class="fld"><span>Descrizione</span><textarea name="desc" rows="4" maxlength="600">${IM.esc(s.desc)}</textarea></label>
@@ -373,6 +403,7 @@
         <label class="fld"><span>Numero WhatsApp dello studio</span><input name="wa" type="tel" maxlength="20" value="${IM.esc(s.wa || '')}" placeholder="Es. 333 1234567" autocomplete="off"></label>
         <label class="switch"><input type="checkbox" name="waOn" ${s.waOn ? 'checked' : ''}><span class="sw"></span><b>Mostra il bottone «WhatsApp» ai clienti registrati</b></label>
         ${IM.social.mailFields(s)}
+
         <button class="btn primary big" type="submit">${IM.ico('check')} Salva la scheda</button></form>`;
     }
     if (tab === 'tk') html += `<button class="btn primary block" data-a="newTicket">${IM.ico('bug')} Apri un nuovo ticket</button>` + (tks.length ? tks.map((t) => ticketCard(t, false)).join('') : h.empty('Nessun ticket aperto.', 'bug'));
@@ -416,6 +447,7 @@
     s.tagline = f.tagline.value.trim() || s.tagline; s.desc = f.desc.value.trim() || s.desc;
     const tags = f.tags.value.split(/[\s,]+/).filter(Boolean).map(IM.tagNorm).filter((t) => t.length > 1);
     if (tags.length) s.tags = Array.from(new Set(tags)).slice(0, 8);
+
     const days = Array.from(f.day).filter((c) => c.checked).map((c) => +c.value);
     if (days.length) s.hours.days = days;
     s.hours.from = f.from.value || s.hours.from; s.hours.to = f.to.value || s.hours.to;
@@ -504,7 +536,7 @@
   function adminDash() {
     const d = D(), tab = S.ui.mtab || 'home';
     const pend = d.requests.filter((r) => r.status === 'pending' || r.status === 'changes');
-    const openTk = d.tickets.filter((t) => t.status === 'aperto' || t.status === 'in_lavorazione');
+    const openTk = d.tickets.filter((t) => ['aperto', 'in_lavorazione', 'verifica'].includes(t.status));
     const reps = d.reports.filter((r) => r.status === 'open');
     let html = `<div class="dash-head">${h.av(IM.me() || 4242, 'lg')}<div><h2 class="pirate">${IM.cloud && IM.cloud.on && IM.cloud.isMod() ? 'Plancia del moderatore' : 'Plancia del Capitano'}</h2><p class="muted">Tutto quello che entra sulla mappa passa da qui.</p></div></div>`;
     html += tabs([['home', 'Panoramica'], ['req', 'Richieste', d.requests.filter((r) => r.status === 'pending').length], ['tat', 'Tatuatori', IM.res.pending().length], ['studi', 'Studi'], ['tk', 'Ticket', d.tickets.filter((t) => t.status === 'aperto').length], ['tag', 'Hashtag'], ['foto', 'Approvazione foto', IM.res.checkCount()], ['rep', 'Segnalazioni', reps.length], ['ct', 'Contest', IM.ct ? IM.ct.pendingCount() : 0], ['qr', 'QR studi'], ['conv', 'Convention', IM.conv.pending().length || IM.conv.live().length], ['shops', 'Negozi', IM.pro.pendingShops()]].concat((IM.cloud && IM.cloud.on) ? [['crew', 'Ciurma']] : []), tab);
@@ -547,7 +579,7 @@
       html += `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Cerca studio o città…" value="${IM.esc(S.ui.aq || '')}" data-in="aq"></label><div id="aq-res">${all.map((s) => `<div class="card row-card plain adm-studio ${s.suspended ? 'susp' : ''}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${IM.esc(IM.paesi.of(s))} · ${IM.artistsOf(s.id).length} artisti · ${s.chatEnabled ? 'chat on' : 'chat off'}${(IM.cloud && IM.cloud.on) ? ' · ' + (s.ownerId ? 'titolare: ' + IM.esc(IM.cloud.ownerName(s) || '…') : (s.demo ? 'esempio, ' : '') + 'senza titolare') : ''}</small></span>${s.suspended ? h.pill('Sospeso', 'red') : h.pill('Attivo', 'green')}<div class="mini-acts"><button class="icon-btn" data-a="studio" data-id="${s.id}" aria-label="Vedi">${IM.ico('eye')}</button><button class="icon-btn" data-a="rsAddTo" data-sid="${s.id}" aria-label="Aggiungi un tatuatore a ${IM.esc(s.name)}">${IM.ico('users')}</button><button class="icon-btn" data-a="stMove" data-id="${s.id}" aria-label="Cambia paese e indirizzo di ${IM.esc(s.name)}">${IM.ico('pin')}</button><button class="icon-btn" data-a="admEdit" data-id="${s.id}" aria-label="Modifica">${IM.ico('edit')}</button><button class="icon-btn" data-a="admSuspend" data-id="${s.id}" aria-label="${s.suspended ? 'Riattiva' : 'Sospendi'}">${IM.ico(s.suspended ? 'replay' : 'x')}</button></div></div>`).join('')}</div>`;
     }
     if (tab === 'tk') {
-      const order = { aperto: 0, in_lavorazione: 1, risolto: 2, chiuso: 3 };
+      const order = { aperto: 0, verifica: 1, in_lavorazione: 2, risolto: 3, chiuso: 4 };
       html += d.tickets.slice().sort((a, b) => order[a.status] - order[b.status] || b.t - a.t).map((t) => ticketCard(t, true)).join('') || h.empty('Nessun ticket.', 'bug');
     }
     if (tab === 'tag') {

@@ -869,6 +869,7 @@
   IM.A.logout = async () => {
     IM.toast('Esco…', 'logout');
     await C.sync();
+    if (IM.push) await IM.push.leave(); // questo telefono non deve più ricevere gli avvisi di questo account
     me = null;
     await sb.auth.signOut();
     location.reload();

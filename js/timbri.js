@@ -85,7 +85,7 @@
       const s = TM.studio(), u = D().users[uid], a = TM.artist(), p = dmPage(uid); if (!u || u.role !== 'client') throw new Error('I timbri si mettono solo ai clienti.');
       if (!(p.open || p.code === String(code || '').toUpperCase() || dmKnown(uid))) throw new Error('Chiedi al cliente il suo codice: lo trova in Profilo, La mia pagina.');
       if (dm().stamps.some((x) => x.uid === uid && x.studioId === s.id && x.day === IM.today())) throw new Error(`Oggi ${first(u.name)} ha già il timbro del tuo studio.`);
-      const x = { id: IM.uid('st'), uid, studioId: s.id, look: TM.look(), day: IM.today(), coins: COINS, seen: false, t: Date.now(), by: IM.userId() }; dm().stamps.push(x);
+      const x = { id: IM.uid('st'), uid, studioId: s.id, artistId: a ? a.id : null, look: TM.look(), day: IM.today(), coins: COINS, seen: false, t: Date.now(), by: IM.userId() }; dm().stamps.push(x);
       IM.notify(uid, `🎖️ «${s.name}» ti ha messo un timbro: +${COINS} dobloni!`); IM.save(); return Object.assign({ client: u.name }, x);
     },
     undo: async (id) => { const x = dm().stamps.find((y) => y.id === id); if (!x || x.seen) throw new Error('Il cliente ha già visto questo timbro: non si può più togliere.'); dm().stamps = dm().stamps.filter((y) => y !== x); IM.save(); },
@@ -157,6 +157,7 @@
         <button class="card tm-code" data-a="tmCode"><span class="tm-qr">${IM.qr.svg(link(m.code), 84)}</span><span><small>Il tuo codice</small><b>${esc(m.code)}</b><small>Fallo vedere al tatuatore: ti mette il timbro e ricevi ${COINS} dobloni.</small></span></button>
         ${h().sec('I miei timbri', `<small class="muted">${m.stamps.length}</small>`)}${album(m.stamps, true)}
         ${m.stamps.length ? '' : '<p class="muted small center">Il primo timbro arriva quando ti tatui in uno studio della mappa.</p>'}
+        ${IM.cura ? IM.cura.card(true) : ''}
         ${h().sec('I miei tatuaggi', `<small class="muted">${m.photos.length}/30</small>`)}
         <label class="btn primary block up-btn">${IM.ico('camera')} Aggiungi la foto di un tatuaggio<input type="file" accept="image/*" data-ch="tmPick"></label>
         ${m.photos.length ? photos(m.photos, 'tmPhoto') : ''}
@@ -210,7 +211,7 @@
         S.game.coins += r.coins; S.game.xp += r.coins; IM.save(); // subito al sicuro, la festa può aspettare
         for (let i = 0; i < 200 && !free(); i++) await new Promise((q) => setTimeout(q, 600));
         IM.renderCoins(); if (IM.checkAch) setTimeout(IM.checkAch, 600);
-        IM.modal(`<div class="tm-big hit">${TM.svg(l[0].look, l[0].day)}</div><h3 class="center pirate">${l.length > 1 ? plural(l.length) + ' nuovi!' : 'Nuovo timbro!'}</h3><p class="center">${l.length > 1 ? 'Li hai ricevuti da ' + esc(l.map((x) => x.look.name).join(', ')) : `Te lo ha messo <b>${esc(l[0].look.name)}</b>`}: <b>+${r.coins} dobloni</b>.</p><button class="btn primary big block" data-a="tmMineC">Guarda i miei timbri</button>`, { cls: 'narrow' });
+        IM.modal(`<div class="tm-big hit">${TM.svg(l[0].look, l[0].day)}</div><h3 class="center pirate">${l.length > 1 ? plural(l.length) + ' nuovi!' : 'Nuovo timbro!'}</h3><p class="center">${l.length > 1 ? 'Li hai ricevuti da ' + esc(l.map((x) => x.look.name).join(', ')) : `Te lo ha messo <b>${esc(l[0].look.name)}</b>`}: <b>+${r.coins} dobloni</b>.</p><button class="btn primary big block" data-a="tmMineC">Guarda i miei timbri</button>${IM.cura ? IM.cura.stampBtn(l[0]) : ''}`, { cls: 'narrow' });
         IM.sfx('coin'); setTimeout(() => { IM.sfx('level'); IM.confetti({ n: 110 }); }, 380);
       }
     } catch (e) { console.warn('InkyRoad: timbri', e && e.message); }
@@ -237,6 +238,7 @@
       const html = `<label class="search-in">${IM.ico('search')}<input type="search" placeholder="Nome o codice del cliente" aria-label="Cerca un cliente per nome o codice" value="${esc(TM.q || '')}" data-in="tmQ" autocomplete="off" autocapitalize="words" spellcheck="false"></label>
         <div id="tm-res">${results()}</div>
         ${h().sec('Il tuo timbro')}<div class="card pad tm-mine">${TM.svg(k, IM.today())}<div><b>${esc(k.name)}</b><small class="muted">${IM.role() === 'studio' ? 'Lo usa tutto lo studio' : 'È il tuo: gli altri hanno il loro'}</small>${isStaff() ? '' : `<button class="btn" data-a="tmEdit">${IM.ico('edit')} Personalizza</button>`}</div></div>
+        ${IM.cura ? IM.cura.editBtn() : ''}
         ${gv && gv.list.length ? h().sec('Ultimi timbri', `<small class="muted">${gv.total} in tutto</small>`) + gv.list.slice(0, 10).map((x) => `<div class="card row-card plain tm-row"><button class="tm-mini" data-a="tmSee" data-id="${esc(x.id)}" aria-label="Vedi il timbro">${TM.svg(x.look)}</button><span><b>${esc(x.client)}</b><small>${IM.fmtDay(x.day)}${x.look.who ? ' · ' + esc(x.look.who) : ''}${x.seen ? '' : ' · non ancora visto'}</small></span>${!x.seen && x.mine ? `<button class="btn small ghost" data-a="tmUndo" data-id="${esc(x.id)}">Annulla</button>` : ''}</div>`).join('') : ''}`;
       return { title: 'Metti un timbro', icon: 'users', html };
     }

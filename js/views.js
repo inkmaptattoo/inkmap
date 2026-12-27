@@ -212,6 +212,7 @@
           ${IM.social.mail(s) ? `<div class="kv"><span>${IM.ico('mail')} Email</span><b><a href="mailto:${IM.esc(IM.social.mail(s))}">${IM.esc(IM.social.mail(s))}</a></b></div>` : ''}
           <div class="kv"><span>${IM.ico('calendar')} Dal</span><b>${s.founded}</b></div>
           <div class="kv"><span>${IM.ico('shield')} Verifica</span><b>Studio approvato da InkyRoad</b></div>
+          ${['client', 'visitor'].includes(IM.role()) ? `<button class="btn block ghost" data-a="tkStudio" data-id="${id}">${IM.ico('flag')} Hai avuto un problema con questo studio?</button>` : ''}
           <button class="link small" data-a="newTicket">${IM.ico('bug', 'tiny')} Qualcosa non va in questa pagina? Segnala un bug</button>`;
       }
       html += '</div>';
@@ -466,6 +467,7 @@
         : `<div class="card chest-card done"><span class="chest-mini">${IM.art.chest()}</span><span><b>Forziere già aperto oggi</b><small>Torna domani: ce n'è uno nuovo ogni giorno.</small></span></div>`;
       html += `<div class="daily"><div class="${bottlesToday === 3 ? 'ok' : ''}">${IM.ico('sparkle')}<span><b>${bottlesToday}/3</b> bottiglie di oggi</span><small>Galleggiano in mare: toccale!</small></div>
         <div class="${d.treasure ? '' : 'ok'}">${IM.ico('flagX')}<span><b>${d.treasure ? 'Da trovare' : 'Trovata!'}</b> la X di oggi</span><small>Si vede solo zoomando sulla terraferma.</small></div></div>`;
+      if (IM.cura) html += IM.cura.card();
       if (IM.idee) html += IM.idee.feedBlock();
       if (IM.tm) html += IM.tm.diary();
       html += h.sec('Timbri delle regioni', `<small class="muted">${g.regions.length}/20</small>`);
