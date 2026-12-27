@@ -1,4 +1,4 @@
-/* InkyRoad 20270126: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270127: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -3447,8 +3447,20 @@ window.IM = window.IM || {};
     return r === 'guest' || r === 'resident' || (r === 'client' && !!S.session.pro);
   };
 
+  // In cima a Esplora: chi si iscrive come tatuatore e non ha ancora uno studio trova subito come metterlo sulla mappa.
+  // Se la richiesta è già partita dice a che punto è
+  h.regCard = () => {
+    const r = IM.role(), uid = IM.userId(); if (r !== 'guest' && !(r === 'client' && S.session.pro)) return '';
+    const j = IM.res && IM.res.myJoin && IM.res.myJoin(); if (j && j.status === 'pending') return ''; // sta entrando nello studio di un altro
+    const q = (S.data.requests || []).filter((x) => x.kind === 'studio' && (x.uid === uid || (x.payload || {}).ownerUserId === uid)).sort((a, b) => b.t - a.t)[0], nm = q ? IM.esc(q.payload.name) : '';
+    if (q && q.status === 'pending') return `<div class="pro-cta top wait"><b>${IM.ico('clock')} «${nm}» è in attesa</b><span>Hai mandato la richiesta ${IM.timeAgo(q.t)}. Appena il Capitano la approva, il tuo studio compare sulla mappa e ti arriva un avviso.</span></div>`;
+    const back = q && (q.status === 'changes' || q.status === 'rejected') ? `<span class="pro-note"><b>«${nm}»: ${q.status === 'changes' ? 'serve una modifica' : 'richiesta non accettata'}.</b> ${IM.esc(q.note || '')}</span>` : '';
+    return `<div class="pro-cta top"><b>Hai uno studio?</b>${back || '<span>Mettilo sulla mappa: il Capitano lo approva e compare con il suo puntino arancione.</span>'}<button class="btn primary block" data-a="wizard">${IM.ico('flag')} ${back ? 'Manda di nuovo la richiesta' : 'Registra il tuo studio'}</button>${r === 'guest' ? '<button class="link small" data-a="rsAsk">Lavori in uno studio che c\'è già? Chiedi di entrare</button>' : ''}</div>`;
+  };
+
   /* ---------- ESPLORA ----------
-     Prima le cose da guardare (studi vicini, lavori nuovi), più in basso «Per te» e il grado. */
+     Prima i lavori nuovi, poi «Per te», il grado e il tour; in fondo gli studi più amati.
+     Regioni e studi vicini si cercano dalla mappa, i guest dal bottone in basso. */
   IM.V.explore = {
     render() {
       const list = IM.sorted(IM.filtered()); const f = S.ui.filters; const g = S.game; const rk = IM.rankOf(g.xp); const d = IM.daily();
@@ -3461,30 +3473,22 @@ window.IM = window.IM || {};
         <small class="muted">${rk.next ? `Ancora <b>${rk.next - g.xp}</b> dobloni per diventare <b>${rk.nextN}</b>` : 'Sei una leggenda dei sette mari!'}</small>
         ${d.chest ? `<button class="btn gold block wobble" data-a="chest">${IM.ico('chest')} Apri il forziere del giorno!</button>` : ''}
       </div>`;
-      let html = '';
-      if (!S.loc) html += `<button class="btn outline block" data-a="locate">${IM.ico('locate')} Trova gli studi vicino a te</button>`;
+      const top = active ? '' : h.regCard();
+      let html = top;
       if (!active && IM.vt) html += IM.vt.latest();
       if (!active && IM.ct) html += IM.ct.banner();
-      html += h.sec(`${list.length} ${list.length === 1 ? 'studio' : 'studi'} ${active ? 'trovati' : 'sulla mappa'}`, active ? '<button class="link" data-a="clearFilters">Azzera filtri</button>' : '');
+      if (active) html += h.sec(`${list.length} ${list.length === 1 ? 'studio trovato' : 'studi trovati'}`, '<button class="link" data-a="clearFilters">Azzera filtri</button>');
       if (active) html += `<div class="active-f">${f.q ? h.pill('«' + IM.esc(f.q) + '»') : ''}${f.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}${f.chat ? h.pill('Chat attiva', 'green') : ''}${f.near && S.loc ? h.pill('Vicino a ' + IM.esc(S.loc.label), 'blue') : ''}</div>`;
       if (f.near && S.loc) html += `<div class="seg">${[15, 30, 60, 120, 9999].map((r) => `<button class="${f.radius === r ? 'on' : ''}" data-a="radius" data-r="${r}">${r === 9999 ? 'Italia' : r + ' km'}</button>`).join('')}</div><button class="link small" data-a="chooseLoc">${IM.ico('pin', 'tiny')} Cambia posizione (${IM.esc(S.loc.label)})</button>`;
       if (!active) {
-        const counts = {}; IM.visibleStudios().forEach((s) => { counts[s.region] = (counts[s.region] || 0) + 1; });
-        html += h.sec('Esplora per regione', `<small class="muted">${g.regions.length}/20 timbri</small>`);
-        html += `<div class="hscroll">${G.REGIONS.map((rg) => h.regionStamp(rg, g.regions.includes(rg.id), counts[rg.id] || 0)).join('')}</div>`;
-        const gs = IM.guests().map((a) => ({ a, nx: IM.nextStop(a) })).filter((x) => x.nx).sort((x, y) => (x.nx.start < y.nx.start ? -1 : 1));
-        if (gs.length) {
-          html += h.sec('Guest artist in viaggio', '<button class="link" data-a="nav" data-v="guests">Tutti</button>');
-          html += `<div class="hscroll">${gs.map(({ a, nx }) => `<button class="guest-chip" data-a="tour" data-id="${a.id}">${h.av(a)}<span><b>${IM.esc(a.name)}</b><small>${IM.stopStatus(nx) === 'now' ? 'Ora a' : 'Dal ' + IM.fmtDay(nx.start) + ' a'} ${IM.esc(nx.city)}</small></span></button>`).join('')}</div>`;
-        }
         if (IM.idee && IM.role() !== 'studio' && IM.role() !== 'admin') html += IM.idee.forYou();
         html += hero();
         if (IM.tourCta) html += IM.tourCta();
-        html += h.sec(S.loc ? 'I più vicini a te' : 'I più amati');
+        html += h.sec(S.loc ? 'Gli studi più vicini a te' : 'Gli studi più amati', `<small class="muted">${list.length} sulla mappa</small>`);
       }
       html += list.length ? h.lazyList('explore', list, h.studioCard)
         : h.empty('Nessuno studio con questi filtri. Prova a toglierne qualcuno!', 'search', '<button class="btn" data-a="clearFilters">Azzera filtri</button>');
-      if (h.canRegStudio()) html += IM.role() === 'admin'
+      if (h.canRegStudio() && !top) html += IM.role() === 'admin'
         ? `<div class="pro-cta"><b>Aggiungi uno studio</b><span>Mandi la richiesta e la approvi dalla Plancia: compare con il suo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra uno studio</button></div>`
         : `<div class="pro-cta"><b>Hai uno studio tuo?</b><span>Mettilo sulla mappa: l'owner approva e appari con il tuo puntino arancione.</span><button class="btn primary" data-a="wizard">${IM.ico('flag')} Registra il tuo studio</button></div>`;
       return { title: 'Esplora', icon: 'compass', html };
@@ -4743,7 +4747,7 @@ window.IM = window.IM || {};
     IM.toast(r.status === 'rejected' ? 'Richiesta rifiutata.' : 'Richiesta di modifiche inviata.', 'check');
   };
   IM.A.reqApprove = (el) => {
-    const r = D().requests.find((x) => x.id === el.dataset.id), p = r.payload, who = p.ownerUserId || r.uid || null;
+    const r = D().requests.find((x) => x.id === el.dataset.id), p = r.payload, who = p.daStaff ? null : p.ownerUserId || r.uid || null;
     r.status = 'approved'; r.decidedAt = now();
     IM.closeModal();
     if (r.kind === 'studio') {
@@ -4853,7 +4857,8 @@ window.IM = window.IM || {};
     if (W.step === 3 && !f.ok.checked) err = 'Conferma che i dati sono veri.';
     if (err) { IM.sfx('error'); renderWizard(err); return; }
     if (W.step < 3) { W.step++; IM.sfx('pop'); renderWizard(); return; }
-    const payload = Object.assign({}, d, IM.paesi.spot(d), { ownerUserId: (IM.cloud && IM.cloud.on) ? IM.userId() : IM.role() === 'studio' ? 'u-studio' : null });
+    // se lo registra il Capitano per conto di qualcuno, lo studio nasce senza titolare: lo affida dopo, dalla Ciurma
+    const payload = Object.assign({}, d, IM.paesi.spot(d), { ownerUserId: IM.role() === 'admin' ? null : (IM.cloud && IM.cloud.on) ? IM.userId() : IM.role() === 'studio' ? 'u-studio' : null }, IM.role() === 'admin' ? { daStaff: true } : {});
     delete payload.cityTxt; delete payload.capAuto;
     D().requests.unshift({ id: IM.uid('r'), uid: IM.userId(), kind: 'studio', status: 'pending', t: now(), note: '', payload });
     IM.save(); IM.renderNav(); IM.sfx('level'); IM.confetti({ n: 80 });
@@ -13258,6 +13263,16 @@ window.IM = window.IM || {};
         if (role === 'studio' && a.kind !== 'piercer') { a.studioId = sid; a.guest = false; d.works.forEach((w) => { if (w.artistId === a.id) w.studioId = sid; }); } else if (role === 'tattoo' && a.kind !== 'piercer') continue; else { a.userId = null; if (a.self && !a.studioId) a.status = 'removed'; }
       }
       if (linked && a.id === aid && a.userId && a.userId !== uid && uu(a.userId)) dropped.push([a.userId, { role: a.kind === 'piercer' ? 'piercer' : 'tattoo', artist_id: null }]);
+    }
+    // lo studio registrato dal Capitano nasce con un profilo provvisorio del titolare (…-a0): se il titolare ha già il suo,
+    // si tiene quello vero e il provvisorio esce, così non resta un doppione
+    if (role === 'studio') {
+      const vero = d.artists.find((a) => a.userId === uid && a.studioId === sid && a.kind !== 'piercer' && a.status === 'approved'), prov = d.artists.find((a) => a.id === sid + '-a0' && !a.userId && a.status === 'approved');
+      if (vero && prov && IM.norm(vero.name).trim() === IM.norm(prov.name).trim()) {
+        d.works.concat(d.bookings || []).forEach((x) => { if (x.artistId === prov.id) x.artistId = vero.id; });
+        if (!(vero.tags || []).length) vero.tags = (prov.tags || []).slice(); if (!vero.bio && prov.bio) vero.bio = prov.bio; if (!vero.years && prov.years) vero.years = prov.years;
+        prov.status = 'removed';
+      }
     }
     if (role === 'studio') IM.studio(sid).ownerId = uid;
     if (linked) IM.artist(aid).userId = uid;
