@@ -1745,6 +1745,21 @@ body:has(#wk-alert.show:not(.bye)) #toasts { top: 228px; }
    ========================================================= */
 .pill.pc { background: #e7f6ff; color: #0f4c6e; border-color: #0f4c6e; }
 .chip.pc-chip.on { background: #2b9fd9; color: #fff; }
+/* ---------- «Iscriviti ora» e Baia dei Pirati ---------- */
+.chip.join-chip { background: var(--orange); font-weight: 700; }
+.chip.ba-chip { background: var(--ink); color: #fff7e0; }
+.chip.ba-chip .ico { width: 20px; height: 20px; }
+.ba-scene { margin: -14px -16px -28px; background: #4fa3ab; min-height: calc(100% + 42px); padding-bottom: 28px; }
+.ba-hero { display: block; width: 100%; height: auto; max-height: 260px; }
+.ba-lead { margin: 2px 14px 18px; padding: 10px 14px; background: var(--card); border: 3px solid var(--ink); border-radius: 14px; box-shadow: var(--shadow); }
+.ba-pier { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); row-gap: 14px; }
+.ba-shop { padding: 0; border: 0; background: none; cursor: pointer; overflow: hidden; }
+.ba-shop svg { display: block; width: 100%; height: auto; overflow: visible; }
+.ba-shop:focus-visible { outline: 4px solid var(--gold); outline-offset: -4px; border-radius: 12px; }
+.ba-tag { transform-box: fill-box; transform-origin: 50% 0; }
+.ba-shop.knock .ba-tag { animation: baknock .7s ease-out; }
+@keyframes baknock { 0% { transform: rotate(0); } 20% { transform: rotate(11deg); } 45% { transform: rotate(-8deg); } 70% { transform: rotate(4deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .ba-shop.knock .ba-tag { animation: none; } }
 .artist-card.pc { position: relative; background: linear-gradient(180deg, #eef8ff, var(--card) 60%); }
 .pc-badge { position: absolute; top: -9px; left: 50%; transform: translateX(-50%) rotate(-3deg); padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #bfe6fb; font: 700 11px var(--f-ui); color: var(--ink); white-space: nowrap; z-index: 1; }
 .artist-card { position: relative; }
