@@ -1,4 +1,4 @@
-/* InkyRoad 20270128: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270129: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -2666,14 +2666,23 @@ window.IM = window.IM || {};
       IM.map.setInsets({ l: sh.offsetWidth + 28, t: topH, r: 64, b: 24 });
     }
   };
+  // il tasto sulla linguetta: «Tira giù» abbassa del tutto il pannello, «Tira su» lo riporta all'altezza di prima
+  let sheetPrima = 'half', trascinato = false;
+  IM.A.sheetTap = () => {
+    if (trascinato) { trascinato = false; return; } // il dito ha trascinato il pannello: non era un tocco
+    if (S.ui.sheet === 'clip') IM.setSheet(sheetPrima);
+    else { sheetPrima = S.ui.sheet === 'full' ? 'full' : 'half'; IM.setSheet('clip'); }
+  };
   function bindSheetDrag() {
     const sh = IM.$('#sheet'); let st = null;
     sh.addEventListener('pointerdown', (e) => {
       if (!IM.isMobile() || st) return;
+      trascinato = false;
       if (!e.target.closest('.sheet-handle, .panel-head')) return;
-      if (e.target.closest('button')) return;
+      const tasto = !!e.target.closest('.sheet-btn');
+      if (!tasto && e.target.closest('button')) return;
       const cs = getComputedStyle(sh);
-      st = { id: e.pointerId, y: e.clientY, t: performance.now(), vis: parseFloat(cs.getPropertyValue('--vis')) || 300, full: parseFloat(cs.getPropertyValue('--full')) || innerHeight };
+      st = { tasto, id: e.pointerId, y: e.clientY, t: performance.now(), vis: parseFloat(cs.getPropertyValue('--vis')) || 300, full: parseFloat(cs.getPropertyValue('--full')) || innerHeight };
       sh.classList.add('dragging');
       // mentre si trascina il contenuto riempie tutto il pannello: tirandolo su si vede subito cosa c'è sotto
       const panel = IM.$('#panel'); clearTimeout(panelT);
@@ -2695,8 +2704,9 @@ window.IM = window.IM || {};
       sh.classList.remove('dragging');
       const dy = e.clientY - st.y, dt = performance.now() - st.t, v = dy / Math.max(1, dt);
       const order = ['clip', 'peek', 'half', 'full']; let i = order.indexOf(S.ui.sheet);
-      // un tocco sulla linguetta: chiuso → basso → metà → tutto → metà
-      if (Math.abs(dy) < 6) i = i === 3 ? 2 : i + 1;
+      trascinato = st.tasto && Math.abs(dy) >= 6;
+      // un tocco sulla linguetta: chiuso → basso → metà → tutto → metà (sul tasto ci pensa sheetTap)
+      if (Math.abs(dy) < 6) i = st.tasto ? i : i === 3 ? 2 : i + 1;
       else if (v < -0.4 || dy < -80) i = Math.min(3, i + (dy < -260 ? 2 : 1));
       else if (v > 0.4 || dy > 80) i = Math.max(0, i - (dy > 260 ? 2 : 1));
       st = null; IM.setSheet(order[i]);
