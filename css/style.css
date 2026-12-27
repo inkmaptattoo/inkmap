@@ -350,10 +350,6 @@ box-shadow: inset 0 0 0 3px var(--card), inset 0 0 0 5px hsl(var(--h) 60% 36%); 
 animation: stampin .5s cubic-bezier(.3, 1.8, .5, 1);
 }
 span.stamp.big { width: 74px; height: 74px; font-size: 28px; border-width: 4px; }
-.guest-chip { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; background: var(--card); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink); text-align: left; max-width: 250px; transition: transform .12s; }
-@media (hover: hover) { .guest-chip:hover { transform: translateY(-2px); } }
-.guest-chip span { display: flex; flex-direction: column; min-width: 0; }
-.guest-chip small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .studio-card { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 8px; overflow: hidden; }
 .sc-cover { width: 96px; height: 96px; border-radius: 12px; overflow: hidden; border: 2.5px solid var(--ink); display: block; }
 .sc-cover svg { width: 100%; height: 100%; display: block; }
@@ -370,6 +366,10 @@ span.stamp.big { width: 74px; height: 74px; font-size: 28px; border-width: 4px; 
 .pro-cta b { font-family: var(--f-pirate); font-weight: 400; font-size: 22px; }
 .pro-cta span { font-size: 14px; }
 .pro-cta .btn { margin-top: 6px; }
+.pro-cta.top { margin: 0 0 4px; padding: 14px 16px; }
+.pro-cta.top b .ico { width: 20px; height: 20px; vertical-align: -3px; }
+.pro-cta.wait { border-style: solid; }
+.pro-cta .pro-note b { font-family: inherit; font-weight: 700; font-size: inherit; }
 .intro-card { display: flex; gap: 12px; align-items: center; padding: 14px; background: #ffe7c4; border: 3px solid var(--ink); border-radius: 18px; box-shadow: var(--shadow); }
 .intro-card > .ico { color: var(--orange-d); }
 .intro-card b { display: block; font-family: var(--f-pirate); font-weight: 400; font-size: 22px; }
