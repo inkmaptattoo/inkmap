@@ -728,6 +728,7 @@
     IM.splash();
     if (IM.cloud && IM.cloud.on) IM.cloud.afterStart();
     if (IM.qr) { IM.qr.init(); IM.qr.loadRanks().then(() => IM.applyFilters()).catch(() => {}); }
+    if (IM.tm) IM.tm.init();
   };
   document.addEventListener('DOMContentLoaded', IM.start);
 })(window.IM);

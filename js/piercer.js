@@ -136,6 +136,7 @@
     let html = `<div class="dash-head">${H.av(a, 'lg')}<div><h2 class="pirate">${IM.esc(a.name)}</h2><p class="muted">${PC.pill()} ${s ? 'da ' + IM.esc(s.name) + ' · ' + IM.esc(s.city) : ''}</p></div></div>`;
     html += kit().tabs([['home', 'Panoramica'], ['agenda', 'Agenda', pend], ['pub', 'Pubblica'], ['prof', 'Profilo'], ['tk', 'Ticket']], tab);
     if (tab === 'home') {
+      if (IM.tm) html += IM.tm.proBtn();
       html += `<div class="kpis"><div class="${pend ? 'hot' : ''}"><b>${pend}</b><small>da confermare</small></div><div><b>${works.length}</b><small>foto pubblicate</small></div><div class="${coins ? 'gold' : ''}"><b>${IM.fmtNum(coins)}</b><small>dobloni ricevuti</small></div><div><b>${a.tags.length}</b><small>specialità</small></div></div>`;
       if (s) html += `<button class="card row-card" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>Il tuo studio · ${IM.esc(s.address)}, ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>`;
       html += `<div class="row-btns"><button class="btn primary" data-a="artist" data-id="${a.id}">${IM.ico('eye')} Il mio profilo pubblico</button><button class="btn" data-a="nav" data-v="agenda">${IM.ico('calendar')} Agenda</button><button class="btn" data-a="shops">${IM.ico('box')} Fornitori</button></div>`;

@@ -169,6 +169,7 @@
     let acts = '';
     if (mode === 'client' && !past && LIVE(b)) acts = `<div class="bk-acts"><button class="icon-btn sm" data-a="ics" data-id="${b.id}" aria-label="Aggiungi al tuo calendario" title="Aggiungi al tuo calendario">${IM.ico('calendar')}</button><button class="icon-btn sm" data-a="studio" data-id="${b.studioId}" aria-label="Apri lo studio" title="Apri lo studio">${IM.ico('door')}</button><button class="icon-btn sm" data-a="bkCancel" data-id="${b.id}" aria-label="Annulla l'appuntamento" title="Annulla">${IM.ico('x')}</button></div>`;
     if (mode === 'pro' && b.status === 'in_attesa' && !past) acts = `<div class="bk-acts row"><button class="btn primary small" data-a="bkSet" data-s="confermato" data-id="${b.id}">${IM.ico('check')} Conferma</button><button class="btn small ghost" data-a="bkSet" data-s="rifiutato" data-id="${b.id}">Rifiuta</button></div>`;
+    if (mode === 'pro' && IM.tm) acts = acts || IM.tm.bookBtn(b);
     return `<div class="card bk-card ${b.status}${past ? ' past' : ''}${mode === 'client' && b.unreadClient ? ' fresh' : ''}">
       <div class="bk-leaf"><small>${WD[(d.getDay() + 6) % 7]}</small><b>${d.getDate()}</b><small>${IM.MESI[d.getMonth()]}</small></div>
       <div class="bk-info">${who}<span class="bk-time">${IM.ico('clock', 'tiny')} ${b.time}–${end} ${H.pill(lbl, kind)}</span>${b.note && mode !== 'client' ? `<small class="bk-note">«${IM.esc(b.note)}»</small>` : ''}</div>${acts}</div>`;

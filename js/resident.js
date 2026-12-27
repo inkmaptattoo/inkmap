@@ -81,7 +81,8 @@
   /* ---------- Plancia: Approvazione foto (Capitano e moderatori) ---------- */
   RS.toCheck = () => D().works.filter((w) => w.status === 'new').sort((a, b) => a.t - b.t);
   const whose = (w) => { const a = IM.artist(w.artistId), s = w.studioId ? IM.studio(w.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', to: (a && a.userId) || IM.artistUser(w.artistId) || (s && s.ownerId) || null }; };
-  RS.checkCount = () => RS.toCheck().length + IM.volto.toCheck().length;
+  const pages = () => (IM.tm ? IM.tm.queue.length : 0); // tatuaggi sulle pagine dei clienti (js/timbri.js)
+  RS.checkCount = () => RS.toCheck().length + IM.volto.toCheck().length + pages();
   // foto personali (quella al posto dell'avatar)
   const facesHTML = () => {
     const F = IM.volto.toCheck(); if (!F.length) return '';
@@ -104,10 +105,11 @@
   };
   RS.checkTab = () => {
     const L = RS.toCheck();
-    if (ON() && Date.now() - (IM.cloud.crewAt || 0) > 60000) { IM.cloud.crewAt = Date.now(); IM.cloud.loadCrew().then(() => { IM.refresh(); IM.renderNav(); }).catch(() => {}); }
+    if (ON() && Date.now() - (IM.cloud.crewAt || 0) > 60000) { IM.cloud.crewAt = Date.now(); Promise.all([IM.cloud.loadCrew(), IM.tm ? IM.tm.loadQueue() : null]).then(() => { IM.refresh(); IM.renderNav(); }).catch(() => {}); }
     if (!RS.checkCount()) return h().empty('Nessuna foto nuova da guardare: tutto a posto!', 'check');
-    if (!L.length) return facesHTML();
-    return facesHTML() + (IM.volto.toCheck().length ? h().sec('Foto dei lavori', `<small class="muted">${L.length}</small>`) : '') + `<p class="muted small">Le foto nuove sono già pubblicate. Se va bene premi <b>Approva</b>; se non è adatta premi <b>Cancella</b> e scrivi il motivo: il tatuatore lo riceve. In tutti e due i casi sparisce da qui.</p>
+    const tm = pages() ? IM.tm.checkHTML() : '';
+    if (!L.length) return facesHTML() + tm;
+    return facesHTML() + tm + (IM.volto.toCheck().length || tm ? h().sec('Foto dei lavori', `<small class="muted">${L.length}</small>`) : '') + `<p class="muted small">Le foto nuove sono già pubblicate. Se va bene premi <b>Approva</b>; se non è adatta premi <b>Cancella</b> e scrivi il motivo: il tatuatore lo riceve. In tutti e due i casi sparisce da qui.</p>
       ${L.length > 1 ? `<button class="btn block" data-a="rsOkAll">${IM.ico('check')} Approva tutte (${L.length})</button>` : ''}
       <div class="ph-check">${L.map((w) => { const o = whose(w); return `<div class="card ph-card"><button class="ph-img" data-a="zoomWork" data-id="${w.id}" aria-label="Ingrandisci la foto">${IM.art.tattoo(w)}</button><button class="link small" data-a="artist" data-id="${o.a ? o.a.id : ''}">${esc(o.name)}</button><small class="muted">${o.s ? esc(o.s.name) : 'Guest'} · ${esc(w.tag)}${w.sketch ? ' · sketch' : ''} · ${IM.timeAgo(w.t)}</small>
         <div class="row-btns"><button class="btn green" data-a="rsOk" data-id="${w.id}">${IM.ico('check')} Approva</button><button class="btn ghost danger" data-a="rsNoPh" data-id="${w.id}">${IM.ico('trash')} Cancella</button></div></div>`; }).join('')}</div>`;
@@ -366,7 +368,7 @@
     if (!a || !s) return { title: 'La mia plancia', icon: 'camera', html: h().empty('Il tuo profilo è cambiato. Ricarica la pagina.', 'info') + IM.dashSettings() };
     const tab = S.ui.mtab || 'foto', n = D().notifs.filter((x) => x.userId === IM.userId() && !x.read).length;
     let html = RS.head(a) + IM.dashKit.tabs([['foto', 'Le mie foto'], ['prof', 'Profilo'], ['agenda', 'Agenda', IM.cal.badge()], ['set', 'Altro', n]], tab);
-    if (tab === 'foto') html += RS.photoTab(a);
+    if (tab === 'foto') html += (IM.tm ? IM.tm.proBtn() : '') + RS.photoTab(a);
     if (tab === 'prof') html += RS.profileTab(a);
     if (tab === 'agenda') html += IM.cal.pro({ sid: s.id, aid: a.id });
     if (tab === 'set') html += RS.otherTab(a);

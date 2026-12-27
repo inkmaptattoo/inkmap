@@ -362,6 +362,13 @@
     D().threads.forEach((t) => { if (t.clientId === me) settle('threads', t.id); });
     const p = (C.crew || []).find((x) => x.id === me); if (p) { p.pic = path; p.pic_new = false; }
   };
+  // carica una foto nella mia cartella e restituisce il percorso (js/timbri.js)
+  C.upPic = async (src, name) => {
+    const blob = toBlob(src), path = `${me}/${name}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const up = await sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: true, cacheControl: '31536000' });
+    if (up.error) throw new Error('La foto non si è caricata: riprova tra un attimo.');
+    return path;
+  };
   C.picReview = async (uid, pic, ok) => {
     await rpcOrThrow('pic_review', { p_uid: uid, p_path: pic, p_ok: ok });
     if (!ok) C.dropFile(C.picUrl(pic));
@@ -548,7 +555,7 @@
   };
   const ping = (col, r, prev) => {
     if (Date.now() - loadedAt < 2500) return;
-    if (col === 'notifs' && !prev && r.userId === me) { IM.sfx('msg'); IM.toast(IM.esc(r.text), 'bell'); if (/^✒️/.test(r.text)) C.reload().catch(() => {}); return; }
+    if (col === 'notifs' && !prev && r.userId === me) { IM.sfx('msg'); IM.toast(IM.esc(r.text), 'bell'); if (/^✒️/.test(r.text)) C.reload().catch(() => {}); if (/^🎖️/.test(r.text) && IM.tm) IM.tm.check(); return; }
     if (col === 'threads' && prev) {
       // lo staff riceve tutte le chat: avviso solo chi partecipa a questa
       const myS = IM.myStudio(), asStudio = !!myS && r.studioId === myS.id;
@@ -652,6 +659,7 @@
   };
   /* ---------- staff dello studio (supabase/staff.sql) ---------- */
   const rpcOrThrow = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(errText(error).replace(/^Qualcosa è andato storto: /, '')); return scrub(data); };
+  C.rpc = rpcOrThrow;
   C.staffInvite = (kind) => rpcOrThrow('staff_invite', { p_kind: kind });
   C.staffJoin = (code) => rpcOrThrow('staff_join', { p_code: code });
   C.staffSet = (uid, kind, perms) => rpcOrThrow('staff_set', { p_uid: uid, p_kind: kind, p_perms: perms });

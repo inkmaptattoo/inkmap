@@ -285,6 +285,7 @@
     const reqs = D().clientReqs.filter((r) => r.clientId === uid);
     const tks = D().tickets.filter((t) => t.userId === uid);
     let html = `<div class="profile-head">${h.av(me, 'xl')}<div><h2 class="pirate">${IM.esc(me.name)}</h2><p class="muted">${rk.emo} ${rk.n} · ${S.game.coins} dobloni</p></div></div>`;
+    if (IM.tm) html += IM.tm.myCard();
     html += IM.res.removedHTML() + proPending(uid);
     if (IM.qr) html += IM.qr.inviteBox();
     const appts = IM.cal.mine().filter((b) => b.date >= IM.today() && IM.cal.LIVE(b));
@@ -324,6 +325,7 @@
     if (tab === 'staff' && ST) html += ST.ownerTab(s);
     if (tab === 'home' && stf) html += ST.homeNote(s);
     if (tab === 'home' || tab === 'qr') html += `<button class="btn primary big block qr-showbtn" data-a="qrShow"><span class="qr-mini">${IM.qr.svg(IM.qr.link(sid), 40)}</span> Mostra QR al cliente</button>`;
+    if (tab === 'home' && IM.tm) html += IM.tm.proBtn();
     if (tab === 'qr') html += IM.qr.studioTab(s);
     if (tab === 'agenda') html += IM.cal.pro({ sid });
     if (tab === 'home') {
@@ -566,8 +568,16 @@
     return { title: 'Plancia', icon: 'crown', html, wide: true };
   }
   IM.IN.aq = (el) => { S.ui.aq = el.value; IM.typing('aq', () => IM.refreshPart('#aq-res')); };
+  // sospendere toglie lo studio dalla mappa: si chiede conferma, perché il tasto è accanto agli altri. Riattivare no
   IM.A.admSuspend = (el) => {
-    const s = IM.studio(el.dataset.id); s.suspended = !s.suspended;
+    const s = IM.studio(el.dataset.id); if (!s) return;
+    if (s.suspended) { suspend(s); return; }
+    IM.sfx('pop');
+    IM.modal(`<h3>Sospendere «${IM.esc(s.name)}»?</h3><p class="muted">Sparisce dalla mappa e i clienti non lo trovano più. Non si cancella niente: lo riattivi quando vuoi da Studi.</p><div class="row-btns"><button class="btn" data-a="closeModal">Annulla</button><button class="btn primary danger" data-a="admSuspendGo" data-id="${s.id}">Sospendi</button></div>`, { cls: 'narrow' });
+  };
+  IM.A.admSuspendGo = (el) => { const s = IM.studio(el.dataset.id); IM.closeModal(); if (s && !s.suspended && IM.role() === 'admin') suspend(s); };
+  const suspend = (s) => {
+    s.suspended = !s.suspended;
     D().log.push({ id: IM.uid('l'), t: now(), text: `${s.suspended ? 'Sospeso' : 'Riattivato'} lo studio «${s.name}»`, by: IM.byWho() });
     IM.save(); IM.applyFilters(); IM.refresh(); IM.toast(`«${IM.esc(s.name)}» ${s.suspended ? 'sospeso: sparisce dalla mappa' : 'riattivato: torna sulla mappa'}.`, s.suspended ? 'x' : 'check');
   };

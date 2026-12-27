@@ -211,6 +211,7 @@
       wkNew: ['offers'], wkEdit: ['offers'], wkDelAsk: ['offers'], wkDel: ['offers', 'ha tolto un walk-in'],
       plNew: ['offers'], plTaken: ['offers', 'ha segnato «preso» un posto libero'], plDel: ['offers', 'ha tolto un posto libero o un flash'],
       pubDemo: ['posts', 'ha pubblicato una foto'], pubSkDemo: ['posts', 'ha pubblicato uno sketch'], skTaken: ['posts'], skDel: ['posts', 'ha tolto uno sketch'], pcDemoWork: ['posts', 'ha pubblicato una foto'],
+      tmGo: ['agenda', 'ha messo un timbro a un cliente'], tmUndo: ['agenda', 'ha tolto un timbro'], tmEdit: ['owner'],
       delArtist: ['owner'], stMove: ['owner'], wizard: ['owner'], pcEditBy: ['owner'], isNew: ['owner'], prNew: ['owner'], stInvite: ['owner'], stRemove: ['owner'], resetAsk: ['owner']
     },
     F: {

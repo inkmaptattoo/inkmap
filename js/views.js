@@ -467,6 +467,7 @@
       html += `<div class="daily"><div class="${bottlesToday === 3 ? 'ok' : ''}">${IM.ico('sparkle')}<span><b>${bottlesToday}/3</b> bottiglie di oggi</span><small>Galleggiano in mare: toccale!</small></div>
         <div class="${d.treasure ? '' : 'ok'}">${IM.ico('flagX')}<span><b>${d.treasure ? 'Da trovare' : 'Trovata!'}</b> la X di oggi</span><small>Si vede solo zoomando sulla terraferma.</small></div></div>`;
       if (IM.idee) html += IM.idee.feedBlock();
+      if (IM.tm) html += IM.tm.diary();
       html += h.sec('Timbri delle regioni', `<small class="muted">${g.regions.length}/20</small>`);
       html += `<div class="stamps">${G.REGIONS.map((rg) => { const on = g.regions.includes(rg.id); return `<button class="stamp-cell ${on ? 'on' : ''}" data-a="region" data-id="${rg.id}"><span class="stamp" style="--h:${IM.hash(rg.id) % 360}">${IM.esc(rg.name.split(/[ '-]/)[0].slice(0, 2).toUpperCase())}</span><small>${IM.esc(rg.name)}</small></button>`; }).join('')}</div>`;
       html += h.sec('Imprese', `<small class="muted">${g.ach.length}/${IM.ACH.length}</small>`);
