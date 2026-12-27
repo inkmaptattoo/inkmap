@@ -810,8 +810,8 @@ transition: transform .35s cubic-bezier(.3, 1.2, .5, 1);
 }
 #sheet #panel { flex: none; }
 #sheet.dragging { transition: none; }
-.sheet-handle { display: block; flex: none; height: 22px; cursor: grab; position: relative; touch-action: none; }
-.sheet-handle::after { content: ''; position: absolute; left: 50%; top: 8px; width: 52px; height: 7px; margin-left: -26px; border-radius: 999px; background: #c9a66b; border: 2px solid var(--ink); }
+.sheet-handle { display: block; flex: none; height: 38px; cursor: grab; position: relative; touch-action: none; }
+.sheet-handle::after { content: ''; pointer-events: none; position: absolute; left: 50%; top: 6px; width: 52px; height: 7px; margin-left: -26px; border-radius: 999px; background: #c9a66b; border: 2px solid var(--ink); }
 .panel-head { padding: 2px 14px 8px; touch-action: none; }
 .panel-title { font-size: 24px; }
 .panel-ico { width: 34px; height: 34px; }
@@ -1806,9 +1806,8 @@ button.qr-tapcode { cursor: pointer; border: 0; background: none; padding: 0; }
 .qr-modal .qr-link { margin-top: 8px; }
 @media (max-width: 899px) {
 #sheet.clip .panel-body { overflow: hidden; }
-#sheet.clip .sheet-handle { height: 34px; }
-#sheet.clip .sheet-handle::after { top: 6px; }
-#sheet.clip .sheet-handle::before { content: '▲ Tira su'; position: absolute; left: 50%; top: 15px; transform: translateX(-50%); font-size: 11px; font-weight: 700; color: var(--ink); opacity: .75; white-space: nowrap; }
+.sheet-btn { position: absolute; left: 50%; top: 0; width: 170px; height: 40px; margin-left: -85px; padding: 14px 0 0; border: 0; background: none; font-size: 13px; line-height: 20px; font-weight: 700; color: var(--ink); white-space: nowrap; touch-action: none; }
+#sheet.clip .sheet-btn .giu, #sheet:not(.clip) .sheet-btn .su { display: none; }
 }
 .sk-tile { background: var(--bg); }
 .sk-tile svg { filter: grayscale(1) contrast(1.15); }
