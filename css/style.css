@@ -221,6 +221,7 @@ p { line-height: 1.45; margin: 6px 0; }
 .chip.on { background: var(--orange); color: var(--ink); }
 .chip.spec { background: #fff; }
 .chip.spec.on { background: var(--green); }
+.chip.f-on .ico { width: 15px; height: 15px; }
 .chip .ico { width: 17px; height: 17px; }
 
 /* ---------- controlli mappa ---------- */
