@@ -1,4 +1,4 @@
-/* InkyRoad 20270203: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270204: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -5646,18 +5646,20 @@ window.IM = window.IM || {};
 'use strict';
 (function (IM) {
   const R = IM.reg = {}, S = IM.S, esc = (x) => IM.esc(x);
-  R.VERS = '2026-12-29'; // il codice della versione da accettare (quella del 28 era senza privacy)
+  R.VERS = '2026-12-30'; // il codice della versione da accettare: 28 senza privacy, 29 con la privacy, 30 dai 16 anni in su
+  R.ETA = 16; // l'età minima per entrare e per iscriversi, la stessa nei testi
   R.DATA = '2026-12-28'; // il giorno scritto in cima ai testi
   // chi gestisce l'app: per legge l'informativa deve dire chi è
-  R.CHI = { nome: '', dove: '', mail: 'info@inkyroad.com' };
-  // informativa privacy accesa per scelta del proprietario. Il nome in R.CHI manca ancora: aggiungerlo non richiede di cambiare VERS
+  R.CHI = { nome: 'Benedetto Colletti', dove: 'Trezzano Rosa (MI)', mail: 'info@inkyroad.com' };
+  // informativa privacy accesa per scelta del proprietario.
   const PV = true;
   const chi = () => (R.CHI.nome ? `<b>${esc(R.CHI.nome)}</b>${R.CHI.dove ? ', ' + esc(R.CHI.dove) : ''}` : 'il gestore di InkyRoad') + `, email <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>`;
 
+  const fuori = 'Se ci accorgiamo che un account è di qualcuno più giovane, lo chiudiamo e cancelliamo i suoi dati.';
   const REGOLE = () => [
     ['In breve', `<ul><li>Chi pubblica qualcosa ne è responsabile.</li><li><b>Niente foto di minorenni</b>, mai, neanche con il permesso dei genitori.</li><li>L'appuntamento è un accordo tra te e lo studio: InkyRoad mette solo in contatto.</li><li>Se vedi qualcosa che non va, segnalalo: lo controlliamo e, se serve, lo togliamo.</li></ul>`],
     ['1. Che cos\'è InkyRoad', `<p>InkyRoad è una mappa di studi, tatuatori, piercer, negozi e convention. Non è uno studio, non fa tatuaggi o piercing, non vende materiale e non prende soldi per gli appuntamenti. È gestita da ${chi()}. È una versione di prova: qualcosa può non funzionare o cambiare.</p>`],
-    ['2. Il tuo account', '<p>Per creare un account devi avere almeno 14 anni e dare dati veri. L\'account è personale: tieni la password per te. Puoi eliminarlo quando vuoi dal Profilo.</p>'],
+    ['2. Il tuo account', `<p>Per entrare in InkyRoad e per creare un account devi avere <b>almeno ${R.ETA} anni</b>, e lo dichiari tu. ${fuori} I dati che dai devono essere veri. L\'account è personale: tieni la password per te. Puoi eliminarlo quando vuoi dal Profilo.</p>`],
     ['3. Quello che pubblichi', `<p>Foto, testi, messaggi, prezzi, orari, annunci, disegni: <b>ne risponde chi li pubblica</b>, non InkyRoad. Pubblicando dichiari che:</p><ul><li>il contenuto è tuo oppure hai il permesso di usarlo;</li><li>chi si riconosce nella foto è d'accordo, e il cliente tatuato ti ha dato il suo consenso;</li><li>è vero e non offende, non inganna, non viola la legge.</li></ul><p>Il contenuto resta tuo. Dai a InkyRoad solo il permesso gratuito di mostrarlo nell'app finché non lo togli. Se per un tuo contenuto qualcuno chiede dei danni a InkyRoad, ne rispondi tu.</p>`],
     ['4. Minorenni', `<p><b>È vietato pubblicare foto o video in cui si vede una persona con meno di 18 anni</b>, o un suo tatuaggio o piercing, anche se i genitori sono d'accordo. Vale per tutti: clienti, studi, negozi, scuole e convention.</p><p>Queste foto si tolgono appena ce ne accorgiamo o vengono segnalate, e l'account può essere chiuso. I casi gravi si denunciano alle autorità.</p>`],
     ['5. Appuntamenti', `<p>Quando prenoti, l'accordo è <b>solo tra te e lo studio</b> (o il tatuatore o piercer). InkyRoad non ne fa parte e non risponde di orari, ritardi, annullamenti, prezzi, acconti, qualità del lavoro o conseguenze sulla salute.</p><p>Lo studio è responsabile di autorizzazioni, igiene, consenso informato e controllo dell'età con un documento. Chi ha meno di 18 anni deve dirlo quando prenota: decide lo studio, secondo la legge, se il lavoro si può fare e chi deve essere presente.</p><p>Chi segna in agenda un cliente che non usa l'app deve avvisarlo e scrivere solo quello che serve.</p>`],
@@ -5674,9 +5676,9 @@ window.IM = window.IM || {};
     ['2. Quali dati e perché', `<ul><li><b>Account:</b> nome, email, password (cifrata: non la vede nessuno), tipo di account, foto se la metti, regole accettate e data. Servono a darti il servizio.</li><li><b>Appuntamenti, richieste e chat:</b> giorno, ora, idea, messaggi, foto di riferimento e, se è così, che hai meno di 18 anni. Servono a farti parlare con lo studio. Non scrivere dati sulla salute: parlane di persona.</li><li><b>Contenuti pubblici:</b> schede, lavori, post, annunci, social e contatti che scegli di mostrare.</li><li><b>Verifiche:</b> partita IVA e telefono di chi registra uno studio, foto dell'attestato di chi impara a tatuare. Servono a evitare iscrizioni false.</li><li><b>Gioco:</b> dobloni, timbri, preferiti, voti, inviti.</li><li><b>Avvisi sul telefono:</b> solo se li accendi, il codice che serve a mandarteli.</li><li><b>Statistiche:</b> quante persone entrano e per quanto tempo, e quante volte si apre un negozio. Sono somme, senza nomi: usiamo un codice a caso che si cancella dopo circa un giorno.</li></ul><p>Le basi sono il servizio che ci chiedi (account, appuntamenti, chat), il tuo consenso (avvisi, fotocamera, posizione, contatti mostrati), gli obblighi di legge e il nostro interesse a tenere l'app sicura e a capire quanto si usa.</p>`],
     ['3. Chi li vede', `<p>Schede e lavori li vedono tutti. Appuntamenti, richieste e chat li vedono solo tu, lo studio o il tatuatore, le persone del suo staff che ha autorizzato e, per assistenza o sicurezza, il proprietario di InkyRoad e i suoi moderatori. L'email la vede solo il proprietario. Lo studio usa i tuoi dati anche per conto suo, per esempio per il consenso informato: per quello risponde lui.</p>`],
     ['4. Con quali servizi', `<ul><li><b>Supabase</b>: database, accessi e foto, su server in Irlanda (Unione Europea).</li><li><b>GitHub</b> ospita le pagine; <b>jsDelivr</b> e <b>Google Fonts</b> danno un pezzo di programma e un carattere di scrittura. Vedono il tuo indirizzo internet (IP).</li><li><b>OVHcloud</b>: la nostra posta.</li><li><b>Apple, Google o Mozilla</b> consegnano gli avvisi sul telefono, se li accendi.</li></ul><p>Alcuni sono negli Stati Uniti o hanno sede lì: il passaggio dei dati si basa sulle garanzie previste dalle norme europee. WhatsApp, Maps e i social si aprono solo se li tocchi, con le loro regole.</p>`],
-    ['5. Sul tuo telefono', '<p>Non usiamo cookie di pubblicità o di profilazione. Salviamo sul telefono solo quello che serve: l\'accesso, le tue scelte, il gioco e la città o posizione che hai indicato. La fotocamera si accende solo per leggere un QR o fare una foto.</p>'],
+    ['5. Sul tuo telefono', '<p>Non usiamo cookie di pubblicità o di profilazione. Salviamo sul telefono solo quello che serve: l\'accesso, l\'età che hai dichiarato, le tue scelte, il gioco e la città o posizione che hai indicato. La fotocamera si accende solo per leggere un QR o fare una foto.</p>'],
     ['6. Per quanto tempo', '<p>Finché hai l\'account. Se lo elimini, spariscono profilo, foto, contenuti, chat e appuntamenti. Nelle copie di sicurezza possono restare per un breve periodo. Teniamo più a lungo solo quello che serve per legge o per difenderci in una causa. La foto dell\'attestato si cancella dopo la verifica.</p>'],
-    ['7. Minorenni', '<p>L\'account è per chi ha almeno 14 anni. Non si possono pubblicare foto di persone con meno di 18 anni: se ne vedi una, segnalala e la togliamo.</p>'],
+    ['7. Minorenni', `<p>InkyRoad è per chi ha almeno ${R.ETA} anni. ${fuori} Un genitore può scriverci in qualsiasi momento. Non si possono pubblicare foto di persone con meno di 18 anni: se ne vedi una, segnalala e la togliamo.</p>`],
     ['8. I tuoi diritti', `<p>Puoi chiedere di vedere, correggere, cancellare o ricevere i tuoi dati, limitarne l'uso, opporti e ritirare un consenso quando vuoi. Scrivi a <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>: rispondiamo entro un mese. Vale anche se sei in una foto e non hai un account. Puoi fare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p><p>Nome, email e password servono per avere l'account; il resto è facoltativo. Nessuna decisione importante su di te è presa da un computer da solo.</p>`]
   ];
   R.testi = Object.assign({ regole: ['Regole d\'uso', REGOLE] }, PV ? { privacy: ['Informativa privacy', PRIVACY] } : {});
@@ -5689,7 +5691,8 @@ window.IM = window.IM || {};
     box.innerHTML = `<div class="carta-in" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; box.classList.add('open'); box.onclick = chiudi ? (e) => { if (e.target === box) chiudi(); } : null;
     box.firstChild.focus({ preventScroll: true });
   };
-  const via = () => { if (!box) return; box.classList.remove('open'); box.innerHTML = ''; if (prima && prima.isConnected) prima.focus({ preventScroll: true }); };
+  let poi = null; // un foglio che aspetta che si chiuda quello aperto
+  const via = () => { if (!box) return; box.classList.remove('open'); box.innerHTML = ''; if (poi) { const f = poi; poi = null; setTimeout(f, 150); } if (prima && prima.isConnected) prima.focus({ preventScroll: true }); };
   let leggo = false, sotto = null; // sotto: il foglio che c'era prima (accettazione o foto), da rimettere quando si finisce di leggere
   const indietro = () => { leggo = false; if (sotto) { const h = sotto; sotto = null; box.innerHTML = h; box.onclick = null; box.firstChild.focus({ preventScroll: true }); } else via(); };
   R.apri = (k) => {
@@ -5704,11 +5707,12 @@ window.IM = window.IM || {};
   const L = (k, t) => `<button type="button" class="link in" data-a="regApri" data-k="${k}">${t}</button>`;
   R.link = () => `<p class="reg-link">${PV ? L('privacy', 'Privacy') + ' · ' : ''}${L('regole', 'Regole d\'uso')}</p>`;
   // le due spunte: tenute separate perché sono due cose diverse
-  R.spunte = () => `<div class="check"><label><input type="checkbox" name="ok" required><span>Ho almeno 14 anni e accetto le regole d'uso.${PV ? ' Ho letto l\'informativa privacy.' : ''}</span></label></div>
+  R.spunte = () => `<div class="check"><label><input type="checkbox" name="ok" required><span>Ho almeno ${R.ETA} anni e accetto le regole d'uso.${PV ? ' Ho letto l\'informativa privacy.' : ''}</span></label></div>
     <div class="check"><label><input type="checkbox" name="ok2" required><span>Rispondo io di quello che pubblico e degli appuntamenti che prendo. <b>Non metto foto di minorenni.</b></span></label></div>${R.link()}`;
 
   /* ---------- chi aveva già l'account ---------- */
   const chiedi = () => {
+    if (box && box.classList.contains('open')) { poi = chiedi; return; }
     foglio(`<h3>Le regole di bordo</h3><p>Abbiamo scritto le regole d'uso${PV ? ' e l\'informativa privacy' : ''}. Per continuare serve il tuo sì.</p><form data-form="regSi" class="form">${R.spunte()}<button class="btn primary big" type="submit">${IM.ico('check')} Accetto e continuo</button></form><button class="link center" data-a="regEsci">Non accetto: esci dall'account</button><p class="tiny muted center">Vuoi eliminare l'account senza accettare? Scrivi a ${R.CHI.mail}.</p>`, null);
   };
   IM.F.regSi = async (f, ev, form) => {
@@ -5727,6 +5731,15 @@ window.IM = window.IM || {};
     if ((u.user_metadata || {}).terms === R.VERS) { const r = await C.sb.rpc('accept_terms', { p_v: R.VERS }); if (!r.error) return; }
     chiedi();
   };
+
+  /* ---------- l'età, prima di vedere l'app: si chiede una volta per telefono ---------- */
+  const KE = 'inkmap.eta', detta = () => { try { return +localStorage.getItem(KE) >= R.ETA; } catch (e) { return false; } };
+  const porta = () => foglio(`<h3 class="center">Hai almeno ${R.ETA} anni?</h3><p class="center">Per entrare in InkyRoad devi avere almeno ${R.ETA} anni.</p>
+    <button class="btn primary big block" data-a="etaSi">${IM.ico('check')} Ho almeno ${R.ETA} anni, entra</button><button class="btn block" data-a="etaNo">Non ho ancora ${R.ETA} anni</button>${R.link()}`, null);
+  IM.A.etaSi = () => { try { localStorage.setItem(KE, R.ETA); } catch (e) { /* niente: lo richiede la prossima volta */ } IM.sfx('pop'); via(); };
+  IM.A.etaNo = () => foglio(`<h3 class="center">Torna quando avrai ${R.ETA} anni</h3><p class="center">Per ora non puoi entrare. La mappa ti aspetta.</p><button class="link center" data-a="etaErr">Ho sbagliato a toccare</button>`, null);
+  IM.A.etaErr = porta;
+  if (!detta() && !IM.tourMode) porta();
 
   /* ---------- prima di caricare una foto ---------- */
   document.addEventListener('change', (e) => {
