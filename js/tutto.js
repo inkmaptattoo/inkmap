@@ -1,4 +1,4 @@
-/* InkyRoad 20270202: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270203: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -5646,12 +5646,12 @@ window.IM = window.IM || {};
 'use strict';
 (function (IM) {
   const R = IM.reg = {}, S = IM.S, esc = (x) => IM.esc(x);
-  R.VERS = '2026-12-28';
+  R.VERS = '2026-12-29'; // il codice della versione da accettare (quella del 28 era senza privacy)
+  R.DATA = '2026-12-28'; // il giorno scritto in cima ai testi
   // chi gestisce l'app: per legge l'informativa deve dire chi è
   R.CHI = { nome: '', dove: '', mail: 'info@inkyroad.com' };
-  // finché manca il nome l'informativa privacy non si mostra e non si chiede di averla letta. Quando si scrive il nome
-  // compare da sola: in quel momento va cambiata anche VERS, così tutti la accettano, e rimesso il link nel sito (sito/index.html)
-  const PV = !!R.CHI.nome;
+  // informativa privacy accesa per scelta del proprietario. Il nome in R.CHI manca ancora: aggiungerlo non richiede di cambiare VERS
+  const PV = true;
   const chi = () => (R.CHI.nome ? `<b>${esc(R.CHI.nome)}</b>${R.CHI.dove ? ', ' + esc(R.CHI.dove) : ''}` : 'il gestore di InkyRoad') + `, email <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>`;
 
   const REGOLE = () => [
@@ -5696,7 +5696,7 @@ window.IM = window.IM || {};
     const [t, f] = R.testi[k] || R.testi.regole, altro = k === 'privacy' ? 'regole' : 'privacy';
     if (!leggo && box && box.classList.contains('open')) sotto = box.innerHTML;
     leggo = true;
-    foglio(`<h3>${t}</h3><div class="carta-txt"><p class="muted small">Versione del ${esc(IM.cal.long(R.VERS))} ${R.VERS.slice(0, 4)}</p>${f().map(([h, x]) => `<h4>${h}</h4>${x}`).join('')}${R.testi[altro] ? `<p><button class="link" data-a="regApri" data-k="${altro}">Leggi anche: ${R.testi[altro][0]}</button></p>` : ''}</div><button class="btn primary big block" data-a="regChiudi">${IM.ico('check')} Ho letto, chiudi</button>`, indietro);
+    foglio(`<h3>${t}</h3><div class="carta-txt"><p class="muted small">Versione del ${esc(IM.cal.long(R.DATA))} ${R.DATA.slice(0, 4)}</p>${f().map(([h, x]) => `<h4>${h}</h4>${x}`).join('')}${R.testi[altro] ? `<p><button class="link" data-a="regApri" data-k="${altro}">Leggi anche: ${R.testi[altro][0]}</button></p>` : ''}</div><button class="btn primary big block" data-a="regChiudi">${IM.ico('check')} Ho letto, chiudi</button>`, indietro);
   };
   IM.A.regApri = (el) => { IM.sfx('pop'); R.apri(el.dataset.k); };
   IM.A.regChiudi = () => { IM.sfx('click'); indietro(); };
