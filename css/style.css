@@ -2589,3 +2589,37 @@ html.ct-on { --ct: 38px; }
 @keyframes ppvia { to { transform: translate(-130vw, -180px) rotate(-14deg); } }
 @media (max-width: 899px) { #ct-pap { left: 6px; top: calc(112px + var(--ct, 0px) + env(safe-area-inset-top, 0px)); } .pp-bird { width: 100px; } }
 @media (prefers-reduced-motion: reduce) { .pp-bird, .pp-a, .pp-b, .sit .pp-bird svg { animation: none !important; } #ct-pap.bye { animation: none; opacity: 0; } }
+.pap-map { cursor: pointer; }
+.pap-z text { font-family: var(--f-pirate) !important; fill: var(--ink); stroke: #fff7e0; stroke-width: 3px; paint-order: stroke; }
+.pap-z[data-z="0"] text, .pap-z[data-z="1"] text:nth-child(n+2), .pap-z[data-z="2"] text:nth-child(3) { opacity: 0; }
+.pap-scena { position: relative; height: 158px; margin: 0 auto; width: 210px; }
+.pap-uccello { position: absolute; left: 26px; top: 6px; width: 158px; transform-origin: 50% 85%; animation: papronf 2.6s ease-in-out infinite; }
+.pap-uccello svg { display: block; width: 100%; overflow: visible; }
+.pap-scena .pp-b { animation: none; transform-origin: 28px 60px; }
+.pap-tresp { position: absolute; left: 14px; right: 30px; top: 119px; height: 13px; border: 3px solid var(--ink); border-radius: 8px; background: #8a5a2c; }
+.pap-zz { position: absolute; left: 118px; top: 18px; }
+.pap-zz i { position: absolute; font: 400 24px var(--f-pirate); opacity: 0; animation: papzz 2.6s ease-out infinite; }
+.pap-zz i:nth-child(2) { font-size: 30px; animation-delay: .5s; } .pap-zz i:nth-child(3) { font-size: 38px; animation-delay: 1s; }
+.pap-dice { visibility: hidden; opacity: 0; transform: translateY(-8px) scale(.96); transform-origin: 40% 0; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 18px; background: #fffaf0; position: relative; }
+.pap-dice::before { content: ''; position: absolute; left: 76px; top: -12px; width: 18px; height: 18px; background: #fffaf0; border: 3px solid var(--ink); border-right: 0; border-bottom: 0; transform: rotate(45deg); }
+.pap-dice h3 { margin: 10px 0 4px; font-size: 27px; }
+.pap-dice p { margin: 0 0 8px; font-size: 16px; }
+.pap-dice .pap-br { margin: 0; font-size: 14.5px; color: var(--muted); }
+.pap-dice small, .pap-list small { color: var(--muted); font-size: 12.5px; }
+.pap-leg { display: block; margin-bottom: 6px; }
+.pap-bt { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.pap-bt .btn { flex: 1 1 auto; }
+.sveglio .pap-uccello { animation: papscrolla .6s ease-in-out; }
+.sveglio .pap-lid, .sveglio .pap-zz { display: none; }
+.sveglio .pap-scena .pp-b { animation: ppbecco .17s ease-in-out 14 alternate; }
+.sveglio .pap-dice { visibility: visible; opacity: 1; transform: none; transition: opacity .2s .35s, transform .35s .35s cubic-bezier(.3, 1.5, .5, 1); }
+.pap-list { display: grid; gap: 8px; margin-top: 12px; }
+.pap-list details { padding: 0 14px; border: 2.5px solid var(--ink); border-radius: 14px; background: var(--card); }
+.pap-list details[open] { padding-bottom: 12px; }
+.pap-list summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; font-weight: 600; cursor: pointer; list-style: none; }
+.pap-list summary::-webkit-details-marker { display: none; }
+.pap-list summary .ico { width: 17px; height: 17px; color: var(--muted); transition: transform .2s; }
+.pap-list details[open] summary .ico { transform: rotate(90deg); }
+@keyframes papronf { 50% { transform: scale(1.02, .965); } }
+@keyframes papscrolla { 0%, 100% { transform: none; } 20% { transform: translateY(-9px) rotate(-7deg); } 45% { transform: rotate(7deg); } 70% { transform: rotate(-4deg); } }
+@keyframes papzz { 0% { opacity: 0; transform: none; } 30% { opacity: .9; } 100% { opacity: 0; transform: translate(34px, -34px) rotate(14deg); } }
