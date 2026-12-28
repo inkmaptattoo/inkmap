@@ -1,4 +1,4 @@
-/* InkyRoad 20270201: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270202: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -3353,9 +3353,11 @@ window.IM = window.IM || {};
   };
 
   /* ================= INGRESSI ================= */
-  let sid = '', last = 0, off = false;
+  let sid = '', last = 0, off = false, fuori = false, giorno = 0;
+  // ogni minuto, e un'ultima volta quando si esce: così si sa anche quanto si resta
   const ping = async () => {
-    if (off || document.visibilityState === 'hidden' || Date.now() - last < 50000) return;
+    if (off || Date.now() - last < (document.visibilityState === 'hidden' ? 4000 : 50000) || (document.visibilityState === 'hidden' && fuori)) return;
+    fuori = document.visibilityState === 'hidden';
     last = Date.now();
     const { error } = await IM.cloud.sb.rpc('im_here', { p_sid: sid });
     if (error) { off = true; console.warn('InkyRoad: ingressi', error.message); }
@@ -3369,16 +3371,27 @@ window.IM = window.IM || {};
   };
   let st = null, at = 0, err = '';
   const canSee = () => IM.role() === 'admin' && (!ON() || IM.cloud.isOwner());
+  const dura = (s) => (s >= 5400 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min' + (s < 600 && Math.round(s % 60) ? ' ' + Math.round(s % 60) + ' s' : ''));
+  // il report di un giorno: si tocca una colonna per vedere quello prima
+  const report = (days) => {
+    if (!days.length || !days[0].d) return '';
+    const i = Math.max(0, days.length - 1 - giorno), x = days[i], max = Math.max(1, ...days.map((y) => y.n)), nome = giorno === 0 ? 'Oggi' : giorno === 1 ? 'Ieri' : IM.fmtDay(x.d);
+    const riga = (t, v) => `<div class="kv"><span>${t}</span><b>${v}</b></div>`;
+    return `<div class="card pad vo-rep"><b>Report: ${nome}</b>
+      <div class="vo-bars">${days.map((y, k) => `<button class="${k === i ? 'on' : ''}" data-a="voDay" data-n="${days.length - 1 - k}" aria-label="${IM.fmtDay(y.d)}: ${y.n} ingressi"><i style="height:${Math.round(y.n / max * 78)}%"></i><small>${+y.d.slice(8)}</small></button>`).join('')}</div>
+      ${riga('Ingressi', x.n)}${riga('Con un account', x.a)}${riga('Tempo medio nell\'app', x.n && x.s ? dura(x.s / x.n) : '—')}${riga('Tempo di tutti insieme', x.s ? dura(x.s) : '—')}${riga('Nuovi iscritti', x.new)}${riga('Prenotazioni fatte', x.bk)}</div>`;
+  };
+  IM.A.voDay = (el) => { giorno = +el.dataset.n; IM.sfx('click'); const b = IM.$('#vo-stats'); if (b) b.innerHTML = inner(); };
   const inner = () => {
     if (err) return `<p class="muted small">Contatore non disponibile: ${IM.esc(err)}</p>`;
     if (!st) return '<p class="muted small">Conto le persone…</p>';
     const days = st.days || [], n = (k) => (days[days.length - 1 - k] || {}).n || 0, week = days.slice(-7).reduce((t, x) => t + x.n, 0);
-    return `<div class="kpis"><div class="vo-on ${st.online ? 'live' : ''}"><b>${IM.fmtNum(st.online)}</b><small>online adesso${st.online ? ` · ${st.onlineAcct} con account` : ''}</small></div><div><b>${IM.fmtNum(st.today)}</b><small>ingressi oggi${st.today ? ` · ${st.todayAcct} con account` : ''}</small></div><div><b>${IM.fmtNum(week)}</b><small>ultimi 7 giorni · ieri ${IM.fmtNum(n(1))}</small></div><div><b>${IM.fmtNum(st.total)}</b><small>ingressi in tutto</small></div></div>
+    return `<div class="kpis"><div class="vo-on ${st.online ? 'live' : ''}"><b>${IM.fmtNum(st.online)}</b><small>online adesso${st.online ? ` · ${st.onlineAcct} con account` : ''}</small></div><div><b>${IM.fmtNum(st.today)}</b><small>ingressi oggi${st.today ? ` · ${st.todayAcct} con account` : ''}</small></div><div><b>${IM.fmtNum(week)}</b><small>ultimi 7 giorni · ieri ${IM.fmtNum(n(1))}</small></div><div><b>${IM.fmtNum(st.total)}</b><small>ingressi in tutto</small></div></div>${report(days)}
       <p class="tiny muted">${ON() ? 'Numeri indicativi, si aggiornano da soli. Li vedi solo tu e i tuoi ingressi non contano.' : 'Demo: numeri inventati.'}</p>`;
   };
   const load = async () => {
     at = Date.now();
-    if (!ON()) { st = { online: 3, onlineAcct: 2, today: 41, todayAcct: 18, total: 1260, days: [22, 30, 27, 35, 44, 51, 38, 29, 33, 40, 47, 58, 52, 41].map((n) => ({ n })) }; return; }
+    if (!ON()) { st = { online: 3, onlineAcct: 2, today: 41, todayAcct: 18, total: 1260, days: [22, 30, 27, 35, 44, 51, 38, 29, 33, 40, 47, 58, 52, 41].map((n, k) => ({ n, d: IM.addDays(IM.today(), k - 13), a: Math.round(n * .4), s: n * (150 + k * 9), new: k % 4, bk: k % 3 })) }; return; }
     const { data, error } = await IM.cloud.sb.rpc('visit_stats');
     if (error) err = error.message; else { st = data; err = ''; }
     const b = IM.$('#vo-stats'); if (b) b.innerHTML = inner();
@@ -3691,7 +3704,7 @@ window.IM = window.IM || {};
     const id = el.dataset.id;
     IM.modal(`<h3>Segnala questa foto</h3><p class="muted">Il Capitano di InkyRoad la controllerà. Grazie per tenere pulita la mappa!</p>
       <form data-form="report" class="form"><input type="hidden" name="wid" value="${IM.esc(id)}">
-      <label class="fld"><span>Motivo</span><select name="reason"><option>Non è un tatuaggio fatto in questo studio</option><option>Contenuto inappropriato</option><option>Foto rubata a un altro artista</option><option>Altro</option></select></label>
+      <label class="fld"><span>Motivo</span><select name="reason"><option>Si vede una persona con meno di 18 anni</option><option>Ci sono io e non ho dato il permesso</option><option>Non è un tatuaggio fatto in questo studio</option><option>Contenuto inappropriato</option><option>Foto rubata a un altro artista</option><option>Altro</option></select></label>
       <button class="btn primary big" type="submit">${IM.ico('flag')} Invia segnalazione</button></form>`, { cls: 'narrow' });
   };
   IM.F.report = (f) => {
@@ -3946,7 +3959,7 @@ window.IM = window.IM || {};
         <label class="fld"><span>Come ti chiami?</span><input name="name" required maxlength="40" placeholder="Es. Giulia" autofocus></label>
         <label class="fld"><span>Email</span><input name="email" type="email" required placeholder="nome@esempio.it" autocomplete="off"></label>
         <label class="fld"><span>Password</span><input name="pw" type="password" required minlength="6" placeholder="Almeno 6 caratteri" autocomplete="new-password"></label>
-        <label class="check"><input type="checkbox" name="ok" required><span>Accetto i termini e l'informativa privacy</span></label>
+        ${IM.reg.spunte()}
         <button class="btn primary big" type="submit">${IM.ico('check')} Crea account gratis</button>
       </form>
       <div class="or"><span>oppure</span></div>
@@ -4249,7 +4262,8 @@ window.IM = window.IM || {};
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
       ${IM.push ? IM.push.row() : ''}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
-      <p class="tiny muted"><b>InkyRoad 1.4</b></p>
+      ${IM.reg.link()}
+      <p class="tiny muted"><b>InkyRoad 1.5</b></p>
     </div>`;
   IM.dashSettings = settings;
   IM.IN.soundSw = (el) => { IM.soundOn = el.checked; S.game.sound = el.checked; IM.save(); IM.renderChrome(); IM.sfx('pop'); };
@@ -4860,7 +4874,7 @@ window.IM = window.IM || {};
       <div class="kv"><span>Indirizzo</span><b>${IM.esc(d.address)}, ${IM.esc(d.cap)} ${IM.esc(IM.paesi.of(d))}</b></div><div class="kv"><span>P.IVA</span><b>${IM.esc(d.piva)}</b></div>
       <div class="kv"><span>Orari</span><b>${d.hours.days.map((x) => ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'][x - 1]).join(', ')} · ${IM.esc(d.hours.from)}–${IM.esc(d.hours.to)}</b></div>
       <div class="tags">${d.tags.map((t) => h.pill(IM.esc(t), 'orange')).join('')}</div>
-      <label class="check"><input type="checkbox" name="ok" required><span>Confermo che i dati sono veri e che lo studio rispetta le norme igienico-sanitarie</span></label>`;
+      <label class="check"><input type="checkbox" name="ok" required><span>I dati sono veri e lo studio ha le autorizzazioni e rispetta le norme igieniche. Di foto, prezzi, appuntamenti e lavori dello studio rispondo io, non InkyRoad.</span></label>${IM.reg.link()}`;
     IM.modal(`<h3>${IM.ico('flag')} Registra il tuo studio</h3>${prog}${err ? `<div class="note red">${IM.ico('info')} <span>${err}</span></div>` : ''}
       <form data-form="wz" class="form" novalidate>${body}
       <div class="row-btns">${st > 0 ? `<button type="button" class="btn" data-a="wzBack">${IM.ico('back')} Indietro</button>` : '<span></span>'}<button class="btn primary big" type="submit">${st < 3 ? 'Avanti ' + IM.ico('chevron') : IM.ico('send') + ' Invia la richiesta'}</button></div></form>`, { cls: 'wizard' });
@@ -5233,7 +5247,7 @@ window.IM = window.IM || {};
         ${bk.mv ? `<button class="btn primary big block" data-a="bkMoveGo">${IM.ico('check')} Proponi questo orario</button><p class="tiny muted center">Lo studio lo deve confermare.</p>` : `<label class="fld"><span>Due righe sulla tua idea (facoltativo)</span><textarea data-in="bkNote" rows="2" maxlength="300" placeholder="Es. una rondine fineline sul polso, 5 cm">${IM.esc(bk.note)}</textarea></label>
         <div class="fld" id="bk-eta"><span>Quanti anni hai? *</span><div class="seg"><button class="${bk.minor === false ? 'on' : ''}" data-a="bkEta" data-v="">18 o più</button><button class="${bk.minor ? 'on' : ''}" data-a="bkEta" data-v="1">Meno di 18</button></div>${bk.minor ? '<small class="muted">Lo studio vede che hai meno di 18 anni: ti dirà se può farlo e chi deve venire con te.</small>' : ''}</div>
         <button class="btn primary big block" data-a="bkConfirm">${IM.ico('check')} Prenota questo orario</button>
-        <p class="tiny muted center">Lo studio riceve la richiesta e la conferma. Puoi spostarla o annullarla dalla tua Agenda.</p>`}`;
+        <p class="tiny muted center">Lo studio riceve la richiesta e la conferma. Puoi spostarla o annullarla dalla tua Agenda.<br>L'accordo è tra te e lo studio: InkyRoad vi mette solo in contatto. <button type="button" class="link in" data-a="regApri" data-k="regole">Regole</button></p>`}`;
     }
     return html;
   }
@@ -5617,6 +5631,122 @@ window.IM = window.IM || {};
       });
     }
   };
+})(window.IM);
+
+})();
+/* js/regole.js */
+;(function () {
+/* InkyRoad: regole d'uso, informativa privacy e consensi.
+   - IM.reg.apri('regole' | 'privacy'): il testo si legge sopra tutto il resto, senza chiudere il modulo che si stava compilando.
+     Funziona anche da fuori: https://inkyroad.com/inkmap/?leggi=privacy
+   - chi si registra accetta con due spunte; chi aveva già l'account le trova al primo ingresso (tabella consents, supabase/privacy.sql);
+   - ogni foto che si carica passa da «Prima di caricare»: è mia o ho il permesso, niente minorenni.
+   Se cambia la sostanza dei testi si cambia VERS: l'app richiede l'accettazione a tutti.
+   ATTENZIONE: testi standard scritti senza un avvocato. */
+'use strict';
+(function (IM) {
+  const R = IM.reg = {}, S = IM.S, esc = (x) => IM.esc(x);
+  R.VERS = '2026-12-28';
+  // chi gestisce l'app: per legge l'informativa deve dire chi è
+  R.CHI = { nome: '', dove: '', mail: 'info@inkyroad.com' };
+  // finché manca il nome l'informativa privacy non si mostra e non si chiede di averla letta. Quando si scrive il nome
+  // compare da sola: in quel momento va cambiata anche VERS, così tutti la accettano, e rimesso il link nel sito (sito/index.html)
+  const PV = !!R.CHI.nome;
+  const chi = () => (R.CHI.nome ? `<b>${esc(R.CHI.nome)}</b>${R.CHI.dove ? ', ' + esc(R.CHI.dove) : ''}` : 'il gestore di InkyRoad') + `, email <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>`;
+
+  const REGOLE = () => [
+    ['In breve', `<ul><li>Chi pubblica qualcosa ne è responsabile.</li><li><b>Niente foto di minorenni</b>, mai, neanche con il permesso dei genitori.</li><li>L'appuntamento è un accordo tra te e lo studio: InkyRoad mette solo in contatto.</li><li>Se vedi qualcosa che non va, segnalalo: lo controlliamo e, se serve, lo togliamo.</li></ul>`],
+    ['1. Che cos\'è InkyRoad', `<p>InkyRoad è una mappa di studi, tatuatori, piercer, negozi e convention. Non è uno studio, non fa tatuaggi o piercing, non vende materiale e non prende soldi per gli appuntamenti. È gestita da ${chi()}. È una versione di prova: qualcosa può non funzionare o cambiare.</p>`],
+    ['2. Il tuo account', '<p>Per creare un account devi avere almeno 14 anni e dare dati veri. L\'account è personale: tieni la password per te. Puoi eliminarlo quando vuoi dal Profilo.</p>'],
+    ['3. Quello che pubblichi', `<p>Foto, testi, messaggi, prezzi, orari, annunci, disegni: <b>ne risponde chi li pubblica</b>, non InkyRoad. Pubblicando dichiari che:</p><ul><li>il contenuto è tuo oppure hai il permesso di usarlo;</li><li>chi si riconosce nella foto è d'accordo, e il cliente tatuato ti ha dato il suo consenso;</li><li>è vero e non offende, non inganna, non viola la legge.</li></ul><p>Il contenuto resta tuo. Dai a InkyRoad solo il permesso gratuito di mostrarlo nell'app finché non lo togli. Se per un tuo contenuto qualcuno chiede dei danni a InkyRoad, ne rispondi tu.</p>`],
+    ['4. Minorenni', `<p><b>È vietato pubblicare foto o video in cui si vede una persona con meno di 18 anni</b>, o un suo tatuaggio o piercing, anche se i genitori sono d'accordo. Vale per tutti: clienti, studi, negozi, scuole e convention.</p><p>Queste foto si tolgono appena ce ne accorgiamo o vengono segnalate, e l'account può essere chiuso. I casi gravi si denunciano alle autorità.</p>`],
+    ['5. Appuntamenti', `<p>Quando prenoti, l'accordo è <b>solo tra te e lo studio</b> (o il tatuatore o piercer). InkyRoad non ne fa parte e non risponde di orari, ritardi, annullamenti, prezzi, acconti, qualità del lavoro o conseguenze sulla salute.</p><p>Lo studio è responsabile di autorizzazioni, igiene, consenso informato e controllo dell'età con un documento. Chi ha meno di 18 anni deve dirlo quando prenota: decide lo studio, secondo la legge, se il lavoro si può fare e chi deve essere presente.</p><p>Chi segna in agenda un cliente che non usa l'app deve avvisarlo e scrivere solo quello che serve.</p>`],
+    ['6. Salute e curiosità', '<p>Consigli sulla cura del tatuaggio, storie e curiosità servono a informare e non sostituiscono un medico. Se qualcosa non va, chiama lo studio o il medico.</p>'],
+    ['7. Negozi, Isola del Tesoro e convention', '<p>Vendite e annunci sono accordi tra chi vende e chi compra. Chi vende risponde di prodotto, prezzo, garanzia, consegna e tasse; chi compra materiale per tatuare risponde di come lo usa. Le convention le organizzano altri: controlla sempre date, orari e biglietti con l\'organizzatore.</p>'],
+    ['8. Dobloni e contest', '<p>I dobloni sono un gioco: non sono soldi, non si comprano e non si cambiano con denaro. Chi bara può essere escluso.</p>'],
+    ['9. Segnalazioni', `<p>Usa «Segnala» sotto le foto oppure scrivi a <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>, dicendo che cosa e dove. Controlliamo e, se il contenuto viola la legge o queste regole, lo togliamo. Possiamo sospendere o chiudere un account. Se pensi che abbiamo sbagliato, scrivici: una persona ricontrolla.</p>`],
+    ['10. Di che cosa rispondiamo', '<p>InkyRoad ospita contenuti scritti da altri e non li controlla tutti prima. Nei limiti permessi dalla legge, non rispondiamo dei contenuti degli utenti, degli accordi presi tra loro, né di interruzioni o errori dell\'app. Niente in queste regole toglie i diritti che la legge ti dà come consumatore, o esclude la nostra responsabilità per dolo o colpa grave e per i contenuti illegali che conosciamo e non togliamo.</p>'],
+    ['11. Cambiamenti e legge', '<p>Se le regole cambiano in modo importante te lo chiediamo di nuovo nell\'app. Vale la legge italiana. Se sei un consumatore, il giudice è quello del posto dove abiti.</p>']
+  ];
+  const PRIVACY = () => [
+    ['In breve', `<ul><li>Usiamo i tuoi dati solo per far funzionare l'app. Niente pubblicità e niente vendita dei dati.</li><li>La tua email la vede solo il proprietario di InkyRoad, salvo che tu scelga di mostrarla.</li><li>La tua posizione resta sul tuo telefono.</li><li>Puoi cancellare tutto dal Profilo.</li></ul>`],
+    ['1. Chi tratta i dati', `<p>Il titolare è ${chi()}. Scrivi lì per qualsiasi domanda sui tuoi dati.</p>`],
+    ['2. Quali dati e perché', `<ul><li><b>Account:</b> nome, email, password (cifrata: non la vede nessuno), tipo di account, foto se la metti, regole accettate e data. Servono a darti il servizio.</li><li><b>Appuntamenti, richieste e chat:</b> giorno, ora, idea, messaggi, foto di riferimento e, se è così, che hai meno di 18 anni. Servono a farti parlare con lo studio. Non scrivere dati sulla salute: parlane di persona.</li><li><b>Contenuti pubblici:</b> schede, lavori, post, annunci, social e contatti che scegli di mostrare.</li><li><b>Verifiche:</b> partita IVA e telefono di chi registra uno studio, foto dell'attestato di chi impara a tatuare. Servono a evitare iscrizioni false.</li><li><b>Gioco:</b> dobloni, timbri, preferiti, voti, inviti.</li><li><b>Avvisi sul telefono:</b> solo se li accendi, il codice che serve a mandarteli.</li><li><b>Statistiche:</b> quante persone entrano e per quanto tempo, e quante volte si apre un negozio. Sono somme, senza nomi: usiamo un codice a caso che si cancella dopo circa un giorno.</li></ul><p>Le basi sono il servizio che ci chiedi (account, appuntamenti, chat), il tuo consenso (avvisi, fotocamera, posizione, contatti mostrati), gli obblighi di legge e il nostro interesse a tenere l'app sicura e a capire quanto si usa.</p>`],
+    ['3. Chi li vede', `<p>Schede e lavori li vedono tutti. Appuntamenti, richieste e chat li vedono solo tu, lo studio o il tatuatore, le persone del suo staff che ha autorizzato e, per assistenza o sicurezza, il proprietario di InkyRoad e i suoi moderatori. L'email la vede solo il proprietario. Lo studio usa i tuoi dati anche per conto suo, per esempio per il consenso informato: per quello risponde lui.</p>`],
+    ['4. Con quali servizi', `<ul><li><b>Supabase</b>: database, accessi e foto, su server in Irlanda (Unione Europea).</li><li><b>GitHub</b> ospita le pagine; <b>jsDelivr</b> e <b>Google Fonts</b> danno un pezzo di programma e un carattere di scrittura. Vedono il tuo indirizzo internet (IP).</li><li><b>OVHcloud</b>: la nostra posta.</li><li><b>Apple, Google o Mozilla</b> consegnano gli avvisi sul telefono, se li accendi.</li></ul><p>Alcuni sono negli Stati Uniti o hanno sede lì: il passaggio dei dati si basa sulle garanzie previste dalle norme europee. WhatsApp, Maps e i social si aprono solo se li tocchi, con le loro regole.</p>`],
+    ['5. Sul tuo telefono', '<p>Non usiamo cookie di pubblicità o di profilazione. Salviamo sul telefono solo quello che serve: l\'accesso, le tue scelte, il gioco e la città o posizione che hai indicato. La fotocamera si accende solo per leggere un QR o fare una foto.</p>'],
+    ['6. Per quanto tempo', '<p>Finché hai l\'account. Se lo elimini, spariscono profilo, foto, contenuti, chat e appuntamenti. Nelle copie di sicurezza possono restare per un breve periodo. Teniamo più a lungo solo quello che serve per legge o per difenderci in una causa. La foto dell\'attestato si cancella dopo la verifica.</p>'],
+    ['7. Minorenni', '<p>L\'account è per chi ha almeno 14 anni. Non si possono pubblicare foto di persone con meno di 18 anni: se ne vedi una, segnalala e la togliamo.</p>'],
+    ['8. I tuoi diritti', `<p>Puoi chiedere di vedere, correggere, cancellare o ricevere i tuoi dati, limitarne l'uso, opporti e ritirare un consenso quando vuoi. Scrivi a <a href="mailto:${R.CHI.mail}" data-keep="1">${R.CHI.mail}</a>: rispondiamo entro un mese. Vale anche se sei in una foto e non hai un account. Puoi fare reclamo al Garante per la protezione dei dati personali (garanteprivacy.it).</p><p>Nome, email e password servono per avere l'account; il resto è facoltativo. Nessuna decisione importante su di te è presa da un computer da solo.</p>`]
+  ];
+  R.testi = Object.assign({ regole: ['Regole d\'uso', REGOLE] }, PV ? { privacy: ['Informativa privacy', PRIVACY] } : {});
+
+  /* ---------- il foglio sopra a tutto ---------- */
+  let box = null, prima = null;
+  const foglio = (html, chiudi) => {
+    if (!box) { box = document.createElement('div'); box.id = 'carta'; document.body.appendChild(box); }
+    if (!box.classList.contains('open')) prima = document.activeElement;
+    box.innerHTML = `<div class="carta-in" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`; box.classList.add('open'); box.onclick = chiudi ? (e) => { if (e.target === box) chiudi(); } : null;
+    box.firstChild.focus({ preventScroll: true });
+  };
+  const via = () => { if (!box) return; box.classList.remove('open'); box.innerHTML = ''; if (prima && prima.isConnected) prima.focus({ preventScroll: true }); };
+  let leggo = false, sotto = null; // sotto: il foglio che c'era prima (accettazione o foto), da rimettere quando si finisce di leggere
+  const indietro = () => { leggo = false; if (sotto) { const h = sotto; sotto = null; box.innerHTML = h; box.onclick = null; box.firstChild.focus({ preventScroll: true }); } else via(); };
+  R.apri = (k) => {
+    const [t, f] = R.testi[k] || R.testi.regole, altro = k === 'privacy' ? 'regole' : 'privacy';
+    if (!leggo && box && box.classList.contains('open')) sotto = box.innerHTML;
+    leggo = true;
+    foglio(`<h3>${t}</h3><div class="carta-txt"><p class="muted small">Versione del ${esc(IM.cal.long(R.VERS))} ${R.VERS.slice(0, 4)}</p>${f().map(([h, x]) => `<h4>${h}</h4>${x}`).join('')}${R.testi[altro] ? `<p><button class="link" data-a="regApri" data-k="${altro}">Leggi anche: ${R.testi[altro][0]}</button></p>` : ''}</div><button class="btn primary big block" data-a="regChiudi">${IM.ico('check')} Ho letto, chiudi</button>`, indietro);
+  };
+  IM.A.regApri = (el) => { IM.sfx('pop'); R.apri(el.dataset.k); };
+  IM.A.regChiudi = () => { IM.sfx('click'); indietro(); };
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && box && box.classList.contains('open') && box.onclick) { e.stopPropagation(); box.onclick({ target: box }); } }, true);
+  const L = (k, t) => `<button type="button" class="link in" data-a="regApri" data-k="${k}">${t}</button>`;
+  R.link = () => `<p class="reg-link">${PV ? L('privacy', 'Privacy') + ' · ' : ''}${L('regole', 'Regole d\'uso')}</p>`;
+  // le due spunte: tenute separate perché sono due cose diverse
+  R.spunte = () => `<div class="check"><label><input type="checkbox" name="ok" required><span>Ho almeno 14 anni e accetto le regole d'uso.${PV ? ' Ho letto l\'informativa privacy.' : ''}</span></label></div>
+    <div class="check"><label><input type="checkbox" name="ok2" required><span>Rispondo io di quello che pubblico e degli appuntamenti che prendo. <b>Non metto foto di minorenni.</b></span></label></div>${R.link()}`;
+
+  /* ---------- chi aveva già l'account ---------- */
+  const chiedi = () => {
+    foglio(`<h3>Le regole di bordo</h3><p>Abbiamo scritto le regole d'uso${PV ? ' e l\'informativa privacy' : ''}. Per continuare serve il tuo sì.</p><form data-form="regSi" class="form">${R.spunte()}<button class="btn primary big" type="submit">${IM.ico('check')} Accetto e continuo</button></form><button class="link center" data-a="regEsci">Non accetto: esci dall'account</button><p class="tiny muted center">Vuoi eliminare l'account senza accettare? Scrivi a ${R.CHI.mail}.</p>`, null);
+  };
+  IM.F.regSi = async (f, ev, form) => {
+    const b = form.querySelector('[type=submit]'); b.disabled = true;
+    const { error } = await IM.cloud.sb.rpc('accept_terms', { p_v: R.VERS });
+    if (error) { b.disabled = false; IM.toast('Non sono riuscito a salvare. Controlla la connessione e riprova.', 'info'); return; }
+    IM.sfx('level'); via();
+  };
+  IM.A.regEsci = () => { via(); IM.A.logout(); };
+  R.start = async () => {
+    const C = IM.cloud, u = C && C.on && C.user; if (!u || IM.tourMode) return;
+    const { data, error } = await C.sb.rpc('has_terms', { p_v: R.VERS });
+    if (error) { console.warn('InkyRoad: regole', error.message); return; } // il database non risponde: si richiede al prossimo ingresso
+    if (data === true) return;
+    // si è appena registrato e le ha accettate nel modulo: lo scrivo nel database
+    if ((u.user_metadata || {}).terms === R.VERS) { const r = await C.sb.rpc('accept_terms', { p_v: R.VERS }); if (!r.error) return; }
+    chiedi();
+  };
+
+  /* ---------- prima di caricare una foto ---------- */
+  document.addEventListener('change', (e) => {
+    const el = e.target; if (!el || el.type !== 'file' || !el.files || !el.files.length || el._ok) return;
+    if (el.name === 'shot' || (el.name === 'photo' && !el.dataset.ch)) return; // schermate per l'assistenza e attestati: non si pubblicano
+    e.stopImmediatePropagation(); e.preventDefault();
+    const priv = el.name === 'ref', n = el.files.length;
+    foglio(`<h3>${priv ? 'Prima di mandare la foto' : n > 1 ? 'Prima di caricare le foto' : 'Prima di caricare la foto'}</h3>
+      <ul class="carta-si"><li>${IM.ico('check')}<span>${priv ? 'Posso usare questa foto e mandarla allo studio.' : 'È mia, oppure ho il permesso di chi l\'ha fatta.'}</span></li>${priv ? '' : `<li>${IM.ico('check')}<span>Chi si vede o si riconosce è d'accordo.</span></li>`}<li>${IM.ico('x')}<span><b>Non si vede nessuno con meno di 18 anni.</b></span></li></ul>
+      <p class="muted small">Di quello che ${priv ? 'mandi' : 'pubblichi'} rispondi tu. ${L('regole', 'Leggi le regole')}</p>
+      <button class="btn primary big block" data-a="fotoSi">${IM.ico('check')} Confermo</button><button class="btn block" data-a="fotoNo">Annulla</button>`, null);
+
+    R._foto = el;
+  }, true);
+  const fine = (si) => { const el = R._foto; R._foto = null; via(); if (!el) return; if (!si) { el.value = ''; return; } el._ok = true; el.dispatchEvent(new Event('change', { bubbles: true })); el._ok = false; };
+  IM.A.fotoSi = () => { IM.sfx('click'); fine(true); };
+  IM.A.fotoNo = () => { IM.sfx('click'); fine(false); };
+
+  // indirizzo con ?leggi=privacy oppure ?leggi=regole
+  const q = new URLSearchParams(location.search).get('leggi'); if (R.testi[q]) window.addEventListener('load', () => setTimeout(() => R.apri(q), 300));
 })(window.IM);
 
 })();
@@ -7367,14 +7497,14 @@ IM.cercaVai = (o) => {
   CT.dashBlock = (s) => {
     if (!s) return '';
     const list = prods(s).slice().sort((a, b) => (CT.isDeal(b) - CT.isDeal(a)) || (b.t - a.t));
-    const deals = list.filter(CT.isDeal).length;
+    const deals = list.filter(CT.isDeal).length, vis = IM.visite.of(s), prodV = list.reduce((t, p) => t + (vis[p.id] || 0), 0);
     let html = h().sec('🛒 Il tuo catalogo', `<small class="muted">${list.length}/${MAX}</small>`);
-    html += `<div class="kpis"><div><b>${list.length}</b><small>prodotti</small></div><div class="${deals ? 'gold' : ''}"><b>${deals}</b><small>in offerta</small></div><div><b>${s.orders || 0}</b><small>contatti da InkyRoad</small></div></div>`;
+    html += `<div class="kpis"><div><b>${list.length}</b><small>prodotti</small></div><div class="${deals ? 'gold' : ''}"><b>${deals}</b><small>in offerta</small></div><div><b>${s.orders || 0}</b><small>contatti da InkyRoad</small></div><div><b>${vis[''] || 0}</b><small>visite alla scheda</small></div><div><b>${prodV}</b><small>prodotti aperti</small></div></div><p class="tiny muted">Visite degli ultimi 30 giorni. Le tue non contano.</p>`;
     html += `<button class="btn primary big block" data-a="prNew" data-sid="${s.id}">${IM.ico('plus')} Aggiungi un prodotto</button>`;
     html += `<p class="tiny muted">Scegli il prodotto già pronto, scatta la foto e metti il prezzo: è fatto. Metti un prezzo scontato e, dal -${HOT}% in su, l'offerta <b>lampeggia</b> a tutti i tatuatori.</p>`;
     html += list.length ? `<div class="pr-rows">${list.map((p) => {
       const pct = CT.pct(p);
-      return `<div class="pr-row ${pct ? 'deal' : ''}"><span class="pr-th">${CT.art(p)}</span><span class="pr-rt"><b>${esc(p.name)}</b><small>${pct ? `<s>${eur(p.was)}</s> ` : ''}<b>${eur(p.price)}</b>${pct ? ` · <i class="pr-badge sm">-${pct}%</i>` : ''} · ${esc(p.cat)}</small></span>
+      return `<div class="pr-row ${pct ? 'deal' : ''}"><span class="pr-th">${CT.art(p)}</span><span class="pr-rt"><b>${esc(p.name)}</b><small>${pct ? `<s>${eur(p.was)}</s> ` : ''}<b>${eur(p.price)}</b>${pct ? ` · <i class="pr-badge sm">-${pct}%</i>` : ''} · ${esc(p.cat)}${vis[p.id] ? ` · 👁 ${vis[p.id]}` : ''}</small></span>
         <button class="btn sm ${pct ? '' : 'primary'}" data-a="prSale" data-sid="${s.id}" data-id="${p.id}">${pct ? 'Offerta' : '🔥 Sconto'}</button>
         <button class="icon-btn sm" data-a="prEdit" data-sid="${s.id}" data-id="${p.id}" aria-label="Modifica">${IM.ico('edit')}</button>
         <button class="icon-btn sm" data-a="prDel" data-sid="${s.id}" data-id="${p.id}" aria-label="Elimina">${IM.ico('trash')}</button></div>`;
@@ -12726,12 +12856,12 @@ IM.cercaVai = (o) => {
   };
   C.afterStart = () => {
     bootUI(null);
-    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.4';
+    const sp = IM.$('.sp-note'); if (sp) sp.textContent = 'InkyRoad 1.5';
     let after = null; try { after = sessionStorage.getItem('inkmap.after'); sessionStorage.removeItem('inkmap.after'); } catch (e) { /* niente */ }
     if (after) { const sp2 = IM.$('#splash'); if (sp2) sp2.remove(); setTimeout(() => { IM.root('me'); if (IM.isMobile()) IM.setSheet('full'); }, 200); }
     if (after === 'welcome') setTimeout(welcome, 600);
     uiReady = true;
-    IM.volto.start();
+    IM.volto.start(); IM.reg.start();
     if (recovering || urlAuth.error) { const sp3 = IM.$('#splash'); if (sp3) sp3.remove(); }
     if (recovering) setTimeout(() => newPwModal(true), 500);
     else if (urlAuth.error) setTimeout(linkBad, 500);
@@ -13215,7 +13345,7 @@ IM.cercaVai = (o) => {
       <label class="fld"><span>Email</span><input name="email" type="email" required autocomplete="email" inputmode="email" autocapitalize="off" placeholder="nome@esempio.it"></label>
       <label class="fld"><span>Password</span><input name="pw" type="password" required minlength="6" autocomplete="new-password" placeholder="Almeno 6 caratteri"></label>
       <p class="tiny muted">${IM.ico('shield', 'tiny')} La tua email non la vede nessun altro utente. La vede solo il proprietario di InkyRoad, per aiutarti se c'è un problema. La password non la vede nessuno.</p>
-      <label class="check"><input type="checkbox" name="ok" required><span>Accetto che il proprietario di InkyRoad possa vedere la mia email per assistenza, e ho capito che è una versione di prova: i miei dati servono solo per provare l'app.</span></label>
+      ${IM.reg.spunte()}
       <p class="form-err" id="auth-err" role="alert"></p>
       <button class="btn primary big" type="submit">${IM.ico('check')} Crea il mio account</button>
     </form>` : `<form data-form="cloudIn" class="form auth-form">
@@ -13244,7 +13374,7 @@ IM.cercaVai = (o) => {
     if (name.length < 2) return authErr('Scrivi il tuo nome (almeno 2 lettere).');
     if (pw.length < 6) return authErr('La password deve avere almeno 6 caratteri.');
     authBusy(form, true, 'Creo l\'account…');
-    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: Object.assign({ name, kind }, IM.qr && IM.qr.ref() ? { ref: IM.qr.ref() } : {}, IM.qr && IM.qr.inviter() ? { inv: IM.qr.inviter() } : {}), emailRedirectTo: here() } });
+    const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: Object.assign({ name, kind, terms: IM.reg.VERS }, IM.qr && IM.qr.ref() ? { ref: IM.qr.ref() } : {}, IM.qr && IM.qr.inviter() ? { inv: IM.qr.inviter() } : {}), emailRedirectTo: here() } });
     authBusy(form, false);
     if (error) return authErr(errText(error));
     if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) return authErr('C\'è già un account con questa email: prova ad accedere.');
@@ -16846,6 +16976,31 @@ window.IM.POPOLI = [
   IM.A.pgNegozio = (el) => {
     const r = IM.role(); if (r === 'shop') return IM.A.shopEdit(); el.dataset.k = 'shop'; if (r === 'visitor') return IM.A.joinAs(el);
     IM.modal(`<div class="modal-hero emoji">📦</div><h3 class="center">Il negozio ha un account suo</h3><p>Questo account è da <b>${esc(IM.ROLE_LABEL[r] || 'utente').toLowerCase()}</b>. Per vendere ai tatuatori serve un account da negozio, con un'altra email:</p><ol class="pg-steps"><li>esci da questo account</li><li>tocca «Iscriviti ora» e scegli <b>Negozio</b></li><li>crea la scheda: il Capitano la approva e i tatuatori ti trovano</li></ol><p class="tiny muted">Questo account resta com'è, con i tuoi dobloni: ci rientri quando vuoi.</p><button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
+  };
+})(window.IM);
+
+})();
+/* js/visite.js */
+;(function () {
+/* InkyRoad: quante volte i professionisti aprono la scheda di un negozio e i suoi prodotti. Solo numeri, nessun nome.
+   Una visita conta una volta per ogni apertura dell'app. Il negozio non conta se stesso. Database: supabase/privacy.sql */
+'use strict';
+(function (IM) {
+  const VI = IM.visite = {}, ON = () => !!(IM.cloud && IM.cloud.on), visti = new Set(), st = {};
+  const segna = (sid, item) => {
+    const s = IM.pro.get(sid), k = sid + '|' + item; if (!s || visti.has(k) || IM.role() === 'visitor' || (s.ownerId && s.ownerId === IM.userId())) return; visti.add(k);
+    if (ON()) IM.cloud.sb.rpc('shop_seen', { p_shop: sid, p_item: item }).then(({ error }) => { if (error) console.warn('InkyRoad: visite', error.message); });
+    else { const v = s.views = s.views || {}; v[item] = (v[item] || 0) + 1; IM.save(); }
+  };
+  const apri = IM.A.prOpen; IM.A.prOpen = (el, ev) => { apri(el, ev); segna(el.dataset.sid, el.dataset.id); };
+  const V = IM.V.shop, ent = V.enter; V.enter = function (p, back) { if (ent) ent.call(this, p, back); if (!back) segna(p.id, ''); };
+  VI.of = (s) => {
+    if (!ON()) return s.views || {};
+    const x = st[s.id]; if (!x || Date.now() - x.at > 60000) {
+      st[s.id] = { at: Date.now(), v: x ? x.v : null };
+      IM.cloud.sb.rpc('shop_stats', { p_shop: s.id }).then(({ data, error }) => { if (error) { console.warn('InkyRoad: visite', error.message); return; } st[s.id].v = data || {}; if (!x || JSON.stringify(x.v) !== JSON.stringify(data)) IM.refresh(); });
+    }
+    return st[s.id].v || {};
   };
 })(window.IM);
 
