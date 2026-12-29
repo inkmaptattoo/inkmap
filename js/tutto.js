@@ -1,4 +1,4 @@
-/* InkyRoad 20270208: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270209: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -3002,6 +3002,7 @@ window.IM = window.IM || {};
     if (IM.push) IM.push.init();
     if (IM.coins) IM.coins.start(); // dobloni rimasti in fila perché mancava la rete
     if (IM.cap) IM.cap.start(); // il mio pirata e la mia nave
+    if (IM.ciu) setTimeout(() => IM.ciu.start().catch((e) => console.warn('InkyRoad: ciurma', e && e.message)), 2500);
     // il carattere antico delle scritte sulla mappa non serve per partire: arriva dopo
     setTimeout(() => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap'; document.head.appendChild(l); }, 300);
   };
@@ -3722,7 +3723,7 @@ window.IM = window.IM || {};
       const top3 = works.slice(0, 3), mineA = !!IM.myArtist() && IM.myArtist().id === a.id;
       let html = `${IM.qr ? IM.qr.artistWelcome(id) : ''}<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
-        <div class="tags center">${a.guest ? h.pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${a.years && (a.kind === 'piercer' || !(IM.cloud && IM.cloud.on)) ? h.pill(a.years + (a.years === 1 ? ' anno' : ' anni') + ' di esperienza') : ''}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
+        <div class="tags center">${a.guest ? h.pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${a.years && (a.kind === 'piercer' || !(IM.cloud && IM.cloud.on)) ? h.pill(a.years + (a.years === 1 ? ' anno' : ' anni') + ' di esperienza') : ''}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}${IM.ciu.pill(a.id)}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Tatuatore guest${a.from ? ' · ' + IM.esc(a.from) : ''}</p>`}
         ${a.bio ? `<p>${IM.esc(a.bio)}</p>` : ''}${h.tags(a.tags)}</div>${IM.social.row(a)}
         ${mineA ? `<div class="note blue">${IM.ico('eye')} <span>Così ti vedono gli altri.</span><button class="btn small" data-a="mtabGo" data-t="foto">Modifica</button></div>` : ''}
@@ -4263,6 +4264,7 @@ window.IM = window.IM || {};
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
       ${IM.inst ? IM.inst.row() : ''}
       ${IM.push ? IM.push.row() : ''}
+      ${IM.ciu.row()}
       ${IM.sic.row()}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
       ${IM.reg.link()}
@@ -4410,6 +4412,7 @@ window.IM = window.IM || {};
     if (tab === 'home' && stf) html += ST.homeNote(s);
     if (tab === 'home' && !stf) html += IM.startCard(s);
     if (tab === 'home' || tab === 'qr') html += `<button class="btn primary big block qr-showbtn" data-a="qrShow"><span class="qr-mini">${IM.qr.svg(IM.qr.link(sid), 40)}</span> Mostra QR al cliente</button>`;
+    if (tab === 'home' && !(IM.me() || {}).staff) html += IM.ciu.card();
     if (tab === 'home' && IM.tm) html += IM.tm.proBtn();
     if (tab === 'qr') html += IM.qr.studioTab(s);
     if (tab === 'agenda') html += IM.cal.pro({ sid });
@@ -5937,7 +5940,7 @@ window.IM = window.IM || {};
   const PRIVACY = () => [
     ['In breve', `<ul><li>Usiamo i tuoi dati solo per far funzionare l'app. Niente pubblicità e niente vendita dei dati.</li><li>La tua email la vede solo il proprietario di InkyRoad, salvo che tu scelga di mostrarla.</li><li>La tua posizione resta sul tuo telefono.</li><li>Puoi cancellare tutto dal Profilo, oppure da inkyroad.com/elimina-account.</li></ul>`],
     ['1. Chi tratta i dati', `<p>Il titolare è ${chi()}. Scrivi lì per qualsiasi domanda sui tuoi dati.</p>`],
-    ['2. Quali dati e perché', `<ul><li><b>Account:</b> nome, email, password (cifrata: non la vede nessuno), tipo di account, foto se la metti, regole accettate e data. Servono a darti il servizio.</li><li><b>Appuntamenti, richieste e chat:</b> giorno, ora, idea, messaggi, foto di riferimento e, se è così, che hai meno di 18 anni. Servono a farti parlare con lo studio. Non scrivere dati sulla salute: parlane di persona.</li><li><b>Contenuti pubblici:</b> schede, lavori, post, annunci, social e contatti che scegli di mostrare.</li><li><b>Verifiche:</b> partita IVA e telefono di chi registra uno studio, foto dell'attestato di chi impara a tatuare. Servono a evitare iscrizioni false.</li><li><b>Sicurezza:</b> segnalazioni che mandi o che ti riguardano (per una chat anche gli ultimi 12 messaggi), persone che hai bloccato, eventuali sospensioni e il motivo. Servono a proteggere chi usa l'app.</li><li><b>Gioco:</b> dobloni, timbri, preferiti, voti, inviti.</li><li><b>Avvisi sul telefono:</b> solo se li accendi, il codice che serve a mandarteli.</li><li><b>Statistiche:</b> quante persone entrano e per quanto tempo, e quante volte si apre un negozio. Sono somme, senza nomi: usiamo un codice a caso che si cancella dopo circa un giorno.</li></ul><p>Le basi sono il servizio che ci chiedi (account, appuntamenti, chat), il tuo consenso (avvisi, fotocamera, posizione, contatti mostrati), gli obblighi di legge e il nostro interesse a tenere l'app sicura e a capire quanto si usa.</p>`],
+    ['2. Quali dati e perché', `<ul><li><b>Account:</b> nome, email, password (cifrata: non la vede nessuno), tipo di account, foto se la metti, regole accettate e data. Servono a darti il servizio.</li><li><b>Appuntamenti, richieste e chat:</b> giorno, ora, idea, messaggi, foto di riferimento e, se è così, che hai meno di 18 anni. Servono a farti parlare con lo studio. Non scrivere dati sulla salute: parlane di persona.</li><li><b>Contenuti pubblici:</b> schede, lavori, post, annunci, social e contatti che scegli di mostrare.</li><li><b>Verifiche:</b> partita IVA e telefono di chi registra uno studio, foto dell'attestato di chi impara a tatuare. Servono a evitare iscrizioni false.</li><li><b>Sicurezza:</b> segnalazioni che mandi o che ti riguardano (per una chat anche gli ultimi 12 messaggi), persone che hai bloccato, eventuali sospensioni e il motivo. Servono a proteggere chi usa l'app.</li><li><b>Gioco:</b> dobloni, timbri, preferiti, voti, inviti. Se ti iscrivi con il link di qualcuno, teniamo questo collegamento per contare la sua ciurma e dargli i premi: lui vede solo dei numeri, mai chi sei.</li><li><b>Avvisi sul telefono:</b> solo se li accendi, il codice che serve a mandarteli.</li><li><b>Statistiche:</b> quante persone entrano e per quanto tempo, e quante volte si apre un negozio. Sono somme, senza nomi: usiamo un codice a caso che si cancella dopo circa un giorno.</li></ul><p>Le basi sono il servizio che ci chiedi (account, appuntamenti, chat), il tuo consenso (avvisi, fotocamera, posizione, contatti mostrati), gli obblighi di legge e il nostro interesse a tenere l'app sicura e a capire quanto si usa.</p>`],
     ['3. Chi li vede', `<p>Schede e lavori li vedono tutti. Appuntamenti, richieste e chat li vedono solo tu, lo studio o il tatuatore, le persone del suo staff che ha autorizzato e, per assistenza o sicurezza, il proprietario di InkyRoad e i suoi moderatori. L'email la vede solo il proprietario. Chi viene segnalato o bloccato non sa da chi. Lo studio usa i tuoi dati anche per conto suo, per esempio per il consenso informato: per quello risponde lui.</p>`],
     ['4. Con quali servizi', `<ul><li><b>Supabase</b>: database, accessi e foto, su server in Irlanda (Unione Europea).</li><li><b>GitHub</b> ospita le pagine; <b>jsDelivr</b> e <b>Google Fonts</b> danno un pezzo di programma e un carattere di scrittura. Vedono il tuo indirizzo internet (IP).</li><li><b>OVHcloud</b>: la nostra posta.</li><li><b>Apple, Google o Mozilla</b> consegnano gli avvisi sul telefono, se li accendi.</li></ul><p>Alcuni sono negli Stati Uniti o hanno sede lì: il passaggio dei dati si basa sulle garanzie previste dalle norme europee. WhatsApp, Maps e i social si aprono solo se li tocchi, con le loro regole.</p>`],
     ['5. Sul tuo telefono', '<p>Non usiamo cookie di pubblicità o di profilazione. Salviamo sul telefono solo quello che serve: l\'accesso, l\'età che hai dichiarato, le tue scelte, il gioco e la città o posizione che hai indicato. La fotocamera si accende solo per leggere un QR o fare una foto.</p>'],
@@ -11280,10 +11283,9 @@ IM.cercaVai = (o) => {
     }
   };
   QR.inviteBox = () => {
-    setTimeout(async () => { const el = IM.$('#inv-n'); if (!el) return; try { const n = await friends(); const b = IM.$('#inv-n'); if (b) b.textContent = n; } catch (e) { /* niente */ } }, 0);
     return `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🏴‍☠️</span><span><b class="pirate">Porta un amico</b><small>Un amico crea l'account con il tuo link e riceve subito ${NEWBIE} dobloni. Quando torna un secondo giorno, tu ne ricevi <b>${FRIEND}</b>.</small></span></div>
       <div class="qr-link"><input readonly value="${IM.esc(QR.inviteLink())}" aria-label="Il tuo link di invito"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(QR.inviteLink())}">${IM.ico('send')} Copia</button></div>
-      <button class="btn block qr-showbtn" data-a="appQrShow"><span class="qr-mini">${QR.svg(QR.inviteLink(), 40)}</span> Mostra il mio QR</button><div class="row-btns"><button class="btn primary" data-a="invShare">${IM.ico('send')} Invia agli amici</button><span class="inv-count">Amici a bordo: <b id="inv-n">…</b></span></div></div>`;
+      <button class="btn block qr-showbtn" data-a="appQrShow"><span class="qr-mini">${QR.svg(QR.inviteLink(), 40)}</span> Mostra il mio QR</button><div class="row-btns"><button class="btn primary" data-a="invShare">${IM.ico('send')} Invia agli amici</button></div>${IM.ciu.box()}</div>`;
   };
   IM.A.invShare = async () => {
     const url = QR.inviteLink(), text = `Ti invito su ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account e ricevi ${NEWBIE} dobloni!`;
@@ -11348,11 +11350,9 @@ IM.cercaVai = (o) => {
   // riquadro nel profilo del tatuatore: link, QR e quante persone si sono iscritte grazie a lui
   QR.artistBox = (a) => {
     const link = QR.artistLink(a.id), muto = !a.studioId && !IM.social.links(a).length && !IM.social.mail(a);
-    setTimeout(async () => { if (!IM.$('#inv-n')) return; try { const n = await friends(); const b = IM.$('#inv-n'); if (b) b.textContent = n; } catch (e) { /* niente */ } }, 0);
-    return `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🔗</span><span><b class="pirate">Il tuo link</b><small>Apre direttamente la <b>tua</b> pagina, con i tuoi lavori. Mettilo su Instagram o mandalo ai tuoi clienti.</small></span></div>
+    return `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🏴‍☠️</span><span><b class="pirate">La mia ciurma</b><small>Chi si iscrive con il tuo link sale a bordo con te: <b>${FRIEND} dobloni</b> a persona, quando torna un secondo giorno.</small></span></div>${IM.ciu.box()}<p class="small"><b>Il tuo link</b> apre direttamente la tua pagina. Mettilo su Instagram o mandalo ai tuoi clienti.</p>
       <div class="qr-link"><input readonly value="${IM.esc(link)}" aria-label="Il link della tua pagina"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(link)}">${IM.ico('send')} Copia</button></div>
       <div class="row-btns"><button class="btn primary" data-a="artShare">${IM.ico('send')} Condividi</button><button class="btn" data-a="artQr">Mostra il QR</button></div>
-      <p class="tiny muted center">Persone iscritte grazie a te: <b id="inv-n">…</b></p>
       ${muto ? `<div class="note orange">${IM.ico('info')} <span>Chi apre la tua pagina non sa ancora come scriverti: aggiungi Instagram o un'email.</span><button class="btn small" data-a="mtabGo" data-t="prof">Aggiungi</button></div>` : ''}</div>`;
   };
   IM.A.artShare = () => {
@@ -15356,6 +15356,20 @@ IM.cercaVai = (o) => {
     alidrago: { n: 'Ali di drago', c: [16, 14, 23], back: (o) => both((s) => S(ala(s, 'M12 140C30 90 56 48 98 32C94 56 98 80 104 96C92 92 84 100 84 116C74 108 64 114 62 132C52 126 42 134 40 152C30 148 20 156 12 166Z'), o.c2, 2.8, 6) + TU(ala(s, 'M14 142C32 92 56 52 96 34'), o.c1, 7) + TU(ala(s, 'M44 82Q72 80 102 95M36 96Q60 100 83 115M28 112Q48 116 61 131'), o.c1, 4) + P(ala(s, 'M94 40L98 14L106 36Z'), o.c3, 2.3) + P(ala(s, 'M42 74L38 54L54 64Z'), o.c3, 2)) },
     solare: { n: 'Aureola del re Sole', c: [23, 12, 28], back: (o) => AU(100, 70, 104, o.c3, 0.22) + Array.from({ length: 20 }, (_, i) => T(CX, 74, i * 18, 1, i % 2 ? P('M-6-62L0-96L6-62Z', o.c1, 2.2) : P('M-5-62C-11-74 6-84 0-104C15-88 4-74 6-62Z', o.c2, 2.2))).join('') + `<circle cx="100" cy="74" r="60" fill="none" stroke="${O}" stroke-width="14"/><circle cx="100" cy="74" r="60" fill="none" stroke="${o.c1}" stroke-width="8.800"/>` + Array.from({ length: 12 }, (_, i) => GE(100 + 60 * Math.cos(i * 0.5236), 74 + 60 * Math.sin(i * 0.5236), 3.6, i % 2 ? '#e8425a' : '#fff4dc', 1.2)).join('') }
   });
+  /* ================= I PREMI DELLA CIURMA: non si comprano, li consegna supabase/ciurma.sql ================= */
+  add('testa', {
+    ciurmat: { n: 'Cappello del capociurma', cut: 47, vb: '26 -34 162 106', c: [20, 8, 23], hat: (o) => P('M126 30C150 34 176 18 180-14C156-20 126-6 114 18Z', o.c2, 2.6) + L('M122 26Q150 14 171-9M146 22l14 4M154 11l15 1M133 26l9 8', O, 1.4) + P('M118 24C130 16 142-4 138-26C118-20 106 0 108 20Z', '#fff4dc', 2.3) + L('M114 20Q126 2 133-18', O, 1.2) + S('M69 48C66 10 134 10 131 48Q100 57 69 48Z', o.f, 2.7, 6) + S('M34 42C40 24 62 20 100 34C138 20 160 24 166 42C156 58 128 63 100 64C72 63 44 58 34 42Z', o.f, 2.8, 6) + L('M39 40C46 28 66 26 100 39C134 26 154 28 161 40', O, 5.4) + L('M39 40C46 28 66 26 100 39C134 26 154 28 161 40', o.c3, 3) + LG('timone', 100, 50, 21, o.c3, 1.8) + both((s) => C(CX + s * 28, 50, 2.6, o.c3, 1.4) + C(CX + s * 40, 48, 2, o.c3, 1.2)) }
+  });
+  add('collo', {
+    ciurmac: { n: 'Sciarpa della ciurma', vb: '50 92 100 114', c: [8, 3, 23], neck: (o) => S('M104 122L128 184L108 192L94 130Z', o.f, 2.5, 3) + S('M96 124L84 176L68 170L84 120Z', o.f, 2.5, 3) + L('M113 158l-10 5M118 171l-11 5M89 152l-14-4', o.c2, 4) + [[110, 191], [116, 188.5], [122, 186], [70, 171], [75, 173], [80, 175]].map(([x, y], i) => L(`M${x} ${y}l${i < 3 ? 2 : -2} 8`, o.c3, 2.6)).join('') + S('M79 104Q100 119 121 104Q129 118 122 129Q100 146 78 129Q71 118 79 104Z', o.f, 2.6, 5) + L('M80 114Q100 129 120 114', o.c2, 3.4) + LG('ancora', 100, 134, 19, o.c3, 1.9) }
+  });
+  add('mano', {
+    ciurmam: { n: 'Cannocchiale d\'oro', c: [23, 8, 31], item: (o, h) => at(h, -52, AU(0, -62, 20, o.c3, 0.4) + P('M-4.500-14H4.500V13H-4.500Z', o.f, 2.3) + P('M-6.500-36H6.500V-12H-6.500Z', o.f, 2.4) + P('M-9-60H9V-34H-9Z', o.f, 2.5) + P('M-10.500-64H10.500V-58H-10.500ZM-8-37H8V-32H-8ZM-6-15H6V-10H-6Z', o.c2, 1.8) + E(0, -64, 9, 3, o.c3, 1.8) + L('M-4-54V-41', '#fff', 2.2, 'opacity=".7"') + LG('stella', 1, -47, 10, o.c2, 1.3) + P('M4-24C14-22 18-14 14-6L20 2L10-2C8-10 8-16 4-20Z', o.c2, 1.8)) }
+  });
+  add('spalla', {
+    ciurmas: { n: 'Pappagallo con la bandana', vb: '88 60 104 110', c: [16, 14, 8], pet: (o, g) => shoulder(g, T(0, 0, 0, 1.12, bird(o, { tail: 'M4-6C14 8 18 26 14 40Q9 34 8 28Q6 36 2 38C-4 26-4 10-4-4Z', tc: o.c2, belly: o.c2, becco: P('M-10-29C-19-29-20-19-14-17Q-11-20-9-23Z', '#2c2830', 2.1), cr: P('M-12-32C-12-48 12-48 12-31Q0-38-12-32Z', o.c3, 2.2) + P('M11-35C20-40 25-34 22-29C19-32 15-31 11-32ZM11-33C19-30 21-24 17-20C16-25 13-28 10-30Z', o.c3, 1.8) + [[-5, -39], [2, -42], [7, -37]].map(([x, y]) => C(x, y, 1.5, '#fff', 0)).join('') + C(8, -25, 2.6, '#f7c93f', 1.4) }))) }
+  });
+
 })(window.IM);
 
 })();
@@ -15516,6 +15530,11 @@ IM.cercaVai = (o) => {
     tentacolip: { n: 'Tentacoli al posto dei piedi', c: [21, 11], shoe: (o, g, s, p, q) => { const x = p[0]; return limb(q, 0.56, 0.93, g.lw + 3, o.c1, { cap: 'round' }) + TE(`M${n1(x - s * 2)} 266C${n1(x - s * 12)} 274 ${n1(x - s * 10)} 286 ${n1(x - s * 22)} 284q${s * -6}-3 ${s * -2}-7`, o.c1, o.c2, 6) + TE(`M${n1(x + s * 4)} 266C${n1(x + s * 10)} 282 ${n1(x + s * 22)} 278 ${n1(x + s * 30)} 284q${s * 7} 0 ${s * 5}-7`, o.c1, o.c2, 6) + TE(`M${n1(x)} 264C${n1(x - s * 2)} 280 ${n1(x + s * 6)} 288 ${n1(x + s * 13)} 288q${s * 5}-1 ${s * 3}-5`, o.c1, o.c2, 6) + [0.62, 0.72, 0.82].map((t) => { const k = pt(q, t); return C(k[0] + s * 2, k[1], 2.4, o.c2, 0); }).join(''); } },
     alip: { n: 'Stivali con le ali', c: [23, 3, 31], shoe: (o, g, s, p, q) => { const x = p[0], w = g.lw / 2, k = x + s * (w + 1), m = -s; return AU(x, 262, 28, o.c1, 0.25) + P(`M${n1(k)} 268C${n1(k - m * 16)} 266 ${n1(k - m * 30)} 250 ${n1(k - m * 30)} 230Q${n1(k - m * 21)} 233 ${n1(k - m * 17)} 240Q${n1(k - m * 15)} 230 ${n1(k - m * 9)} 228Q${n1(k - m * 3)} 240 ${n1(k)} 252Z`, o.c2, 2.4) + L(`M${n1(k - m * 5)} 260Q${n1(k - m * 16)} 256 ${n1(k - m * 24)} 240M${n1(k - m * 4)} 253Q${n1(k - m * 10)} 247 ${n1(k - m * 11)} 236`, O, 1.4) + limb(q, 0.62, 0.97, g.lw + 6, o.f) + upper(x, s, w + 1, o.f, 262) + tacco(x, s, w, dk(o.c1, 0.4), 5) + cross(q, 0.66, w + 3, O, 7, 3) + cross(q, 0.66, w + 3, o.c2, 3.6, 3) + GE(x + s * 2, 262, 4.6, o.c3, 1.6); } }
   });
+  // la giacca della ciurma: il primo premio per chi porta dieci persone (supabase/ciurma.sql)
+  add('giacca', {
+    ciurmag: { n: 'Giacca del capociurma', c: [17, 20, 23], sw: 11, sleeve: (o, g, s, q) => limb(q, 0, 0.84, g.aw + 10, o.f) + limb(q, 0.68, 0.94, g.aw + 17, o.c2) + [0.72, 0.91].map((t) => cross(q, t, g.aw / 2 + 7, o.c3, 2.6, 2)).join(''), body: (o, g) => halves(g, o, 6, 250 - g.dh, 12, 12, 22) + lapel(o.c2, 166) + both((s) => L(`M${CX + s * 14} 168Q${CX + s * 16} 208 ${CX + s * 26} ${246 - g.dh}`, O, 5) + L(`M${CX + s * 14} 168Q${CX + s * 16} 208 ${CX + s * 26} ${246 - g.dh}`, o.c3, 2.8) + [176, 191, 206].map((y) => L(`M${CX + s * (18 + (y - 176) * 0.13)} ${y}h${s * 11}`, o.c3, 2.6) + btn([CX + s * (18 + (y - 176) * 0.13)], y, o.c3, 2.6)).join('')) + LG('timone', CX + g.sw * 0.62, 148, 17, o.c3, 1.7), over: (o, g) => spall(g, o.c3) + L(`M${CX - g.sw + 3} 131Q${CX - g.sw * 0.5} 150 ${CX - 13} 128`, O, 4.6) + L(`M${CX - g.sw + 3} 131Q${CX - g.sw * 0.5} 150 ${CX - 13} 128`, o.c3, 2.4) }
+  });
+
 })(window.IM);
 
 })();
@@ -15970,7 +15989,9 @@ IM.cercaVai = (o) => {
   });
   // i pezzi gratis hanno un numero fisso. I primi tre sono quelli di sempre: così chi ha già un pirata non se ne accorge
   (() => { const v = { 'maglia canotta': 'f1', 'maglia fascia': 'f2', 'gambe tela': 'f3' }; let n = 3; ME.GRATIS.forEach((t) => { t.free = v[t.slot + ' ' + t.k] || 'f' + (++n); }); })();
-  ME.tipo = (slot, k) => (ME.TIPI[slot] || {})[k] || null;
+  // i premi della ciurma: epici, senza limite di copie, fuori dal listino perché non si comprano (js/ciurma.js, supabase/ciurma.sql)
+  ME.PREMI = [['giacca', 'ciurmag'], ['testa', 'ciurmat'], ['spalla', 'ciurmas'], ['mano', 'ciurmam'], ['collo', 'ciurmac']].map(([slot, k], i) => ({ slot, k, r: 2, price: 0, free: null, premio: i + 1 }));
+  ME.tipo = (slot, k) => (ME.TIPI[slot] || {})[k] || ME.PREMI.find((t) => t.slot === slot && t.k === k) || null;
   ME.quanti = Object.values(ME.TIPI).reduce((a, o) => a + Object.keys(o).length, 0);
 
   const nomi = { polena: () => NV.POL, lume: () => NV.LUM, ponte: () => NV.PON, bandiera: () => NV.BAN };
@@ -15999,7 +16020,7 @@ IM.cercaVai = (o) => {
   let presi = null; // online: { 'spalla|krakens': 2, … }
   ME.setPresi = (o) => { presi = o; };
   const demoP = (slot, k) => { const b = S.data.bay2 || (S.data.bay2 = {}), id = slot + '|' + k; if (b[id] == null) { const h = IM.hash('copie' + id), mx = ME.RAR[ME.tipo(slot, k).r][3]; b[id] = h % 9 === 0 ? mx : h % mx; } return b[id]; };
-  ME.max = (slot, k) => ME.RAR[(ME.tipo(slot, k) || { r: 0 }).r][3];
+  ME.max = (slot, k) => (ME.tipo(slot, k) || {}).premio ? 0 : ME.RAR[(ME.tipo(slot, k) || { r: 0 }).r][3];
   ME.restano = (slot, k, on) => { const m = ME.max(slot, k); if (!m) return Infinity; if (on) return presi ? Math.max(0, m - (presi[slot + '|' + k] || 0)) : null; return Math.max(0, m - demoP(slot, k)); };
   ME.preso = (slot, k) => { if (!ME.max(slot, k)) return null; demoP(slot, k); return ++S.data.bay2[slot + '|' + k]; };
 
@@ -16893,6 +16914,78 @@ IM.cercaVai = (o) => {
     if (ON()) { await Promise.all([CP.load(), IM.cloud.sb.rpc('crew_faces').then(({ data }) => { if (data) { faces = {}; Object.entries(IM.cloud.scrub(data)).forEach(([id, d]) => { faces[id] = build(Object.assign({ seed: id }, d), true); }); } }, () => {})]); IM.renderChrome(); if (IM.cloud.softRefresh) IM.cloud.softRefresh(); }
     setTimeout(news, 1500);
   };
+})(window.IM);
+
+})();
+/* js/ciurma.js */
+;(function () {
+/* InkyRoad: la mia ciurma. Quante persone ho portato nell'app, il grado che mi danno e i premi.
+   - portati da me (con il mio link) e portati da loro (un livello solo). Una persona vale per gradi e premi quando torna un secondo giorno;
+   - 25 dobloni a persona (js/qr.js e dobloni.sql, come prima); ogni 10 portati da me un pezzo epico che non si compra (ME.PREMI in js/merce.js);
+   - il database manda solo numeri: nomi e profili di chi si è iscritto non escono mai (supabase/ciurma.sql). */
+'use strict';
+(function (IM) {
+  const CI = IM.ciu = {}, S = IM.S, ME = IM.merce, ON = () => !!(IM.cloud && IM.cloud.on), esc = (x) => IM.esc(x);
+  const GRADI = [['', 0, ''], ['Capociurma', 10, '⚓'], ['Commodoro', 30, '⛵'], ['Ammiraglio', 50, '👑']], OGNI = 10;
+  const VUOTA = { dir: 0, ind: 0, dirv: 0, indv: 0, grado: 0, nuovi: [] };
+  let st = null, gradi = {}, quando = 0;
+  const per = (n) => `${n} ${n === 1 ? 'persona' : 'persone'}`;
+
+  /* ---------- i numeri ---------- */
+  const prendi = async () => {
+    if (IM.role() === 'visitor') { st = null; return; }
+    if (!ON()) { st = Object.assign({}, VUOTA, S.game.demoCiurma || { dir: 9, ind: 5, dirv: 9, indv: 5, grado: 1 }); return; }
+    const { data, error } = await IM.cloud.sb.rpc('ciurma'); if (error) { console.warn('InkyRoad: ciurma', error.message); st = null; return; }
+    st = Object.assign({}, VUOTA, IM.cloud.scrub(data)); quando = Date.now();
+  };
+  // si rilegge al massimo una volta al minuto; se è arrivato un premio lo si festeggia
+  CI.load = async (forza) => {
+    if (st && !forza && Date.now() - quando < 60000) return;
+    quando = Date.now(); await prendi(); dipingi();
+    if (st && st.nuovi.length) festa(st.nuovi.splice(0));
+  };
+  CI.start = async () => {
+    if (IM.tourMode) return;
+    if (ON()) { const { data } = await IM.cloud.sb.rpc('ciurma_gradi'); gradi = data && typeof data === 'object' ? data : {}; }
+    await CI.load(true);
+  };
+  // il grado sulla pagina pubblica di chi tatua
+  CI.pill = (aid) => { const g = GRADI[gradi[aid] || 0]; return g && g[1] ? IM.h.pill(`${g[2]} ${g[0]}`, 'orange') : ''; };
+
+  /* ---------- il riquadro ---------- */
+  const barra = (v, max) => `<span class="ci-bar" role="img" aria-label="${v} su ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < v ? 'on' : ''}"></i>`).join('')}</span>`;
+  const corpo = () => {
+    if (!st) return '<p class="muted small center">Conto la ciurma…</p>';
+    const n = st.dir + st.ind, v = st.dirv + st.indv, g = GRADI[st.grado], su = GRADI[st.grado + 1], fatti = Math.floor(st.dirv / OGNI), pezzo = ME.PREMI[fatti], att = n - v;
+    return `<div class="ci-top"><b class="ci-n">${IM.fmtNum(n)}</b><span><b>${n === 1 ? 'persona a bordo' : 'persone a bordo'}</b><small>${IM.fmtNum(st.dir)} portate da te · ${IM.fmtNum(st.ind)} portate da loro</small></span>${st.grado ? `<span class="ci-g">${g[2]} ${g[0]}</span>` : ''}</div>
+      ${pezzo ? `<button class="ci-premio" data-a="ciPremi"><span class="ci-pic">${ME.pic(ME.mostra(pezzo.slot, pezzo.k))}</span><span><b>${fatti ? 'Prossimo premio' : 'Il primo premio'}: ${esc(ME.nome(pezzo.slot, pezzo.k))}</b>${barra(st.dirv % OGNI, OGNI)}<small>Ancora ${per(OGNI - st.dirv % OGNI)}</small></span></button>`
+        : '<div class="note green"><span><b>Hai vinto tutti i pezzi della ciurma!</b> Il mare è tuo.</span></div>'}
+      ${att > 0 ? `<p class="tiny muted">${att === 1 ? 'Una persona non conta' : `${att} persone non contano`} ancora per i premi: ${att === 1 ? 'vale' : 'valgono'} quando ${att === 1 ? 'torna' : 'tornano'} un secondo giorno.</p>` : ''}
+      ${su ? `<p class="tiny muted">Grado di <b>${su[0]}</b> con ${per(su[1])} in tutta la ciurma: ${v} su ${su[1]}.</p>` : ''}`;
+  };
+  function dipingi() { document.querySelectorAll('.ci-box').forEach((e) => { e.innerHTML = corpo(); }); const r = IM.$('#ci-row'); if (r && st) r.textContent = st.dir + st.ind; }
+  CI.box = () => { setTimeout(() => CI.load().catch(() => {}), 0); return `<div class="ci-box">${corpo()}</div>`; };
+  // per chi non ha già il riquadro del suo link in vista
+  CI.card = () => `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🏴‍☠️</span><span><b class="pirate">La mia ciurma</b><small>Chi si iscrive con il tuo link sale a bordo con te: <b>${IM.qr.FRIEND} dobloni</b> a persona, quando torna un secondo giorno.</small></span></div>${CI.box()}<button class="btn primary block" data-a="ciInvita">${IM.ico('send')} Fai crescere la ciurma</button></div>`;
+  CI.row = () => { if (IM.role() === 'visitor') return ''; setTimeout(() => CI.load().catch(() => {}), 0); return `<button class="btn block" data-a="ciApri">🏴‍☠️ La mia ciurma: <b id="ci-row">${st ? st.dir + st.ind : '…'}</b></button>`; };
+  IM.A.ciApri = () => { IM.sfx('pop'); IM.modal(CI.card(), { cls: 'narrow' }); };
+  IM.A.ciInvita = () => (IM.myArtist() ? IM.A.artShare() : IM.A.invShare());
+  IM.A.ciPremi = () => {
+    const f = st ? Math.floor(st.dirv / OGNI) : 0; IM.sfx('pop');
+    IM.modal(`<h3 class="center">I premi della ciurma</h3><p class="muted center">Pezzi epici che non si comprano: si vincono portando persone.</p><div class="ci-lista">${ME.PREMI.map((t, i) => `<div class="${i < f ? 'on' : ''}"><span class="ci-pic">${ME.pic(ME.mostra(t.slot, t.k))}</span><b>${esc(ME.nome(t.slot, t.k))}</b><small>${i < f ? 'Tuo!' : `${(i + 1) * OGNI} persone`}</small></div>`).join('')}</div>
+      <ul class="ci-reg"><li>Per i premi contano le persone portate <b>da te</b>, quando tornano un secondo giorno.</li><li>Per il grado conta tutta la ciurma: ${GRADI.slice(1).map((g) => `${g[2]} ${g[0]} ${g[1]}`).join(', ')}.</li><li>Vedi solo i numeri: chi si iscrive resta riservato.</li></ul><button class="btn primary big block" data-a="ciInvita">${IM.ico('send')} Condividi il tuo link</button>`, { cls: 'narrow' });
+  };
+
+  /* ---------- è arrivato un premio ---------- */
+  const festa = async (l) => {
+    if (IM.cap && IM.cap.load) await IM.cap.load();
+    const libero = () => !IM.$('#modal-root').classList.contains('open') && !IM.$('#splash') && !IM.$('#carta.open');
+    for (let i = 0; i < 40 && !libero(); i++) await new Promise((r) => setTimeout(r, 1500)); // aspetta che si chiudano gli altri avvisi
+    const x = l[l.length - 1]; IM.sfx('level'); IM.confetti({ n: 160 });
+    IM.modal(`<div class="ci-vinto">${ME.pic(ME.mostra(x.slot, x.k))}</div><h3 class="pirate center">${esc(ME.nome(x.slot, x.k))}</h3><p class="center">Hai portato <b>${st.dirv}</b> persone: ${l.length > 1 ? `hai vinto <b>${l.length} pezzi epici</b> della ciurma` : 'questo pezzo epico è tuo'}. Non si compra: si guadagna.</p><button class="btn primary big block" data-a="ciMetti" data-id="${esc(x.id)}" data-s="${esc(x.slot)}">Indossalo</button><button class="btn block" data-a="closeModal">Più tardi</button>`, { cls: 'narrow' });
+  };
+  CI.festa = festa;
+  IM.A.ciMetti = (el) => { const c = IM.cap.mine(); IM.closeModal(); if (!c || !c.own.some((o) => o.id === el.dataset.id)) return; c.gear[el.dataset.s] = el.dataset.id; IM.cap.save(); IM.sfx('pop'); IM.toast('Ti sta benissimo, capociurma!', 'check', 'gold'); if (IM.A.pirata) IM.A.pirata(); };
 })(window.IM);
 
 })();
