@@ -1,4 +1,4 @@
-/* InkyRoad 20270209: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270210: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -4607,7 +4607,7 @@ window.IM = window.IM || {};
     html += tabs([all[0], ...hot, ...all.filter((x) => x !== all[0] && !hot.includes(x))], tab);
     if (tab === 'foto') html += IM.res.checkTab();
     if (tab === 'tat') html += IM.res.staffTab();
-    if (tab === 'home') html += (hot.length ? `<div class="card pad start-card"><b>Da fare adesso</b>${hot.map(([k, l, n]) => `<button class="st-row" data-a="mtab" data-t="${k}"><i>${k === 'conv' ? IM.conv.pending().length : n}</i><span><b>${l}</b></span>${IM.ico('chevron')}</button>`).join('')}</div>` : `<div class="note green">${IM.ico('check')} <span>Niente in attesa: è tutto a posto.</span></div>`) + IM.volto.box() + (IM.coins ? IM.coins.adminBox() : '');
+    if (tab === 'home') html += (hot.length ? `<div class="card pad start-card"><b>Da fare adesso</b>${hot.map(([k, l, n]) => `<button class="st-row" data-a="mtab" data-t="${k}"><i>${k === 'conv' ? IM.conv.pending().length : n}</i><span><b>${l}</b></span>${IM.ico('chevron')}</button>`).join('')}</div>` : `<div class="note green">${IM.ico('check')} <span>Niente in attesa: è tutto a posto.</span></div>`) + IM.volto.box() + (IM.impero ? IM.impero.box() : '') + (IM.coins ? IM.coins.adminBox() : '');
     if (tab === 'crew' && (IM.cloud && IM.cloud.on)) html += IM.cloud.crewTab();
     if (tab === 'ct' && IM.ct) html += IM.ct.adminTab();
     if (tab === 'qr' && IM.qr) html += IM.qr.adminTab();
@@ -17376,7 +17376,8 @@ window.IM.POPOLI = [
       html += out ? '' : sec('Baia dei Pirati', [
         t('user', 'Il mio pirata', 'Faccia, vestiti e tatuaggi', 'pirata'),
         t('anchor', 'La mia nave', 'Falla crescere e arredala', 'nave'),
-        t('chest', 'Le botteghe', 'Qui si paga in dobloni', 'baia')
+        t('chest', 'Le botteghe', 'Qui si paga in dobloni', 'baia'),
+        IM.impero && IM.impero.ok() && t('ship', "L'Impero dei Pirati", 'Il gioco dei pirati: per ora solo per pochi', 'impero')
       ]);
       html += sec('Porta la tua attività', [
         (h.canRegStudio() || out) && !solo && studio(0),
@@ -17406,6 +17407,182 @@ window.IM.POPOLI = [
     const r = IM.role(); if (r === 'shop') return IM.A.shopEdit(); el.dataset.k = 'shop'; if (r === 'visitor') return IM.A.joinAs(el);
     IM.modal(`<div class="modal-hero emoji">📦</div><h3 class="center">Il negozio ha un account suo</h3><p>Questo account è da <b>${esc(IM.ROLE_LABEL[r] || 'utente').toLowerCase()}</b>. Per vendere ai tatuatori serve un account da negozio, con un'altra email:</p><ol class="pg-steps"><li>esci da questo account</li><li>tocca «Iscriviti ora» e scegli <b>Negozio</b></li><li>crea la scheda: il Capitano la approva e i tatuatori ti trovano</li></ol><p class="tiny muted">Questo account resta com'è, con i tuoi dobloni: ci rientri quando vuoi.</p><button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
   };
+})(window.IM);
+
+})();
+/* js/impero.js */
+;(function () {
+/* InkyRoad — L'Impero dei Pirati dentro l'app, per ora solo per chi sceglie il Capitano.
+   - Chi può giocare: il Capitano (il proprietario) e le persone che aggiunge lui dal riquadro nella Plancia.
+     I moderatori no. Online la lista sta nel database (supabase/gioco.sql) e la cambia solo il Capitano.
+   - Il gioco è il file unico «L'Impero dei Pirati.html» (gioco-pirati/unisci.pl). Online sta nello spazio privato
+     «gioco» del database, che lo dà solo a chi può giocare; il Capitano carica le versioni nuove dal riquadro.
+     Nella demo sul Mac si prende dalla cartella gioco-pirati.
+   - Il gioco gira a tutto schermo nella cornice gioco/index.html e salva le partite su questo telefono o computer,
+     con i suoi dobloni, che non sono quelli di InkyRoad. */
+'use strict';
+(function (IM) {
+  const S = IM.S, h = IM.h, esc = (x) => IM.esc(x), D = () => S.data, $ = (s) => IM.$(s);
+  const ON = () => !!(IM.cloud && IM.cloud.on), C = () => IM.cloud;
+  const FILE = 'impero.html', LOCALE = 'gioco-pirati/L%27Impero%20dei%20Pirati.html', NOME = 'L\'Impero dei Pirati';
+  const io = () => (ON() ? C().uid() : S.session.userId) || null;
+  const capitano = () => !IM.tourMode && IM.role() === 'admin' && (!ON() || C().isOwner());
+  const giusto = (t) => typeof t === 'string' && t.includes('<canvas id="tela">') && t.includes(NOME);
+
+  let lista = null, listaAt = 0, mio = null, mioAt = 0, mioDi = null, testo = null, over = null;
+  // online: la lista intera la legge solo il Capitano; gli altri sanno solo se ci sono loro
+  const caricaLista = async () => {
+    listaAt = Date.now();
+    const { data, error } = await C().sb.from('giocatori').select('uid,added_at').order('added_at');
+    if (!C().crew) await C().loadCrew().catch(() => {}); // prima i nomi, così la lista non esce con «Account»
+    if (error) { console.warn('InkyRoad: giocatori', error.message); lista = []; return; }
+    lista = data.map((r) => r.uid);
+  };
+  const caricaMio = async () => {
+    const uid = io(); mioAt = Date.now(); mioDi = uid;
+    const { data, error } = await C().sb.from('giocatori').select('uid').eq('uid', uid).maybeSingle();
+    const prima = mio; mio = !error && !!data;
+    if (mio !== prima && mio) IM.refresh();
+  };
+  const giocatori = () => (ON() ? lista || [] : D().giocatori || []);
+
+  const IP = IM.impero = {
+    // posso giocare? Il Capitano sempre, gli altri se sono nella lista
+    ok() {
+      if (IM.tourMode || !io()) return false;
+      if (capitano()) return true;
+      if (!ON()) return (D().giocatori || []).includes(io());
+      if (mioDi !== io()) mio = null;
+      if (mio === null || (!mio && Date.now() - mioAt > 60000)) { mioAt = Date.now(); caricaMio().catch(() => {}); }
+      return !!mio;
+    },
+    // il riquadro nella Plancia: solo il Capitano lo vede
+    box() {
+      if (!capitano()) return '';
+      if (ON() && (lista === null || Date.now() - listaAt > 60000) && !IP.loading) {
+        IP.loading = true; caricaLista().finally(() => { IP.loading = false; IM.refresh(); });
+      }
+      const ids = giocatori().filter((id) => id !== io());
+      const righe = ids.length ? ids.map((id) => { const p = persona(id); return `<div class="imp-row"><span class="post-av">${h.av(p || 4242)}</span><span><b>${esc(p ? p.name : 'Account')}</b>${p && p.email ? `<small>${esc(p.email)}</small>` : ''}</span><button class="btn small" data-a="impTogli" data-id="${esc(id)}">${IM.ico('x')} Togli</button></div>`; }).join('')
+        : `<p class="muted small">${ON() && lista === null ? 'Carico…' : 'Per ora puoi giocare solo tu.'}</p>`;
+      return h.sec(NOME) + `<div class="card pad imp-box">
+        <p class="muted small">Il gioco dei pirati, per ora solo per te e per chi aggiungi qui. Solo tu puoi aggiungere o togliere qualcuno, i moderatori no. Le partite si salvano sul telefono o computer di chi gioca, con dobloni loro, separati da quelli di InkyRoad.</p>
+        <button class="btn primary big block" data-a="impero">${IM.ico('play')} Gioca</button>
+        <b class="imp-t">Chi può giocare oltre a te</b>${righe}
+        <button class="btn block" data-a="impAggiungi">${IM.ico('plus')} Aggiungi una persona</button>
+        ${ON() ? `<button class="btn ghost block" data-a="impCarica">${IM.ico('upload')} Carica una nuova versione del gioco</button><p class="tiny muted">Il file da scegliere è «${NOME}.html», sulla Scrivania del Mac.</p>` : ''}
+      </div>`;
+    }
+  };
+  // chi è un account: online dalla ciurma della Plancia, nella demo dagli utenti di prova
+  const persone = () => (ON() ? C().crew || [] : Object.values(D().users || {}));
+  const persona = (id) => persone().find((p) => p.id === id) || null;
+
+  /* ---------- aggiungere e togliere (solo il Capitano) ---------- */
+  const righePicker = () => {
+    const q = IM.norm(S.ui.impQ || ''), dentro = new Set(giocatori());
+    const l = persone().filter((p) => p.id !== io() && p.role !== 'admin' && !dentro.has(p.id) && (!q || IM.norm((p.name || '') + ' ' + (p.email || '')).includes(q)))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name))).slice(0, 60);
+    return l.length ? l.map((p) => `<button class="card row-card" data-a="impSi" data-id="${esc(p.id)}"><span class="post-av">${h.av(p)}</span><span><b>${esc(p.name)}</b><small>${esc(p.email || '')}</small></span>${IM.ico('plus')}</button>`).join('')
+      : h.empty(q ? 'Nessun account con questo nome.' : 'Non c\'è nessun altro account da aggiungere.', 'users');
+  };
+  IM.A.impAggiungi = async () => {
+    if (!capitano()) return;
+    if (ON() && !C().crew) { IM.toast('Carico la ciurma…', 'users'); await C().loadCrew().catch(() => {}); }
+    S.ui.impQ = '';
+    IM.modal(`<h3 class="pirate">Chi può giocare</h3><p class="muted small">Tocca una persona: le arriva un avviso e trova il gioco nella Pergamena, sotto «Baia dei Pirati».</p>
+      <label class="search-in">${IM.ico('search')}<input type="search" placeholder="${ON() ? 'Cerca nome o email…' : 'Cerca nome…'}" data-in="impQ" autofocus></label><div id="imp-lista">${righePicker()}</div>`, { cls: 'narrow' });
+  };
+  IM.IN.impQ = (el) => { S.ui.impQ = el.value; IM.typing('impQ', () => { const b = $('#imp-lista'); if (b) b.innerHTML = righePicker(); }); };
+  IM.A.impSi = async (el) => {
+    const id = el.dataset.id; if (!capitano() || !id) return;
+    el.disabled = true;
+    if (ON()) {
+      const { error } = await C().sb.from('giocatori').insert({ uid: id });
+      if (error && error.code !== '23505') { el.disabled = false; IM.toast('Non riesco ad aggiungerlo: ' + esc(error.message), 'info'); return; }
+      lista = (lista || []).concat(id);
+    } else { const d = D(); d.giocatori = (d.giocatori || []).filter((x) => x !== id).concat(id); }
+    const p = persona(id);
+    IM.notify(id, `🏴‍☠️ Il Capitano ti ha aperto ${NOME}: lo trovi nella Pergamena, sotto «Baia dei Pirati».`);
+    IM.save(); IM.closeModal(); IM.sfx('level'); IM.refresh();
+    IM.toast(`<b>${esc(p ? p.name : 'L\'account')}</b> ora può giocare ⚓`, 'check', 'gold');
+  };
+  IM.A.impTogli = async (el) => {
+    const id = el.dataset.id; if (!capitano() || !id) return;
+    el.disabled = true;
+    if (ON()) {
+      const { error } = await C().sb.from('giocatori').delete().eq('uid', id);
+      if (error) { el.disabled = false; IM.toast('Non riesco a toglierlo: ' + esc(error.message), 'info'); return; }
+      lista = (lista || []).filter((x) => x !== id);
+    } else { const d = D(); d.giocatori = (d.giocatori || []).filter((x) => x !== id); IM.save(); }
+    IM.refresh();
+  };
+
+  /* ---------- versione nuova del gioco (solo il Capitano, online) ---------- */
+  // la scelta del file non sta nella pagina: se intanto la Plancia si ridisegna, il file scelto non si perde
+  IM.A.impCarica = () => {
+    if (!ON() || !capitano()) return;
+    document.querySelectorAll('input.imp-file').forEach((x) => x.remove());
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.html,text/html'; inp.className = 'imp-file'; inp.hidden = true; inp._ok = true; // non è una foto: niente domanda «Prima di caricare la foto» (js/regole.js)
+    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.remove(); carica(f); }, { once: true });
+    document.body.append(inp); inp.click();
+  };
+  const carica = async (f) => {
+    if (!f || !ON() || !capitano()) return;
+    if (f.size > 8e6) { IM.toast('Il file è troppo grande: non sembra il gioco.', 'info'); return; }
+    const t = await f.text();
+    if (!giusto(t)) { IM.toast(`Questo file non è il gioco: scegli «${NOME}.html».`, 'info'); return; }
+    IM.toast('Carico il gioco…', 'upload');
+    const { error } = await C().sb.storage.from('gioco').upload(FILE, new Blob([t], { type: 'text/plain;charset=utf-8' }), { upsert: true, contentType: 'text/plain;charset=utf-8', cacheControl: '60' });
+    if (error) { IM.toast('Il gioco non si è caricato: ' + esc(error.message), 'info'); return; }
+    testo = t; const v = (t.match(/versione (\d+)/) || [])[1];
+    IM.sfx('level'); IM.toast(`Gioco caricato${v ? ': versione ' + v : ''} ⚓`, 'check', 'gold');
+  };
+
+  /* ---------- giocare: il gioco a tutto schermo, sopra l'app ---------- */
+  const scarica = async () => {
+    if (testo) return testo;
+    let t;
+    if (ON()) {
+      const { data, error } = await C().sb.storage.from('gioco').download(FILE);
+      if (error || !data) throw new Error(capitano() ? 'Il gioco non è ancora caricato. Nella Plancia, nel riquadro del gioco, tocca «Carica una nuova versione del gioco» e scegli il file dalla Scrivania.' : 'Il gioco adesso non si apre: riprova più tardi.');
+      t = await data.text();
+    } else {
+      const r = await fetch(LOCALE, { cache: 'no-store' }).catch(() => null);
+      if (!r || !r.ok) throw new Error('Qui il gioco non c\'è: nella demo si prende dalla cartella gioco-pirati.');
+      t = await r.text();
+    }
+    if (!giusto(t)) throw new Error('Il file caricato non è il gioco.');
+    return (testo = t);
+  };
+  const msg = (html) => { const m = over && over.querySelector('.imp-msg'); if (m) m.innerHTML = html; };
+  IM.A.impero = async () => {
+    if (over) return;
+    if (!IP.ok()) { IM.toast('Il gioco non è aperto per il tuo account.', 'info'); return; }
+    over = document.createElement('div'); over.className = 'imp-over'; over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', NOME);
+    over.innerHTML = `<div class="imp-bar"><button class="btn small" data-a="impEsci">${IM.ico('back')} InkyRoad</button><b class="pirate">${NOME}</b></div><div class="imp-msg"><p class="pirate">Si salpa…</p></div>`;
+    document.body.append(over); document.documentElement.classList.add('imp-on'); // l'app dietro non si ridisegna mentre si gioca
+    history.pushState({ impero: 1 }, '');
+    let t;
+    try { t = await scarica(); } catch (e) { msg(`<p>${esc(e.message)}</p><button class="btn primary" data-a="impEsci">${IM.ico('back')} Torna a InkyRoad</button>`); return; }
+    if (!over) return; // chiuso mentre scaricava
+    const fr = document.createElement('iframe'); fr.title = NOME; fr.src = 'gioco/index.html?v=20270210'; fr.hidden = true;
+    fr.addEventListener('load', () => {
+      if (!over) return;
+      try { const m = over.querySelector('.imp-msg'); if (m) m.remove(); fr.hidden = false; fr.contentWindow.avvia(t); fr.focus(); }
+      catch (e) { console.error(e); msg(`<p>Il gioco non è partito.</p><button class="btn primary" data-a="impEsci">${IM.ico('back')} Torna a InkyRoad</button>`); }
+    }, { once: true });
+    over.append(fr);
+  };
+  // prima di chiudere il gioco salva la partita
+  const chiudi = () => {
+    if (!over) return;
+    const fr = over.querySelector('iframe');
+    try { if (fr && fr.contentWindow && fr.contentWindow.chiudi) fr.contentWindow.chiudi(); } catch (e) { /* niente */ }
+    over.remove(); over = null; document.documentElement.classList.remove('imp-on');
+  };
+  IM.A.impEsci = () => { if (history.state && history.state.impero) history.back(); else chiudi(); };
+  addEventListener('popstate', () => { if (over) chiudi(); });
 })(window.IM);
 
 })();
