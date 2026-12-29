@@ -2754,6 +2754,10 @@ button.st-row { cursor: pointer; }
 .ci-lista > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 8px 6px; background: #ead9f7; border: 2px solid var(--ink); border-radius: 14px; font-size: 14px; line-height: 1.2; } .ci-lista .on { background: var(--gold); }
 .ci-reg { margin: 10px 0; padding-left: 20px; font-size: 14px; } .ci-reg li { margin: 5px 0; }
 .ci-vinto { width: 170px; height: 170px; margin: 0 auto; } .ci-vinto svg { width: 100%; height: 100%; }
+.imp-gioca { margin-bottom: 14px; gap: 12px; }
+.imp-gioca span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
+.imp-gioca b { font-size: 22px; }
+.imp-gioca small { font-size: 13px; }
 .imp-box { display: flex; flex-direction: column; gap: 10px; }
 .imp-box p { margin: 0; }
 .imp-t { margin-top: 4px; }
