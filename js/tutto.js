@@ -1,4 +1,4 @@
-/* InkyRoad 20270210: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270211: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -13442,7 +13442,7 @@ IM.cercaVai = (o) => {
   };
   const ping = (col, r, prev) => {
     if (Date.now() - loadedAt < 2500) return;
-    if (col === 'notifs' && !prev && r.userId === me) { IM.sfx('msg'); IM.toast(IM.esc(r.text), 'bell'); if (/^💰/.test(r.text)) IM.coins.sync(); if (/^✒️/.test(r.text)) C.reload().catch(() => {}); if (/^🎖️/.test(r.text) && IM.tm) IM.tm.check(); return; }
+    if (col === 'notifs' && !prev && r.userId === me) { IM.sfx('msg'); IM.toast(IM.esc(r.text), 'bell'); if (/^💰/.test(r.text)) IM.coins.sync(); if (/^✒️/.test(r.text)) C.reload().catch(() => {}); if (/^🎖️/.test(r.text) && IM.tm) IM.tm.check(); if (/^🏴‍☠️/.test(r.text) && IM.impero) IM.impero.ricontrolla(); return; }
     if (col === 'threads' && prev) {
       // lo staff riceve tutte le chat: avviso solo chi partecipa a questa
       const myS = IM.myStudio(), asStudio = !!myS && r.studioId === myS.id;
@@ -17414,7 +17414,8 @@ window.IM.POPOLI = [
 ;(function () {
 /* InkyRoad — L'Impero dei Pirati dentro l'app, per ora solo per chi sceglie il Capitano.
    - Chi può giocare: il Capitano (il proprietario) e le persone che aggiunge lui dal riquadro nella Plancia.
-     I moderatori no. Online la lista sta nel database (supabase/gioco.sql) e la cambia solo il Capitano.
+     I moderatori no. Chi può giocare ha il tasto «Gioca» in cima alla sua area (Plancia, Bottega, Profilo…): si accende
+     quando il Capitano lo aggiunge e si spegne quando lo toglie. Online la lista sta nel database (supabase/gioco.sql) e la cambia solo il Capitano.
    - Il gioco è il file unico «L'Impero dei Pirati.html» (gioco-pirati/unisci.pl). Online sta nello spazio privato
      «gioco» del database, che lo dà solo a chi può giocare; il Capitano carica le versioni nuove dal riquadro.
      Nella demo sul Mac si prende dalla cartella gioco-pirati.
@@ -17441,8 +17442,10 @@ window.IM.POPOLI = [
   const caricaMio = async () => {
     const uid = io(); mioAt = Date.now(); mioDi = uid;
     const { data, error } = await C().sb.from('giocatori').select('uid').eq('uid', uid).maybeSingle();
-    const prima = mio; mio = !error && !!data;
-    if (mio !== prima && mio) IM.refresh();
+    if (uid !== io()) return; // intanto è cambiato l'account
+    const prima = !!mio; if (error) { mio = prima; return; } // senza rete resta com'era
+    mio = !!data; if (!mio) testo = null;
+    if (mio !== prima && !over) IM.refresh(); // il tasto «Gioca» si accende o si spegne
   };
   const giocatori = () => (ON() ? lista || [] : D().giocatori || []);
 
@@ -17453,8 +17456,14 @@ window.IM.POPOLI = [
       if (capitano()) return true;
       if (!ON()) return (D().giocatori || []).includes(io());
       if (mioDi !== io()) mio = null;
-      if (mio === null || (!mio && Date.now() - mioAt > 60000)) { mioAt = Date.now(); caricaMio().catch(() => {}); }
+      if (mio === null || Date.now() - mioAt > 60000) { mioAt = Date.now(); caricaMio().catch(() => {}); }
       return !!mio;
+    },
+    // il Capitano ha appena aggiunto o tolto qualcuno, o l'app torna in primo piano: guardo subito se ci sono io
+    ricontrolla() { if (ON() && !IM.tourMode && io() && !capitano()) caricaMio().catch(() => {}); },
+    // il tasto in cima all'area personale: lo vedono il Capitano e chi ha aggiunto lui
+    tasto() {
+      return IP.ok() ? `<button class="btn primary big block imp-gioca" data-a="impero">${IM.ico('play')} <span><b>Gioca</b><small>${NOME}</small></span></button>` : '';
     },
     // il riquadro nella Plancia: solo il Capitano lo vede
     box() {
@@ -17466,8 +17475,7 @@ window.IM.POPOLI = [
       const righe = ids.length ? ids.map((id) => { const p = persona(id); return `<div class="imp-row"><span class="post-av">${h.av(p || 4242)}</span><span><b>${esc(p ? p.name : 'Account')}</b>${p && p.email ? `<small>${esc(p.email)}</small>` : ''}</span><button class="btn small" data-a="impTogli" data-id="${esc(id)}">${IM.ico('x')} Togli</button></div>`; }).join('')
         : `<p class="muted small">${ON() && lista === null ? 'Carico…' : 'Per ora puoi giocare solo tu.'}</p>`;
       return h.sec(NOME) + `<div class="card pad imp-box">
-        <p class="muted small">Il gioco dei pirati, per ora solo per te e per chi aggiungi qui. Solo tu puoi aggiungere o togliere qualcuno, i moderatori no. Le partite si salvano sul telefono o computer di chi gioca, con dobloni loro, separati da quelli di InkyRoad.</p>
-        <button class="btn primary big block" data-a="impero">${IM.ico('play')} Gioca</button>
+        <p class="muted small">Il gioco dei pirati, per ora solo per te e per chi aggiungi qui. A chi aggiungi si accende il tasto «Gioca» in cima alla sua pagina, a chi togli si spegne. Solo tu puoi farlo, i moderatori no. Le partite si salvano sul telefono o computer di chi gioca, con dobloni loro, separati da quelli di InkyRoad.</p>
         <b class="imp-t">Chi può giocare oltre a te</b>${righe}
         <button class="btn block" data-a="impAggiungi">${IM.ico('plus')} Aggiungi una persona</button>
         ${ON() ? `<button class="btn ghost block" data-a="impCarica">${IM.ico('upload')} Carica una nuova versione del gioco</button><p class="tiny muted">Il file da scegliere è «${NOME}.html», sulla Scrivania del Mac.</p>` : ''}
@@ -17477,6 +17485,11 @@ window.IM.POPOLI = [
   // chi è un account: online dalla ciurma della Plancia, nella demo dagli utenti di prova
   const persone = () => (ON() ? C().crew || [] : Object.values(D().users || {}));
   const persona = (id) => persone().find((p) => p.id === id) || null;
+
+  // «Gioca» sta sopra a tutto nell'area personale; nella Plancia del Capitano solo nella Panoramica
+  const me0 = IM.V.me.render;
+  IM.V.me.render = (p) => { const o = me0(p); if (IM.role() !== 'admin' || (S.ui.mtab || 'home') === 'home') o.html = IP.tasto() + o.html; return o; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - mioAt > 5000) IP.ricontrolla(); });
 
   /* ---------- aggiungere e togliere (solo il Capitano) ---------- */
   const righePicker = () => {
@@ -17490,7 +17503,7 @@ window.IM.POPOLI = [
     if (!capitano()) return;
     if (ON() && !C().crew) { IM.toast('Carico la ciurma…', 'users'); await C().loadCrew().catch(() => {}); }
     S.ui.impQ = '';
-    IM.modal(`<h3 class="pirate">Chi può giocare</h3><p class="muted small">Tocca una persona: le arriva un avviso e trova il gioco nella Pergamena, sotto «Baia dei Pirati».</p>
+    IM.modal(`<h3 class="pirate">Chi può giocare</h3><p class="muted small">Tocca una persona: le arriva un avviso e si accende il tasto «Gioca» in cima alla sua pagina.</p>
       <label class="search-in">${IM.ico('search')}<input type="search" placeholder="${ON() ? 'Cerca nome o email…' : 'Cerca nome…'}" data-in="impQ" autofocus></label><div id="imp-lista">${righePicker()}</div>`, { cls: 'narrow' });
   };
   IM.IN.impQ = (el) => { S.ui.impQ = el.value; IM.typing('impQ', () => { const b = $('#imp-lista'); if (b) b.innerHTML = righePicker(); }); };
@@ -17503,7 +17516,7 @@ window.IM.POPOLI = [
       lista = (lista || []).concat(id);
     } else { const d = D(); d.giocatori = (d.giocatori || []).filter((x) => x !== id).concat(id); }
     const p = persona(id);
-    IM.notify(id, `🏴‍☠️ Il Capitano ti ha aperto ${NOME}: lo trovi nella Pergamena, sotto «Baia dei Pirati».`);
+    IM.notify(id, `🏴‍☠️ Il Capitano ti ha aperto ${NOME}: tocca «Gioca» in cima alla tua pagina.`);
     IM.save(); IM.closeModal(); IM.sfx('level'); IM.refresh();
     IM.toast(`<b>${esc(p ? p.name : 'L\'account')}</b> ora può giocare ⚓`, 'check', 'gold');
   };
@@ -17558,6 +17571,7 @@ window.IM.POPOLI = [
   const msg = (html) => { const m = over && over.querySelector('.imp-msg'); if (m) m.innerHTML = html; };
   IM.A.impero = async () => {
     if (over) return;
+    if (ON() && !capitano() && IP.ok()) { await caricaMio().catch(() => {}); if (over) return; } // il permesso vale adesso?
     if (!IP.ok()) { IM.toast('Il gioco non è aperto per il tuo account.', 'info'); return; }
     over = document.createElement('div'); over.className = 'imp-over'; over.setAttribute('role', 'dialog'); over.setAttribute('aria-label', NOME);
     over.innerHTML = `<div class="imp-bar"><button class="btn small" data-a="impEsci">${IM.ico('back')} InkyRoad</button><b class="pirate">${NOME}</b></div><div class="imp-msg"><p class="pirate">Si salpa…</p></div>`;
