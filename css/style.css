@@ -2724,3 +2724,19 @@ button.st-row { cursor: pointer; }
 .tile, .ph-img { position: relative; }
 .sic-rep p { margin: 8px 0 0; }
 .sic-ext { white-space: pre-line; max-height: 220px; overflow: auto; font-size: 14px; }
+.in-chip { background: var(--gold) !important; }
+.in-splash { display: block; width: 100%; margin-top: 10px; }
+.in-passi { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 14px; counter-reset: p; }
+.in-passi li { display: grid; grid-template-columns: 128px 1fr; gap: 12px; align-items: center; counter-increment: p; }
+.in-passi b { display: block; line-height: 1.25; }
+.in-passi div > b::before { content: counter(p) '. '; color: var(--orange-d, #c2520a); }
+.in-passi small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; }
+.in-passi small b { display: inline; }
+.in-fig { width: 128px; height: auto; display: block; }
+.in-fig .f0 { fill: #fff7e0; stroke: var(--ink); stroke-width: 3; } .in-fig .f0.cielo { fill: #bfe0dc; }
+.in-fig .f1 { fill: #e6d6ae; } .in-fig .fs { fill: var(--gold); stroke: var(--ink); stroke-width: 3; }
+.in-fig .fm { fill: var(--gold); stroke: var(--ink); stroke-width: 3; }
+.in-fig .fg { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .in-fig .fp { fill: var(--ink); }
+.in-fig .fa rect { fill: #fff7e0; opacity: .75; }
+.in-fig .ft { font: 600 14px 'Fredoka', sans-serif; fill: var(--ink); } .in-fig .fx { font-size: 10px; } .in-fig .fc { text-anchor: middle; font-size: 13px; }
+#modal-root.sopra { z-index: 5200; }
