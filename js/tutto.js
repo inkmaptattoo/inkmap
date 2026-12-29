@@ -1,4 +1,4 @@
-/* InkyRoad 20270207: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270208: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -2769,7 +2769,7 @@ window.IM = window.IM || {};
     // Gli stili si cercano nella barra e la posizione è nel tasto a destra: qui compaiono solo quando sono attivi, per toglierli.
     const out = IM.role() === 'visitor', trade = !!(IM.inTrade && IM.inTrade()), bay = IM.baia ? IM.baia.chip() : '';
     const f = S.ui.filters, off = (a, t, l) => `<button class="chip on f-on" data-a="${a}"${t ? ` data-t="${IM.esc(t)}"` : ''} aria-label="Togli il filtro ${IM.esc(l)}">${IM.esc(l)} ${IM.ico('x')}</button>`;
-    IM.$('#chips').innerHTML = `<div class="chips-row">
+    IM.$('#chips').innerHTML = `<div class="chips-row">${IM.inst ? IM.inst.chip() : ''}
       ${out ? `<button class="chip join-chip" data-a="joinNow">${IM.ico('anchor')} Iscriviti ora</button>` : trade ? '' : bay}
       ${f.near && S.loc ? off('near', '', 'Vicino a ' + (S.loc.label === 'La tua posizione' ? 'te' : S.loc.label)) : ''}
       ${f.tags.map((t) => off('tag', t, t)).join('')}
@@ -4261,6 +4261,7 @@ window.IM = window.IM || {};
       ${IM.role() !== 'visitor' ? `<button class="btn block" data-a="logout">${IM.ico('logout')} Esci</button>` : ''}
       ${(IM.cloud && IM.cloud.on) ? '' : `<button class="btn block ghost danger" data-a="resetAsk">${IM.ico('replay')} Ricomincia la demo da zero</button>`}
       ${IM.canDeleteAccount() ? `<button class="link small danger acct-del" data-a="acctDelAsk">${IM.ico('trash')} Elimina il mio account</button>` : ''}
+      ${IM.inst ? IM.inst.row() : ''}
       ${IM.push ? IM.push.row() : ''}
       ${IM.sic.row()}
       <p class="tiny muted">Nomi e posizioni dei paesi: <a href="https://www.geonames.org" target="_blank" rel="noopener" data-keep="1">GeoNames</a>, licenza CC BY 4.0.</p>
@@ -5813,6 +5814,86 @@ window.IM = window.IM || {};
     IM.modal(`<div class="modal-hero emoji">⚓</div><h3 class="center">Il tuo account è sospeso</h3><p class="center"><b>Motivo:</b> ${esc(IM.cloud.scrub(data))}</p><p class="center">Puoi guardare la mappa, ma non pubblicare, scrivere o prenotare. Pensi che sia uno sbaglio? Scrivici: ricontrolla una persona.</p><a class="btn primary big block" href="mailto:${MAIL}?subject=${encodeURIComponent('Account sospeso')}">${IM.ico('mail')} Scrivi a ${MAIL}</a><button class="btn block" data-a="closeModal">Ho capito</button><button class="link small danger center" data-a="acctDelAsk">Elimina il mio account</button>`, { cls: 'narrow' });
   };
   document.addEventListener('DOMContentLoaded', () => { if (!ON() && S.data) list = S.data.blocks || []; });
+})(window.IM);
+
+})();
+/* js/installa.js */
+;(function () {
+/* InkyRoad: il tasto «Installa», senza passare dagli store.
+   - Android (Chrome, Edge, Samsung): un tocco e il telefono chiede conferma. Se il browser non lo permette, la spiegazione con le figure;
+   - iPhone e iPad: Apple non lascia installare con un tocco, quindi si apre la spiegazione con le figure, diversa per Safari e per gli altri browser;
+   - dentro Instagram, TikTok o Facebook non si può installare: si spiega come uscire e si copia l'indirizzo.
+   Il tasto non compare a chi ha già aperto l'app dalla sua icona. */
+'use strict';
+(function (IM) {
+  const IN = IM.inst = {}, esc = (x) => IM.esc(x), KEY = 'inkmap.inst';
+  const ua = () => navigator.userAgent;
+  IN.ios = () => /iPhone|iPad|iPod/.test(ua()) || (/Macintosh/.test(ua()) && navigator.maxTouchPoints > 1);
+  IN.android = () => /Android/.test(ua());
+  IN.dentro = () => /Instagram|FBAN|FBAV|FB_IAB|musical_ly|TikTok|BytedanceWebview|Snapchat|LinkedInApp|Line\/|; wv\)/i.test(ua()); // il browser di un'altra app
+  IN.aperta = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const fatta = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+  const segna = (v) => { try { if (v) localStorage.setItem(KEY, '1'); else localStorage.removeItem(KEY); } catch (e) { /* niente */ } };
+  let invito = null; // l'invito a installare che Chrome consegna all'app
+  IN.serve = () => !IM.tourMode && !IN.aperta() && !fatta() && (!!invito || IN.ios() || IN.android());
+  const ridisegna = () => { splash(); if (IM.S && IM.S.ui && IM.S.data && IM.renderChips) { try { IM.renderChips(); } catch (e) { /* l'app non è ancora partita */ } } };
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invito = e; segna(false); ridisegna(); });
+  window.addEventListener('appinstalled', () => { invito = null; segna(true); ridisegna(); IM.closeModal(); IM.toast('InkyRoad è installata: cerca l\'icona tra le tue app!', 'check', 'gold'); });
+
+  /* ---------- dove si vede ---------- */
+  IN.chip = () => (IN.serve() ? `<button class="chip spec in-chip" data-a="installa">📲 Installa</button>` : '');
+  IN.row = () => (IN.serve() ? `<button class="btn block" data-a="installa">📲 Installa InkyRoad sul telefono</button>` : '');
+  function splash() {
+    const c = IM.$('#splash .sp-card'), b = IM.$('#splash .in-splash'); if (!c) return;
+    if (!IN.serve()) { if (b) b.remove(); return; }
+    if (!b) c.querySelector('[data-go]').insertAdjacentHTML('afterend', '<button class="btn big in-splash" data-a="installa">📲 Installa l\'app</button>');
+  }
+
+  /* ---------- le figure ---------- */
+  const quadro = (x, c = '') => `<svg viewBox="12 12 176 106" class="in-fig" aria-hidden="true"><rect class="f0 ${c}" x="14" y="14" width="172" height="102" rx="16"/>${x}</svg>`;
+  const CONDIVIDI = '<path d="M0 3V-12M-5.500-6.500L0-12 5.500-6.500"/><path d="M-7-3h-2.500V11h19V-3H7"/>', punti = (x, y, v) => [-8, 0, 8].map((d) => `<circle class="fp" cx="${v ? x : x + d}" cy="${v ? y + d : y}" r="2.6"/>`).join('');
+  const barra = (y, x, dentro) => `<rect class="f1" x="30" y="${y}" width="140" height="26" rx="13"/><circle class="fm" cx="${x}" cy="${y + 13}" r="19"/>${dentro}`;
+  const voce = (t) => `<rect class="f1" x="30" y="26" width="140" height="20" rx="7"/><rect class="fs" x="22" y="52" width="156" height="30" rx="9"/><text class="ft" x="31" y="71">${t}</text><rect class="f1" x="30" y="88" width="140" height="18" rx="7"/>`;
+  const segno = (x, y, d) => `<g class="fg" transform="translate(${x} ${y})">${d}</g>`;
+  const icona = (r) => `<g class="fa">${[[32, 30], [138, 30], [32, 76], [138, 76]].map(([x, y]) => `<rect x="${x}" y="${y}" width="30" height="30" rx="${r}"/>`).join('')}</g><image href="icone/icona-180.png" x="73" y="30" width="54" height="54"/><text class="ft fc" x="100" y="103">InkyRoad</text>`;
+  const passi = (l) => `<ol class="in-passi">${l.map(([fig, t, s]) => `<li>${fig}<div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div></li>`).join('')}</ol>`;
+  const FINE = 'La prima volta entra di nuovo con email e password: poi se le ricorda.';
+  const guida = () => {
+    const link = location.origin + location.pathname, copia = `<button class="btn primary big block" data-a="instCopia">${IM.ico('send')} Copia l'indirizzo</button>`;
+    if (IN.dentro()) {
+      const b = IN.ios() ? 'Safari' : 'Chrome';
+      return [`Prima aprila in ${b}`, `Stai guardando InkyRoad dentro un'altra app, e da qui non si può installare.`, passi([
+        [quadro(barra(26, 158, punti(158, 39))), 'Tocca i tre puntini in alto', 'Sono nell\'angolo dello schermo.'],
+        [quadro(voce(IN.ios() ? 'Apri nel browser' : 'Apri in Chrome')), `Scegli «Apri nel browser» o «Apri in ${b}»`, 'Le parole cambiano un po\' da un\'app all\'altra.'],
+        [quadro(icona(8), 'cielo'), 'Poi tocca di nuovo Installa', '']]) + `<p class="muted small center">Non trovi la voce? Copia l'indirizzo e incollalo in ${b}.</p>` + copia];
+    }
+    if (IN.ios()) {
+      const altro = /CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/.test(ua());
+      return ['Installala sull\'iPhone', 'Tre tocchi e hai l\'icona tra le tue app, senza App Store.', passi([
+        altro ? [quadro(barra(26, 152, segno(152, 39, CONDIVIDI))), 'Tocca Condividi', 'È il quadrato con la freccia in su, accanto all\'indirizzo.']
+          : [quadro(barra(78, 100, segno(100, 92, CONDIVIDI))), 'Tocca Condividi', 'È il quadrato con la freccia in su, in basso. <b>Non lo vedi?</b> Tocca prima i tre puntini ··· accanto all\'indirizzo.'],
+        [quadro(voce('Aggiungi alla schermata Home').replace('class="ft"', 'class="ft fx"')), 'Scegli «Aggiungi alla schermata Home»', 'Scorri l\'elenco verso il basso finché la trovi.'],
+        [quadro(icona(8), 'cielo'), 'Tocca «Aggiungi»', FINE]])];
+    }
+    const sam = /SamsungBrowser/.test(ua()), ff = /Firefox/.test(ua());
+    return ['Installala sul telefono', 'Tre tocchi e hai l\'icona tra le tue app, senza store.', passi([
+      sam ? [quadro(barra(78, 154, '<g class="fg"><path d="M147 85h14M147 91h14M147 97h14"/></g>')), 'Tocca le tre linee in basso', '']
+        : [quadro(barra(26, 156, punti(156, 39, 1))), 'Tocca i tre puntini', ff ? 'Sono accanto all\'indirizzo.' : 'Sono in alto a destra, accanto all\'indirizzo.'],
+      [quadro(voce(sam ? 'Aggiungi pagina a' : 'Installa app')), sam ? 'Scegli «Aggiungi pagina a», poi «Schermata Home»' : 'Scegli «Installa app» o «Aggiungi a schermata Home»', ''],
+      [quadro(icona(15), 'cielo'), 'Conferma con «Installa» o «Aggiungi»', FINE]])];
+  };
+  IN.guida = () => { const [t, s, h] = guida(); IM.sfx('pop'); const root = IM.$('#modal-root'); root.classList.toggle('sopra', !!IM.$('#splash.show')); IM.modal(`<h3 class="center">${t}</h3><p class="muted center">${s}</p>${h}`, { cls: 'narrow in-modal', onClose: () => root.classList.remove('sopra') }); };
+  IM.A.installa = async () => {
+    if (!invito) return IN.guida();
+    const e = invito; invito = null; // Chrome lo lascia usare una volta sola
+    try { e.prompt(); const r = await e.userChoice; if (r && r.outcome === 'accepted') { segna(true); IM.sfx('level'); } } catch (x) { IN.guida(); }
+    ridisegna();
+  };
+  IM.A.instCopia = async (el) => {
+    try { await navigator.clipboard.writeText(location.origin + location.pathname); el.textContent = 'Indirizzo copiato'; }
+    catch (e) { el.outerHTML = `<p class="qr-linkbox">${esc(location.origin + location.pathname)}</p>`; }
+  };
+  document.addEventListener('DOMContentLoaded', splash);
 })(window.IM);
 
 })();
@@ -12207,13 +12288,10 @@ IM.cercaVai = (o) => {
   };
   const again = () => { if (['me', 'agenda'].includes(IM.top().v)) IM.refresh(); };
 
-  const howTo = () => IM.modal(`<h3>${IM.ico('bell')} Prima mettila nella schermata Home</h3><p class="muted">Su iPhone e iPad gli avvisi arrivano solo così. Ci vogliono dieci secondi:</p>
-    <ol class="pu-steps"><li>Apri <b>inkyroad.com/inkmap</b> con Safari.</li><li>Tocca <b>Condividi</b>, il quadrato con la freccia in su.</li><li>Scegli <b>Aggiungi alla schermata Home</b> e conferma.</li><li>Apri InkyRoad dalla nuova icona, entra col tuo account e torna qui.</li></ol>
-    <button class="btn primary big block" data-a="closeModal">Ho capito</button>`, { cls: 'narrow' });
   IM.A.puOn = async (el) => {
     if (!ON()) { IM.toast('Nella demo gli avvisi non partono: funzionano nella versione online.', 'info'); return; }
     if (!IM.requireAccount('Per ricevere gli avvisi serve un account.')) return;
-    if (isIOS() && !standalone()) { howTo(); return; }
+    if (isIOS() && !standalone()) { IM.toast('Su iPhone gli avvisi arrivano solo dall\'app installata.', 'bell'); IM.inst.guida(); return; }
     if (!can()) { IM.toast('Questo browser non può ricevere avvisi. Prova con Chrome, oppure con Safari dalla schermata Home.', 'info'); return; }
     // il permesso va chiesto subito, dentro il tocco: dopo un'attesa il telefono lo rifiuta
     const p = await Notification.requestPermission();
