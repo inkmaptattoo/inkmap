@@ -1,4 +1,4 @@
-/* InkyRoad 20270204: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270205: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -10292,9 +10292,6 @@ IM.cercaVai = (o) => {
   const toDo = (c) => CT.canEnter(c) && !CT.myEntries(c.id).some((e) => e.status !== 'rejected');
   const isMine = (e) => { if (e.kind === 'studio') { const s = crew(); return !!(s && e.studioId === s.id); } const m = mine(); return !!((m.s && e.studioId === m.s.id) || (m.a && e.artistId === m.a.id) || (e.uid && e.uid === IM.userId())); };
   CT.myEntries = (cid) => entries().filter((e) => e.contestId === cid && isMine(e));
-  // giorni di vita dell'account (online): per dare dobloni ne servono 7, tranne che nei contest di prova
-  const born = () => { const p = online() && IM.cloud.profile; return p && p.created_at ? new Date(p.created_at).getTime() : 0; };
-  const tooNew = (c) => (!online() || c.prova || now() - born() >= 7 * DAY ? '' : when(born() + 7 * DAY));
   const whoOf = (x) => { const a = x.artistId ? IM.artist(x.artistId) : null, s = x.studioId ? IM.studio(x.studioId) : a && a.studioId ? IM.studio(a.studioId) : null; return { a, s, name: a ? a.name : s ? s.name : 'Tatuatore', place: s ? (a ? s.name + ' · ' : '') + s.city : 'Guest artist' }; };
 
   /* ---------- le battaglie: online le dice il database, nella demo si calcolano qui ---------- */
@@ -10425,7 +10422,7 @@ IM.cercaVai = (o) => {
       }
       if (ph === 'voto' || ph === 'finito') html += h.sec('Classifica', `<small class="muted">${ph === 'voto' ? 'in questo momento' : 'finale'}</small>`) + `<div id="ct-board" data-id="${c.id}">${boardHTML(boards[c.id], c)}</div>`;
 
-      html += h.sec('Come funziona') + `<ul class="ct-rules"><li>${isSt(c) ? '⛵ Si iscrivono gli <b>studi</b>, con l\'Ammiraglia e <b>un tatuaggio solo</b>. Al timone c\'è chi ha iscritto lo studio.' : '🎨 Si iscrivono solo i tatuatori, con <b>un tatuaggio solo</b>.'}</li><li>🎲 Si combatte <b>uno contro uno a sorteggio</b>, una battaglia al minuto. L'ultima è tra i due in testa.</li><li>🪙 Chi guarda tocca la nave che gli piace: ogni tocco è un <b>doblone che va ${isSt(c) ? 'nella cassa dello studio' : 'al tatuatore'}</b>. Al massimo ${MAX} a battaglia e 100 al giorno.</li><li>👑 Alla fine vince chi ha raccolto <b>più dobloni in tutto</b>: corona sulla mappa per una settimana.</li><li>⛵ La nave non conta: la vela col tatuaggio è grande uguale per tutti.</li><li>🕵️ Per dare dobloni l'account deve avere almeno 7 giorni, e nessuno può darli ${isSt(c) ? 'al proprio studio' : 'a sé stesso'}.</li></ul>`;
+      html += h.sec('Come funziona') + `<ul class="ct-rules"><li>${isSt(c) ? '⛵ Si iscrivono gli <b>studi</b>, con l\'Ammiraglia e <b>un tatuaggio solo</b>. Al timone c\'è chi ha iscritto lo studio.' : '🎨 Si iscrivono solo i tatuatori, con <b>un tatuaggio solo</b>.'}</li><li>🎲 Si combatte <b>uno contro uno a sorteggio</b>, una battaglia al minuto. L'ultima è tra i due in testa.</li><li>🪙 Chi guarda tocca la nave che gli piace: ogni tocco è un <b>doblone che va ${isSt(c) ? 'nella cassa dello studio' : 'al tatuatore'}</b>. Al massimo ${MAX} a battaglia e 100 al giorno.</li><li>👑 Alla fine vince chi ha raccolto <b>più dobloni in tutto</b>: corona sulla mappa per una settimana.</li><li>⛵ La nave non conta: la vela col tatuaggio è grande uguale per tutti.</li><li>🕵️ Basta essere iscritti: i dobloni si possono dare da subito. Nessuno però può darli ${isSt(c) ? 'al proprio studio' : 'a sé stesso'}.</li></ul>`;
       if (isStaff()) html += staffBlock(c, ph);
       return { title: 'Contest', icon: 'trophy', html };
     },
@@ -10557,7 +10554,7 @@ IM.cercaVai = (o) => {
       sums: (k) => { const v = sums[k] || [0, 0], w = pend(k); return [v[0] + w[0], v[1] + w[1]]; },
       tap: (k, i) => {
         const e = entry((pairOf[k] || [])[i]); if (!e) return 'Un attimo…'; if (IM.role() === 'visitor') return 'Per dare dobloni serve un account gratuito: chiudi e tocca <b>Iscriviti ora</b>.';
-        if (isMine(e)) return isSt(c) ? 'Questa è la vostra Ammiraglia: i dobloni ve li danno gli altri!' : 'Questa è la tua nave: i dobloni te li danno gli altri!'; const n = tooNew(c); if (n) return `Il tuo account è nuovo: potrai dare dobloni da <b>${n}</b>.`;
+        if (isMine(e)) return isSt(c) ? 'Questa è la vostra Ammiraglia: i dobloni ve li danno gli altri!' : 'Questa è la tua nave: i dobloni te li danno gli altri!';
         if (used(k) >= MAX) return `Hai già dato ${MAX} dobloni in questa battaglia.`; const w = pend(k); if (!c.prova && S.game.coins - w[0] - w[1] < 1) return 'Hai finito i dobloni: ne trovi nel forziere del giorno.'; w[i]++; clearTimeout(timer); timer = setTimeout(() => send(k), 500); return true;
       },
       foot: (k) => { if (Date.now() - errT < 3500) return esc(err); const p = pairOf[k] || [], own = p.some((id) => isMine(entry(id) || {})); if (own) return isSt(c) ? 'Il tuo studio sta combattendo! Chiamate a raccolta chi vi segue.' : 'Stai combattendo! Chiama a raccolta chi ti segue.'; if (IM.role() === 'visitor') return 'Tocca la nave che ti piace. Per dare dobloni serve un account gratuito.'; return `Ogni tocco è un doblone${c.prova ? ' finto' : isSt(c) ? ' allo studio' : ' al tatuatore'}. Te ne restano <b>${left10(k)}</b> per questa battaglia.`; },
