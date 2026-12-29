@@ -2718,3 +2718,9 @@ button.st-row { cursor: pointer; }
 .vo-bars button.on i { background: var(--orange); }
 .vo-bars button.on { color: var(--ink); font-weight: 700; }
 .vo-bars small { font-size: 12px; text-align: center; }
+.sic-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin: 10px auto 4px; color: var(--muted); }
+.post .sic-btn { justify-content: flex-start; margin: 0; min-height: 36px; }
+.sic-wait { position: absolute; left: 6px; bottom: 6px; padding: 3px 8px; background: var(--gold); border: 2px solid var(--ink); border-radius: 999px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink); }
+.tile, .ph-img { position: relative; }
+.sic-rep p { margin: 8px 0 0; }
+.sic-ext { white-space: pre-line; max-height: 220px; overflow: auto; font-size: 14px; }
