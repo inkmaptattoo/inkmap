@@ -3,6 +3,7 @@
   "short_name": "InkyRoad",
   "description": "La mappa del tesoro dei tatuatori italiani",
   "lang": "it",
+  "categories": ["lifestyle", "social"],
   "id": "./",
   "start_url": "./",
   "scope": "./",
