@@ -2754,3 +2754,17 @@ button.st-row { cursor: pointer; }
 .ci-lista > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 8px 6px; background: #ead9f7; border: 2px solid var(--ink); border-radius: 14px; font-size: 14px; line-height: 1.2; } .ci-lista .on { background: var(--gold); }
 .ci-reg { margin: 10px 0; padding-left: 20px; font-size: 14px; } .ci-reg li { margin: 5px 0; }
 .ci-vinto { width: 170px; height: 170px; margin: 0 auto; } .ci-vinto svg { width: 100%; height: 100%; }
+.imp-box { display: flex; flex-direction: column; gap: 10px; }
+.imp-box p { margin: 0; }
+.imp-t { margin-top: 4px; }
+.imp-row { display: flex; align-items: center; gap: 10px; }
+.imp-row > span:not([class]) { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.imp-row small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-over { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; background: #7fcbd0; padding-bottom: var(--safe-b); }
+.imp-bar { display: flex; align-items: center; gap: 12px; padding: calc(5px + env(safe-area-inset-top, 0px)) 10px 5px; background: var(--parch); border-bottom: 3px solid var(--ink); flex: none; }
+.imp-bar b { font-size: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.imp-over iframe { flex: 1; width: 100%; min-height: 0; border: 0; display: block; background: #7fcbd0; }
+.imp-msg { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; font-size: 17px; }
+.imp-msg .pirate { font-size: 34px; margin: 0; }
+.imp-over iframe[hidden] { display: none; }
+html.imp-on body > :not(.imp-over) { visibility: hidden; }
