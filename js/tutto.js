@@ -1,4 +1,4 @@
-/* InkyRoad 20270205: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
+/* InkyRoad 20270206: tutti gli script in un file solo. Si crea con strumenti/pubblica.pl, non si modifica a mano */
 /* js/config.js */
 ;(function () {
 /* InkyRoad — collegamento al database online (Supabase).
@@ -3720,7 +3720,7 @@ window.IM = window.IM || {};
       if (!a) return { title: 'Artista', html: h.empty('Artista non trovato.') };
       const s = a.studioId ? IM.studio(a.studioId) : null, works = IM.worksOfArtist(id), nx = a.guest ? IM.nextStop(a) : null;
       const top3 = works.slice(0, 3), mineA = !!IM.myArtist() && IM.myArtist().id === a.id;
-      let html = `<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a, 'xl')}
+      let html = `${IM.qr ? IM.qr.artistWelcome(id) : ''}<div class="artist-hero${top3.length ? ' has-cover' : ''}">${top3.length ? `<div class="ah-cover n${top3.length}">${top3.map((w) => `<button data-a="work" data-id="${w.id}" aria-label="Apri la foto">${IM.art.tattoo(w)}</button>`).join('')}</div>` : ''}${h.av(a, 'xl')}
         <h1 class="pirate">${IM.esc(a.name)}</h1>${a.alias ? `<p class="alias">«${IM.esc(a.alias)}»</p>` : ''}
         <div class="tags center">${a.guest ? h.pill(a.self ? '⛵ Guest' : IM.ico('shield', 'tiny') + ' Guest verificato', 'blue') : ''}${a.kind === 'piercer' ? IM.pc.pill() : ''}${a.years && (a.kind === 'piercer' || !(IM.cloud && IM.cloud.on)) ? h.pill(a.years + (a.years === 1 ? ' anno' : ' anni') + ' di esperienza') : ''}${IM.pro.coinsOfArtist(a.id) ? h.pill('🪙 ' + IM.fmtNum(IM.pro.coinsOfArtist(a.id)) + ' dobloni ricevuti', 'orange') : ''}</div>
         ${s ? `<button class="row-card plain" data-a="studio" data-id="${s.id}"><span class="post-av">${IM.art.cover(s)}</span><span><b>${IM.esc(s.name)}</b><small>${a.kind === 'piercer' ? 'Piercer' : 'Resident'} · ${IM.esc(s.city)}</small></span>${IM.ico('chevron')}</button>` : `<p class="muted">Tatuatore guest${a.from ? ' · ' + IM.esc(a.from) : ''}</p>`}
@@ -9674,7 +9674,7 @@ IM.cercaVai = (o) => {
   IM.A.rsSeen = (el) => { const t = D().tickets.find((x) => x.id === el.dataset.id && x.userId === IM.userId()); if (!t) return; t.unread = false; IM.save(); IM.sfx('click'); IM.refresh(); IM.renderNav(); };
   RS.photoTab = (a) => {
     const L = mine(a.id);
-    return `${RS.removedHTML()}${upBtn()}<p class="tiny muted center">${RULES}</p>
+    return `${RS.removedHTML()}${upBtn()}<p class="tiny muted center">${RULES}</p>${IM.qr ? IM.qr.artistBox(a) : ''}
       ${L.length ? `<p class="small muted center">Tocca una foto per cambiarle stile o cancellarla.</p><div class="gallery">${L.map(myTile).join('')}</div>` : h().empty('Qui ci saranno i tuoi tatuaggi. Tocca «Carica foto» e scegline anche più di una.', 'camera')}
       <button class="btn block" data-a="artist" data-id="${a.id}">${IM.ico('eye')} Come mi vedono gli altri</button>
       <details class="rs-more"><summary>Vuoi pubblicare uno sketch da tatuare?</summary>${IM.idee ? IM.idee.pubForm(null, [a]) : ''}</details>`;
@@ -11038,6 +11038,61 @@ IM.cercaVai = (o) => {
   IM.A.appQrShare = () => {
     const link = QR.inviteLink();
     return QR.share({ text: `Sali a bordo di ${APP}, la mappa del tesoro dei tatuatori italiani: crea l'account gratis da qui ${link}`, link, svg: appSVG(link), fname: 'qr-' + APP.toLowerCase() + '.png' });
+  };
+
+  /* ================= link personale del tatuatore: ?tat=<id> apre solo la sua pagina ================= */
+  QR.artistLink = (aid) => location.origin + location.pathname + '?tat=' + encodeURIComponent(aid);
+  const TK = 'inkmap.tat'; // il tatuatore che ha portato qui questa persona: vale finché la scheda del browser resta aperta
+  const tat = { get() { try { return sessionStorage.getItem(TK); } catch (e) { return null; } }, set(v) { try { if (v) sessionStorage.setItem(TK, v); else sessionStorage.removeItem(TK); } catch (e) { /* niente */ } } };
+  const okArtist = (id) => { const a = id ? IM.artist(id) : null; return a && (a.status || 'approved') === 'approved' ? a : null; };
+  const showArtist = (a, ms) => setTimeout(() => { const sp = IM.$('#splash'); if (sp) sp.remove(); IM.openArtist(a.id); if (IM.isMobile()) IM.setSheet('full'); }, ms);
+  const takeArtist = () => {
+    const t = new URLSearchParams(location.search).get('tat');
+    if (t) {
+      try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&])tat=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); } catch (e) { /* niente */ }
+      const a = okArtist(t); if (!a) return;
+      // chi si iscrive da qui conta come invitato dal tatuatore, se nessun altro l'aveva già invitato
+      if (S.session.role === 'visitor') { tat.set(a.id); if (a.userId && /^[\w-]{6,64}$/.test(a.userId) && !QR.inviter()) store.set('inkmap.inv', { uid: a.userId, t: Date.now() }); }
+      showArtist(a, 350);
+    } else if (S.session.role !== 'visitor') {
+      // si è appena iscritto o è entrato: ritrova la pagina da cui era partito, non la mappa
+      const a = okArtist(tat.get()); tat.set(null); if (a) showArtist(a, 450);
+    }
+  };
+  const initSt = QR.init;
+  QR.init = () => { initSt(); takeArtist(); };
+  // riquadro in cima alla pagina del tatuatore, per chi arriva dal suo link e non ha ancora l'account
+  QR.artistWelcome = (aid) => {
+    const a = S.session.role === 'visitor' && tat.get() === aid ? okArtist(aid) : null; if (!a) return '';
+    return `<div class="qr-hello"><span class="qr-hello-ico">🧭</span><span><b>Benvenuto da ${IM.esc(a.name)}!</b><small>Crea l'account gratis: puoi seguire chi tatua, mettere «mi piace» ai lavori e donare dobloni.</small></span><button class="btn primary sm" data-a="auth">${IM.ico('anchor')} Crea l'account</button></div>`;
+  };
+  const artistSVG = (a) => {
+    const link = QR.artistLink(a.id);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000"><rect width="800" height="1000" fill="${P.bg}"/><rect x="24" y="24" width="752" height="952" rx="30" fill="none" stroke="${P.ink}" stroke-width="8"/>
+      <text x="400" y="120" text-anchor="middle" font-family="${FONT}" font-size="60" fill="${P.ink}">I tatuaggi di</text>
+      <text x="400" y="200" text-anchor="middle" font-family="${FONT}" font-size="${fit(a.name, 70, 680)}" fill="${P.or}" stroke="${P.ink}" stroke-width="2" paint-order="stroke">${esc(a.name)}</text>
+      <rect x="160" y="240" width="480" height="480" rx="18" fill="#fffaf0" stroke="${P.ink}" stroke-width="6"/>${QR.path(link, 170, 250, 460, P.ink)}
+      <text x="400" y="800" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">Inquadra il codice per vedere</text>
+      <text x="400" y="846" text-anchor="middle" font-family="${BODY}" font-size="34" fill="${P.ink}">i miei lavori e seguirmi</text>
+      <text x="400" y="930" text-anchor="middle" font-family="${FONT}" font-size="40" fill="${P.soft}">${APP}</text></svg>`;
+  };
+  // riquadro nel profilo del tatuatore: link, QR e quante persone si sono iscritte grazie a lui
+  QR.artistBox = (a) => {
+    const link = QR.artistLink(a.id), muto = !a.studioId && !IM.social.links(a).length && !IM.social.mail(a);
+    setTimeout(async () => { if (!IM.$('#inv-n')) return; try { const n = await friends(); const b = IM.$('#inv-n'); if (b) b.textContent = n; } catch (e) { /* niente */ } }, 0);
+    return `<div class="inv-card card pad"><div class="inv-top"><span class="inv-ico">🔗</span><span><b class="pirate">Il tuo link</b><small>Apre direttamente la <b>tua</b> pagina, con i tuoi lavori. Mettilo su Instagram o mandalo ai tuoi clienti.</small></span></div>
+      <div class="qr-link"><input readonly value="${IM.esc(link)}" aria-label="Il link della tua pagina"><button class="btn sm" data-a="qrCopy" data-link="${IM.esc(link)}">${IM.ico('send')} Copia</button></div>
+      <div class="row-btns"><button class="btn primary" data-a="artShare">${IM.ico('send')} Condividi</button><button class="btn" data-a="artQr">Mostra il QR</button></div>
+      <p class="tiny muted center">Persone iscritte grazie a te: <b id="inv-n">…</b></p>
+      ${muto ? `<div class="note orange">${IM.ico('info')} <span>Chi apre la tua pagina non sa ancora come scriverti: aggiungi Instagram o un'email.</span><button class="btn small" data-a="mtabGo" data-t="prof">Aggiungi</button></div>` : ''}</div>`;
+  };
+  IM.A.artShare = () => {
+    const a = IM.myArtist(); if (!a) return; const link = QR.artistLink(a.id);
+    return QR.share({ text: `Guarda i miei tatuaggi su ${APP} e seguimi: ${link}`, link, svg: artistSVG(a), title: a.name, fname: 'qr-' + (a.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'tatuatore') + '.png' });
+  };
+  IM.A.artQr = () => {
+    const a = IM.myArtist(); if (!a) return; IM.sfx('pop');
+    IM.modal(`<div class="qr-show"><h2 class="pirate">Inquadra i miei lavori!</h2><div class="qr-show-code">${QR.svg(QR.artistLink(a.id), 300)}</div><b>${IM.esc(a.name)}</b><small>Apri la fotocamera del telefono e inquadra il codice: si apre la mia pagina.</small></div><button class="btn primary block" data-a="artShare">${IM.ico('send')} Manda il QR su WhatsApp</button>`, { cls: 'narrow qr-modal' });
   };
 
 })(window.IM);
